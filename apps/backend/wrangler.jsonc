@@ -1,0 +1,16 @@
+// Cloudflare Workers의 실행 및 배포 설정을 정의하는 파일
+//스키마는 ide 자동완성 및 설정 검증 지원
+//메인은 실행을 시작할 소스파일
+//네임은 워커 이름
+//컴퍼티 데이트 는 워커 호환 동작 기준 날짜
+//데브포트 로컬 개발 서버 포트
+
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "miru-backend",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-16",
+  "dev": {
+    "port": 8787,
+  },
+}
