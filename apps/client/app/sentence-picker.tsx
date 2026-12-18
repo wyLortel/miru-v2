@@ -8,6 +8,8 @@ const sentences = [
   { id: 's2', text: '저는 순서만 바꿨어요.' },
 ]
 
+const savedAnswer = '제가 자료를 모았어요'
+
 //selectedIds 선택된 id목록
 //useState<string[]>([]) 스트링 배열이 오고 초기값은 빈 배열
 
@@ -27,21 +29,42 @@ export function SentencePicker() {
     })
   }
 
+  //미리보기에서 보여줄 문장 = 원문중에서 체크된 것만
+  const previewSentences = sentences.filter((s) => selectedIds.includes(s.id))
+
   return (
-    <ul className="flex flex-col gap-2">
-      {sentences.map((sentence) => (
-        <li
-          key={sentence.id}
-          className="flex items-center gap-3 rounded-lg border border-zinc-200 px-4 py-3"
-        >
-          <Checkbox
-            id={sentence.id}
-            checked={selectedIds.includes(sentence.id)}
-            onCheckedChange={() => toggle(sentence.id)}
-          />
-          <label htmlFor={sentence.id}>{sentence.text}</label>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-8">
+      <ul className="flex flex-col gap-2">
+        {sentences.map((sentence) => (
+          <li
+            key={sentence.id}
+            className="flex items-center gap-3 rounded-lg border border-zinc-200 px-4 py-3"
+          >
+            <Checkbox
+              id={sentence.id}
+              checked={selectedIds.includes(sentence.id)}
+              onCheckedChange={() => toggle(sentence.id)}
+            />
+            <label htmlFor={sentence.id}>{sentence.text}</label>
+          </li>
+        ))}
+      </ul>
+      {/* 내 답변 미리보기 */}
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium text-zinc-500">내 답변 미리보기</h2>
+        <div className="rounded-lg bg-zinc-50 px-4 py-3">
+          {previewSentences.length === 0 ? (
+            <p className="text-zinc-500">남길 문장을 하나 이상 골라주세요</p>
+          ) : (
+            previewSentences.map((s) => <p key={s.id}>{s.text}</p>)
+          )}
+        </div>
+      </section>
+      {/* 기존답변 */}
+      <section className="flex flex-col gap2">
+        <h2 className="text-sm font-medium text-zinc-500">기존답변</h2>
+        <p className="rounded-lg border border-dashed border-zinc-500 px-4 py-3">{savedAnswer}</p>
+      </section>
+    </div>
   )
 }
