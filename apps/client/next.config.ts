@@ -1,4 +1,4 @@
-import type { NextConfig } from 'next';
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     //일단 개발 환경만 이규칙 적용 아니면 적용안함
     if (process.env.NODE_ENV !== 'development') {
-      return [];
+      return []
     }
 
     return [
@@ -27,8 +27,8 @@ const nextConfig: NextConfig = {
         //그 요청을 어디로 전달한것인가 path는 가변 경로
         destination: 'http://localhost:8787/api/v2/:path*',
       },
-    ];
+    ]
   },
-};
+}
 
-export default nextConfig;
+export default nextConfig

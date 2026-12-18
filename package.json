@@ -5,9 +5,13 @@
   "main": "index.js",
   "scripts": {
     "dev": "pnpm -r --parallel dev",
-    "dev:front": "pnpm --filter ./apps/client dev",
+    "dev:client": "pnpm --filter ./apps/client dev",
     "dev:backend": "pnpm --filter ./apps/backend dev",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write apps",
+    "format:check": "prettier --check apps",
+    "check": "pnpm lint && pnpm typecheck && pnpm format:check"
   },
   "keywords": [],
   "author": "",
@@ -20,5 +24,8 @@
     }
   },
   "packageManager": "pnpm@12.29.0",
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
 }

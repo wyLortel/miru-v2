@@ -1,5 +1,5 @@
 {
-  "name": "@miru/abackend",
+  "name": "@miru/backend",
   "version": "0.0.1",
   "description": "",
   "main": "index.js",
@@ -8,6 +8,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix",
     "cf-typegen": "wrangler types",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -19,7 +21,10 @@
     "hono": "^5.0.3"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
     "wrangler": "^4.173.1"
   }
 }
