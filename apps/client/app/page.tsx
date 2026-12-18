@@ -1,4 +1,4 @@
-import { SentencePicker } from './sentence-picker'
+import { SentencePicker } from '../_components/sentence-picker'
 
 export default function Home() {
   return (
