@@ -19,13 +19,17 @@ const nextConfig: NextConfig = {
     if (process.env.NODE_ENV !== 'development') {
       return []
     }
+    const backendUrl = process.env.BACKEND_URL
 
+    if (!backendUrl) {
+      throw new Error('BACKEND_URL is required')
+    }
     return [
       {
         //어떤 요청을 받을것인가 : 소스
         source: '/api/v2/:path*',
         //그 요청을 어디로 전달한것인가 path는 가변 경로
-        destination: 'http://localhost:8787/api/v2/:path*',
+        destination: `${backendUrl}/api/v2/:path*`,
       },
     ]
   },

@@ -1,7 +1,13 @@
 import { Hono } from 'hono'
 
-const app = new Hono()
+type AppEnv = {
+  //Wrangler가 생성한 타입 	우리가 생성한 환경 타입 정보
+  Bindings: Env
+}
 
+//<AppEnv> 재너릭 사용할 환경정보의 타입을 알려줌
+const app = new Hono<AppEnv>()
+const api = new Hono<AppEnv>().basePath('/api/v2')
 //c는 컨텍스트객체 요청 정보에 접근하거나 응답을 생성할떄 생성
 app.get('/', (c) => {
   return c.text('Hello Miru!')
@@ -13,8 +19,6 @@ app.get('health', (c) => {
     service: 'miru-api',
   })
 })
-
-const api = new Hono().basePath('/api/v2')
 
 api.get('/health', (c) => {
   return c.json({
