@@ -13,9 +13,18 @@
   "dev": {
     "port": 8787,
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "miru-dev",
+      "database_id": "110a2f6c-0254-4074-a63d-56e96f500f09",
+      "remote": false,
+    },
+  ],
   "vars": {
     //현재 어플리케이션 실행 환경
     "APP_ENV": "development",
+    //실제 ai와 가짜 ai를 구분하기 위한 설정
     "AI_MODE": "mock",
   },
 }

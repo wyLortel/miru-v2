@@ -27,6 +27,16 @@ api.get('/health', (c) => {
   })
 })
 
+api.get('/db-test', async (c) => {
+  if (c.env.APP_ENV !== 'development') {
+    return c.notFound()
+  }
+
+  const result = await c.env.DB.prepare('SELECT * FROM demo_notes').all()
+
+  return c.json(result.results)
+})
+
 app.route('/', api)
 
 export default app
