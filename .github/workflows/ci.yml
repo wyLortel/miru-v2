@@ -8,6 +8,9 @@ on:
   pull_request:
     branches: [main]
 
+env:
+  HUSKY: '0'
+
 #권한설정
 permissions:
   contents: read
@@ -23,34 +26,49 @@ concurrency:
 jobs:
   #잡의 식별자(이름 )
   validate:
+    #어떤환경에서 실행시키는지
     runs-on: ubuntu-latest
+    #10분넘기면 중단 (무한반복을 막기위해)
     timeout-minutes: 10
 
+    #이 순서대로 실행
     steps:
+      #이름은 깃허브 액션 실행화면에 표시되는 이름은
+      #유즈는 외부 액션 사용  액ㄴ은 액션을 관리하는 깃허브 조직
+      #체크아웃은 액션 저장소 이름 v6는 그버전
+      #이코드는 실행 대상 커밋의 코드를 작업 공간에 가져옴
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      #ci에도 pnpm설치
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
+      #노드 설치
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '24'
+          #안하면 이전거 다시다운받아야하니 귀찮
           cache: pnpm
 
+      #라이브러리 설치
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      #클라우드 워커 타입생성
       - name: Generate Workers types
         run: pnpm --filter ./apps/backend cf-typegen
 
+      #코드 품질 우리가만든거
       - name: Check code quality
         run: pnpm check
 
+      #타입체크 우리가 만든거
       - name: Check test types
         run: pnpm test:typecheck
 
+      #테스트 코드 우리가만든거
       - name: Run tests
         run: pnpm test
 
