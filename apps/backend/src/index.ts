@@ -1,4 +1,6 @@
 import { Hono } from 'hono'
+import { sql } from 'drizzle-orm'
+import { createDb } from './db'
 
 type AppEnv = {
   //Wrangler가 생성한 타입 	우리가 생성한 환경 타입 정보
@@ -27,14 +29,15 @@ api.get('/health', (c) => {
   })
 })
 
-api.get('/db-test', async (c) => {
+api.get('/orm-test', async (c) => {
   if (c.env.APP_ENV !== 'development') {
     return c.notFound()
   }
 
-  const result = await c.env.DB.prepare('SELECT * FROM demo_notes').all()
+  const db = createDb(c.env.DB)
 
-  return c.json(result.results)
+  const result = await db.get<{ ok: number }>(sql`SELECT 1 AS ok`)
+  return c.json(result)
 })
 
 app.route('/', api)

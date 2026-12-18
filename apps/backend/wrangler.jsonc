@@ -19,6 +19,7 @@
       "database_name": "miru-dev",
       "database_id": "110a2f6c-0254-4074-a63d-56e96f500f09",
       "remote": false,
+      "migrations_dir": "drizzle",
     },
   ],
   "vars": {

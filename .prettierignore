@@ -8,3 +8,6 @@ coverage/
 pnpm-lock.yaml
 worker-configuration.d.ts
 next-env.d.ts
+
+# Drizzle이 자동 생성하는 migration 파일
+apps/backend/drizzle/

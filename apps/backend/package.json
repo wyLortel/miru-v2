@@ -11,17 +11,22 @@
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "cf-typegen": "wrangler types",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:status": "wrangler d1 migrations list DB --local"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "drizzle-orm": "0.45.4",
     "hono": "^5.0.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "drizzle-kit": "0.31.11",
     "eslint": "^10.17.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",

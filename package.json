@@ -11,7 +11,10 @@
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write apps",
     "format:check": "prettier --check apps",
-    "check": "pnpm lint && pnpm typecheck && pnpm format:check"
+    "check": "pnpm lint && pnpm typecheck && pnpm format:check",
+    "db:generate": "pnpm --filter ./apps/backend db:generate",
+    "db:migrate": "pnpm --filter ./apps/backend db:migrate",
+    "db:status": "pnpm --filter ./apps/backend db:status"
   },
   "keywords": [],
   "author": "",
