@@ -28,4 +28,23 @@
     //실제 ai와 가짜 ai를 구분하기 위한 설정
     "AI_MODE": "mock",
   },
+  //배포 준비용 staging 환경 (--env staging 을 붙였을 때만 사용)
+  //env 안에서는 위의 d1_databases, vars가 이어지지 않아서 따로 적어줘야 함
+  "env": {
+    "staging": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "miru-staging",
+          "database_id": "ec933997-c891-44d6-b2d8-5a7d9d345f69",
+          "migrations_dir": "drizzle",
+        },
+      ],
+      "vars": {
+        "APP_ENV": "staging",
+        //일단 staging도 가짜 ai로 둠
+        "AI_MODE": "mock",
+      },
+    },
+  },
 }
