@@ -1,0 +1,58 @@
+#깃허브 액션에 표시되는 이름
+name: CI
+
+#언제 실행될것인가(트리거)
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+#권한설정
+permissions:
+  contents: read
+
+#중복 실행 방지
+concurrency:
+  #pr하나를 같은그룹으로 묶는듯
+  group: ci-${{ github.ref }}
+  #같은 구룹에서 새로운 실행이 시작되면 기존 실행중인 작업 취소
+  cancel-in-progress: true
+
+#실제 작업 정의 잡은 하나의 작업의 단위 워크플로우가 전체 자동화 과정
+jobs:
+  #잡의 식별자(이름 )
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Workers types
+        run: pnpm --filter ./apps/backend cf-typegen
+
+      - name: Check code quality
+        run: pnpm check
+
+      - name: Check test types
+        run: pnpm test:typecheck
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Build applications
+        run: pnpm build
