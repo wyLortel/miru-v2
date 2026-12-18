@@ -4,7 +4,7 @@
 
 > **현재 진행 상황** · 기존 MIRU를 학과에서 사용한 뒤, 학생들이 글을 쓰다가 막혔던 부분을 바탕으로 두 번째 버전을 개발하고 있습니다. 이 저장소에는 화면과 서버의 개발 환경, 데이터베이스 연결, 자동 검사가 준비돼 있습니다. 아래 대화와 그래프는 **개편안**입니다.
 >
-> [첫 기능 · 12번 문항 미리보기](https://github.com/wyLortel/miru-v2/issues/1) · [전체 개발 순서와 공개 기준](https://github.com/wyLortel/miru-v2/issues/19)
+> [여기서 시작 · 12번 질문과 두 문장 띄우기](https://github.com/wyLortel/miru-v2/issues/21) · [전체 개발 순서와 공개 기준](https://github.com/wyLortel/miru-v2/issues/19)
 
 ## 어떤 문제를 풀고 있나요?
 
@@ -56,6 +56,10 @@
 - **본인만 읽습니다.** 공용 PC에서 다시 탭을 열면 먼저 글을 가리고 로그인한 계정을 확인합니다. 말하기 연습은 녹음하거나 채점하지 않습니다.
 
 ## 어떻게 개발하고 확인하나요?
+
+처음 시작한다면 [01번 작업](https://github.com/wyLortel/miru-v2/issues/21)을 여세요. 첫 화면에 질문과 두 문장만 띄우면 됩니다. 각 작업의 맨 아래에 다음 이슈가 있습니다.
+
+[두 문장 표시](https://github.com/wyLortel/miru-v2/issues/21) → [각각 선택](https://github.com/wyLortel/miru-v2/issues/22) → [미리보기](https://github.com/wyLortel/miru-v2/issues/23) → [가리고 다시 보기](https://github.com/wyLortel/miru-v2/issues/24)
 
 먼저 12번에서 가상 문장 두 개 중 한 줄만 골라 미리 보는 화면을 만듭니다. 그다음 로그인, 초안 저장, 재개, 답변 확정을 같은 문항에 연결합니다. 외부 AI를 꺼도 이 흐름이 끝까지 동작하는지 확인한 뒤 질문을 확장합니다.
 
