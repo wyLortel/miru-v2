@@ -21,6 +21,9 @@
     "build:client": "pnpm --filter ./apps/client build",
     "build:backend": "pnpm --filter ./apps/backend build",
     "build": "pnpm build:client && pnpm build:backend",
+    "deploy:backend:staging": "pnpm --filter ./apps/backend exec wrangler deploy --env staging",
+    "deploy:client:staging": "pnpm dlx vercel deploy --prod",
+    "deploy:staging": "pnpm run deploy:backend:staging && pnpm run deploy:client:staging",
     "prepare": "husky"
   },
   "keywords": [],
