@@ -15,15 +15,17 @@ const nextConfig: NextConfig = {
 
   //특정 url로 들어오는 요청을 다른 url에 전달하는 기능 외부서버로의 요청전달도 지원
   async rewrites() {
-    //일단 개발 환경만 이규칙 적용 아니면 적용안함
-    if (process.env.NODE_ENV !== 'development') {
-      return []
-    }
     const backendUrl = process.env.BACKEND_URL
 
+    ////BACKEND_URL이 있으면 /api/v2 요청을 백엔드로 전달
     if (!backendUrl) {
-      throw new Error('BACKEND_URL is required')
+      //개발할 때는 반드시 필요, 배포 빌드(CI 등)에서는 없으면 전달 안 함
+      if (process.env.NODE_ENV === 'development') {
+        throw new Error('BACKEND_URL is required')
+      }
+      return []
     }
+
     return [
       {
         //어떤 요청을 받을것인가 : 소스
