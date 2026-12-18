@@ -4,10 +4,11 @@ name: CI
 #언제 실행될것인가(트리거)
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
+#깃허브 액션에는 직접 커밋할일이 없으니 구지 깔 이유가 없음 허스키를
 env:
   HUSKY: '0'
 
