@@ -44,6 +44,8 @@
         "APP_ENV": "staging",
         //일단 staging도 가짜 ai로 둠
         "AI_MODE": "mock",
+        //구글 로그인 후 돌아올 주소 (프론트 주소, rewrites로 백엔드에 전달됨)
+        "GOOGLE_REDIRECT_URI": "https://miru-client.vercel.app/api/v2/auth/google/callback",
       },
     },
   },

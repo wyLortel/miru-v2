@@ -15,12 +15,16 @@ export default defineConfig({
             APP_ENV: 'test',
             AI_MODE: 'mock',
             TEST_MIGRATIONS: migrations, // 테스트 쪽으로 전달
+            GOOGLE_CLIENT_ID: 'test-client-id',
+            GOOGLE_CLIENT_SECRET: 'test-client-secret',
+            GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/v2/auth/google/callback',
           },
           d1Databases: ['DB'],
         },
       }
     }),
   ],
+
   test: {
     include: ['test/**/*.test.ts'],
     setupFiles: ['./test/apply-migrations.ts'],
