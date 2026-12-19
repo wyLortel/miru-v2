@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { sql } from 'drizzle-orm'
 import { createDb } from './db'
 import { googleAuth } from './auth/google'
+import { logout } from './auth/logout'
 import { me } from './me'
 
 type AppEnv = {
@@ -44,6 +45,7 @@ api.get('/orm-test', async (c) => {
 
 api.route('/auth', googleAuth)
 api.route('/me', me)
+api.route('/logout', logout)
 
 app.route('/', api)
 
