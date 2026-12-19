@@ -146,7 +146,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     }
 
     // 6. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만
-    const token = await createLoginSession(db, user.id)
+    const token = await createLoginSession(db, c.env, user.id)
     setSessionCookie(c, token)
 
     return c.redirect('/')

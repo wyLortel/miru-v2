@@ -5,6 +5,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   google_not_configured: '지금은 Google 로그인을 사용할 수 없어요. 잠시 후 다시 시도해 주세요.',
   google_cancelled: 'Google 로그인을 취소했어요. 다시 로그인하려면 버튼을 눌러 주세요.',
   google_invalid_state: '로그인 요청이 만료됐거나 이미 사용됐어요. 처음부터 다시 시도해 주세요.',
+  session_expired: '오랫동안 사용하지 않아 로그아웃됐어요. 다시 로그인해 주세요.',
   google_verification_failed: 'Google 계정을 확인하지 못했어요. 다시 시도해 주세요.',
 }
 

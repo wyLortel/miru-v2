@@ -1,4 +1,5 @@
 // 데이터 베이스 스키마
+import { sql } from 'drizzle-orm'
 import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core'
 
 //d1은 sqlite기반의 데이터 베이스
@@ -34,6 +35,11 @@ export const loginSessions = sqliteTable(
     revokedAt: integer('revoked_at', { mode: 'timestamp' }),
     //세션 생성 시간
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    //마지막 사용 시간 (오래 안 쓰면 만료하기 위해)
+    //기존 세션은 0(1970년)으로 채워져 바로 만료 → 다시 로그인하면 됨
+    lastUsedAt: integer('last_used_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`0`),
   },
   //로그인 세션 테이블의 유저아이디 컬럼에 인덱스 생성하는코드
   //(t)=> 현재테이블의 컬럼 객체를 전달받는 함수

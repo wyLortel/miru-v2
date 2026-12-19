@@ -34,6 +34,11 @@
     "AI_MODE": "mock",
     //로컬 개발용 구글 로그인 복귀 주소 (비밀값 아님)
     "GOOGLE_REDIRECT_URI": "http://localhost:3000/api/v2/auth/google/callback",
+    //쓰기 요청(저장·수정·삭제·로그아웃)을 받아 줄 화면 주소 (쉼표로 여러 개)
+    "ALLOWED_ORIGINS": "http://localhost:3000",
+    //세션 한도(초): 마지막 사용 후 / 로그인 후 총시간. 제품 기준은 운영 준비 때 결정
+    "SESSION_IDLE_SECONDS": "7200",
+    "SESSION_ABSOLUTE_SECONDS": "604800",
   },
   //배포 준비용 staging 환경 (--env staging 을 붙였을 때만 사용)
   //env 안에서는 위의 d1_databases, vars가 이어지지 않아서 따로 적어줘야 함
@@ -56,6 +61,9 @@
         "AI_MODE": "mock",
         //구글 로그인 후 돌아올 주소 (프론트 주소, rewrites로 백엔드에 전달됨)
         "GOOGLE_REDIRECT_URI": "https://miru-client.vercel.app/api/v2/auth/google/callback",
+        "ALLOWED_ORIGINS": "https://miru-client.vercel.app",
+        "SESSION_IDLE_SECONDS": "7200",
+        "SESSION_ABSOLUTE_SECONDS": "604800",
       },
     },
   },

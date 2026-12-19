@@ -1,0 +1,36 @@
+// 학생 글이 바뀌는 요청(저장·수정·삭제·로그아웃)이 함께 쓰는 함수
+// - 위조 방지 값을 헤더에 붙임
+// - 실패해도 자동으로 다시 보내지 않음 (다시 보낼지는 학생이 정함)
+export type WriteResult =
+  { ok: true; response: Response } | { ok: false; reason: 'expired' | 'forbidden' | 'failed' }
+
+export const CSRF_HEADER = 'x-csrf-token'
+
+export async function apiWrite(
+  path: string,
+  {
+    method,
+    csrfToken,
+    body,
+  }: { method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; csrfToken: string; body?: unknown },
+): Promise<WriteResult> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method,
+      cache: 'no-store',
+      headers: {
+        [CSRF_HEADER]: csrfToken,
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    return { ok: false, reason: 'failed' }
+  }
+
+  if (res.ok) return { ok: true, response: res }
+  if (res.status === 401) return { ok: false, reason: 'expired' }
+  if (res.status === 403) return { ok: false, reason: 'forbidden' }
+  return { ok: false, reason: 'failed' }
+}

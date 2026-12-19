@@ -1,4 +1,5 @@
 import { AuthGate } from '../_components/auth-gate'
+import { LogoutButton } from '../_components/logout-button'
 import { SentencePicker } from '../_components/sentence-picker'
 
 export default function Home() {
@@ -6,6 +7,10 @@ export default function Home() {
     // 본인 확인이 끝나야 개인 영역을 보여 줌
     <AuthGate>
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-16">
+        <div className="flex justify-end">
+          <LogoutButton />
+        </div>
+
         <header className="flex flex-col gap-2">
           <h1 className="text-2xl font-semibold">12. 팀에 기여한 경험을 말씀해 주세요.</h1>
           <p className="text-zinc-600">남길 문장을 골라 보세요.</p>

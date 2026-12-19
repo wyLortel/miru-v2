@@ -17,7 +17,7 @@ async function createUserWithSession() {
     .insert(users)
     .values({ googleSub: `sub-${crypto.randomUUID()}`, createdAt: new Date() })
     .returning()
-  const token = await createLoginSession(db, user.id)
+  const token = await createLoginSession(db, env, user.id)
   return { userId: user.id, token, cookie: `${SESSION_COOKIE}=${token}` }
 }
 
@@ -35,7 +35,11 @@ describe('GET /api/v2/me', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const text = await res.text()
-    expect(JSON.parse(text)).toEqual({ loggedIn: true, aiConsent: false })
+    expect(JSON.parse(text)).toEqual({
+      loggedIn: true,
+      aiConsent: false,
+      csrfToken: expect.any(String),
+    })
     // 세션 번호나 사용자 번호가 응답에 섞이지 않음
     expect(text).not.toContain(token)
     expect(text).not.toContain(userId)
