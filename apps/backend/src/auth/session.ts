@@ -1,3 +1,4 @@
+import { and, eq, gt, isNull } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { createDb } from '../db'
@@ -53,4 +54,19 @@ export function setSessionCookie(c: Context<{ Bindings: Env }>, token: string) {
     sameSite: 'Lax',
     maxAge: SESSION_TTL_SECONDS,
   })
+}
+
+// 쿠키의 세션 번호로 유효한 세션을 찾음: 해시 일치 + 취소 안 됨 + 만료 전
+export async function findActiveSession(db: ReturnType<typeof createDb>, token: string) {
+  return db
+    .select({ id: loginSessions.id, userId: loginSessions.userId })
+    .from(loginSessions)
+    .where(
+      and(
+        eq(loginSessions.tokenHash, await hashSessionToken(token)),
+        isNull(loginSessions.revokedAt),
+        gt(loginSessions.expiresAt, new Date()),
+      ),
+    )
+    .get()
 }
