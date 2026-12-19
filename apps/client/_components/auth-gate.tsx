@@ -1,25 +1,56 @@
 'use client'
 
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { apiWrite } from '@/lib/api'
+import {
+  AuthGuard,
+  INITIAL_STATE,
+  type AuthMessage,
+  type Me,
+  type MeResult,
+} from '@/lib/auth-guard'
 
-// 서버가 돌려주는 값: 로그인 상태, 동의 여부, 쓰기 요청용 위조 방지 값
-// (세션 번호는 HttpOnly 쿠키에만 있어 화면 코드는 못 읽음)
-type Me = { loggedIn: true; aiConsent: boolean; csrfToken: string }
-type MeResult = { status: 'authenticated'; me: Me } | { status: 'unauthenticated' }
+const CHANNEL_NAME = 'miru-auth'
+// 개인 자료는 모두 이 키 아래에 두고, 접속이 바뀌면 통째로 지움
+const PRIVATE_KEY = 'private'
 
-async function fetchMe(): Promise<MeResult> {
-  const res = await fetch('/api/v2/me', { cache: 'no-store' })
+async function fetchMe(signal: AbortSignal): Promise<MeResult> {
+  const res = await fetch('/api/v2/me', { cache: 'no-store', signal })
   if (res.status === 401) return { status: 'unauthenticated' }
   if (!res.ok) throw new Error(`me ${res.status}`)
   return { status: 'authenticated', me: (await res.json()) as Me }
 }
 
-type LogoutState = 'idle' | 'pending' | 'failed'
+// 탭 하나에 하나만 (같은 탭의 화면들이 같은 상태를 봄)
+let guard: AuthGuard | null = null
+let channel: BroadcastChannel | null = null
+
+function getGuard(queryClient: QueryClient) {
+  if (guard) return guard
+  channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL_NAME)
+  const g = new AuthGuard({
+    fetchMe,
+    async postLogout(csrfToken) {
+      const result = await apiWrite('/api/v2/logout', { method: 'POST', csrfToken })
+      if (result.ok) return 'ok'
+      return result.reason === 'expired' ? 'expired' : 'failed'
+    },
+    broadcast: (message) => channel?.postMessage(message),
+    resetData() {
+      // 진행 중인 이전 계정 요청 취소 + 받아 둔 자료 삭제
+      void queryClient.cancelQueries({ queryKey: [PRIVATE_KEY] })
+      queryClient.removeQueries({ queryKey: [PRIVATE_KEY] })
+    },
+  })
+  channel?.addEventListener('message', (e: MessageEvent<AuthMessage>) => g.receive(e.data))
+  guard = g
+  return g
+}
 
 type AuthContextValue = { me: Me; logout: () => void }
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -31,101 +62,121 @@ export function useAuth() {
   return value
 }
 
-// 로그인이 확인될 때까지 개인 화면을 가림: 확인 중 → 로그인 필요 / 본인 확인 완료
+// 개인 자료 조회: 키에 현재 접속을 넣어 이전 계정의 늦은 응답이 새 계정 화면에 섞이지 않게 함
+export function usePrivateQuery<T>(
+  key: readonly unknown[],
+  fetcher: (signal: AbortSignal) => Promise<T>,
+) {
+  const { me } = useAuth()
+  return useQuery({
+    queryKey: [PRIVATE_KEY, me.csrfToken, ...key],
+    queryFn: ({ signal }) => fetcher(signal),
+    retry: false,
+  })
+}
+
+// 로그인이 확인될 때까지 개인 화면을 가림
+// 탭이 숨겨지거나 페이지를 떠날 때도 가리고, 돌아오면 가린 채로 다시 확인
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['me'],
-    queryFn: fetchMe,
-    retry: false,
-    staleTime: 0,
-  })
-  const [logoutState, setLogoutState] = useState<LogoutState>('idle')
+  const g = getGuard(queryClient)
+  const state = useSyncExternalStore(g.subscribe, g.getState, () => INITIAL_STATE)
 
-  // 한 번이라도 본인 확인이 됐다가 401이 오면 = 접속이 만료/취소된 것
-  const wasAuthenticated = useRef(false)
   useEffect(() => {
-    if (data?.status === 'authenticated') wasAuthenticated.current = true
-  }, [data])
+    // 처음 열 때, 뒤로 가기로 다시 그려질 때 모두 확인부터
+    void g.verify()
 
-  const needsLogin = data?.status === 'unauthenticated'
-
-  // 쿠키 없음·만료·취소(401)면 로그인 화면으로. 쓰던 중 만료됐으면 안내 문구와 함께
-  useEffect(() => {
-    if (!needsLogin) return
-    router.replace(wasAuthenticated.current ? '/login?error=session_expired' : '/login')
-  }, [needsLogin, router])
-
-  async function logout() {
-    if (data?.status !== 'authenticated') return
-    // 누르는 즉시 개인 화면부터 가림
-    setLogoutState('pending')
-    const result = await apiWrite('/api/v2/logout', {
-      method: 'POST',
-      csrfToken: data.me.csrfToken,
-    })
-
-    // 401 = 이미 서버에서 끊긴 접속 → 로그아웃된 것과 같음
-    if (result.ok || result.reason === 'expired') {
-      wasAuthenticated.current = false
-      queryClient.removeQueries({ queryKey: ['me'] })
-      router.replace('/login')
-      return
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushSync(() => g.hide())
+      } else {
+        void g.verify()
+      }
     }
-    // 실패하면 완료로 표시하지 않음
-    setLogoutState('failed')
-  }
+    // 브라우저가 화면을 저장(뒤로 가기 캐시)하기 전에 가린 화면으로 바꿔 둠
+    const onPageHide = () => flushSync(() => g.hide())
+    // 뒤로 가기 캐시에서 복원되면 가린 채로 다시 확인
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void g.verify()
+    }
 
-  if (logoutState === 'pending') {
-    return <GateMessage>로그아웃하고 있어요…</GateMessage>
-  }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [g])
 
-  if (logoutState === 'failed') {
-    return (
-      <GateMessage>
-        로그아웃하지 못했어요. 아직 로그인된 상태예요.
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => logout()}>
-            다시 시도
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setLogoutState('idle')}>
-            돌아가기
-          </Button>
+  // 로그인 필요 → 로그인 화면으로. 쓰던 중 만료됐으면 안내 문구와 함께
+  useEffect(() => {
+    if (state.phase !== 'signed-out') return
+    router.replace(state.reason === 'expired' ? '/login?error=session_expired' : '/login')
+  }, [state.phase, state.reason, router])
+
+  const { phase, me } = state
+  const visible = phase === 'ready' && me !== null
+
+  return (
+    <>
+      {!visible && <GateMessage phase={phase} guard={g} />}
+      {me && (
+        // 같은 접속이면 숨겨도 입력 유지, 접속이 바뀌면 key가 달라져 화면을 새로 만듦(이전 입력 버림)
+        <div key={me.csrfToken} hidden={!visible} inert={!visible}>
+          <AuthContext.Provider value={{ me, logout: g.logout }}>{children}</AuthContext.Provider>
         </div>
-      </GateMessage>
-    )
-  }
-
-  if (isPending) {
-    return <GateMessage>로그인 상태를 확인하고 있어요…</GateMessage>
-  }
-
-  if (isError) {
-    return (
-      <GateMessage>
-        로그인 상태를 확인하지 못했어요.
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          다시 시도
-        </Button>
-      </GateMessage>
-    )
-  }
-
-  if (needsLogin) {
-    return <GateMessage>로그인이 필요해요. 로그인 화면으로 이동할게요.</GateMessage>
-  }
-
-  return <AuthContext.Provider value={{ me: data.me, logout }}>{children}</AuthContext.Provider>
+      )}
+    </>
+  )
 }
 
-function GateMessage({ children }: { children: ReactNode }) {
+function GateMessage({ phase, guard: g }: { phase: string; guard: AuthGuard }) {
+  let content: ReactNode
+  switch (phase) {
+    case 'error':
+      content = (
+        <>
+          로그인 상태를 확인하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.
+          <Button variant="outline" size="sm" onClick={() => void g.verify()}>
+            다시 확인
+          </Button>
+        </>
+      )
+      break
+    case 'logging-out':
+      content = '로그아웃하고 있어요…'
+      break
+    case 'logout-failed':
+      content = (
+        <>
+          로그아웃하지 못했어요. 아직 로그인된 상태예요.
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => void g.logout()}>
+              다시 시도
+            </Button>
+            <Button variant="outline" size="sm" onClick={g.cancelLogout}>
+              돌아가기
+            </Button>
+          </div>
+        </>
+      )
+      break
+    case 'signed-out':
+      content = '로그인이 필요해요. 로그인 화면으로 이동할게요.'
+      break
+    default:
+      content = '로그인 상태를 확인하고 있어요…'
+  }
+
   return (
     <main
       aria-live="polite"
       className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 px-6 py-16 text-zinc-600"
     >
-      {children}
+      {content}
     </main>
   )
 }
