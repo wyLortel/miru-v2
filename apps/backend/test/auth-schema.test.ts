@@ -63,18 +63,22 @@ describe('users / login_sessions 스키마', () => {
 
   it('세션 두 개 중 하나만 취소하면 나머지는 유효하다', async () => {
     const user = await createUser()
+    //피씨 와 폰이라는 변수가 생기고 각각 넣음
     const { session: pc } = await createSession(user.id)
     const { session: phone } = await createSession(user.id)
 
+    //pc세션만폐기
     await db.update(loginSessions).set({ revokedAt: new Date() }).where(eq(loginSessions.id, pc.id))
 
     const [pcAfter] = await db.select().from(loginSessions).where(eq(loginSessions.id, pc.id))
     const [phoneAfter] = await db.select().from(loginSessions).where(eq(loginSessions.id, phone.id))
 
+    //피씨에는 폐기 시간이 존재해야하고 스마트폰은 폐기를 안해야하니null이여함
     expect(pcAfter.revokedAt).not.toBeNull()
     expect(phoneAfter.revokedAt).toBeNull()
   })
 
+  //스키마에 왜래키를 만들어둬서 만들수없는걸 진짜 그런지 확인
   it('없는 사용자 번호로는 세션을 만들 수 없다', async () => {
     await expect(createSession('no-such-user')).rejects.toThrow()
   })
