@@ -10,6 +10,15 @@ import { playwright } from '@vitest/browser-playwright'
 export default defineConfig({
   test: {
     projects: [
+      // 화면 로직 단위 테스트 (브라우저 없이 Node에서 실행)
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['lib/**/*.test.ts'],
+        },
+      },
       {
         extends: true,
         plugins: [

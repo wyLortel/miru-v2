@@ -1,0 +1,160 @@
+// 공용 PC 보호: 브라우저에 이미 도착한 개인 화면을 언제 가리고 언제 열지 정하는 상태 관리
+// React와 분리해 두어 테스트에서 늦은 응답·다른 탭 로그아웃을 재현할 수 있음
+
+export type Me = { loggedIn: true; aiConsent: boolean; csrfToken: string }
+export type MeResult = { status: 'authenticated'; me: Me } | { status: 'unauthenticated' }
+export type LogoutResult = 'ok' | 'expired' | 'failed'
+
+// phase
+// - checking: 본인 확인 중 (가림)
+// - hidden: 탭이 숨겨졌거나 페이지를 떠남 (가림, 돌아오면 다시 확인)
+// - ready: 본인 확인 완료 (보임)
+// - error: 확인 실패·네트워크 오류 (가림 유지, 다시 확인 버튼)
+// - signed-out: 로그인 필요 (개인 화면 제거)
+// - logging-out / logout-failed: 로그아웃 중 / 실패 (가림)
+export type Phase =
+  'checking' | 'hidden' | 'ready' | 'error' | 'signed-out' | 'logging-out' | 'logout-failed'
+
+export type GuardState = {
+  phase: Phase
+  // 마지막으로 확인된 접속. null이면 개인 화면을 아예 그리지 않음
+  // 값이 바뀌면(다른 접속) 화면을 새로 만들어 이전 입력을 버림
+  me: Me | null
+  // signed-out일 때 이유: 사용 중 만료 / 직접 로그아웃 / 처음부터 로그인 안 됨
+  reason: 'expired' | 'logged-out' | 'none'
+}
+
+export type AuthMessage = { type: 'logout' } | { type: 'session-changed' }
+
+export type GuardDeps = {
+  fetchMe: (signal: AbortSignal) => Promise<MeResult>
+  postLogout: (csrfToken: string) => Promise<LogoutResult>
+  // 다른 탭에 알리기 (BroadcastChannel)
+  broadcast: (message: AuthMessage) => void
+  // 이전 계정의 임시 데이터 지우기 + 진행 중인 요청 취소 (React Query 캐시 등)
+  resetData: () => void
+}
+
+export const INITIAL_STATE: GuardState = { phase: 'checking', me: null, reason: 'none' }
+
+export class AuthGuard {
+  private state: GuardState = INITIAL_STATE
+  private listeners = new Set<() => void>()
+  // 확인 요청마다 새 번호. 화면에서만 쓰는 번호이며 세션 번호와 무관
+  private requestNo = 0
+  private inflight: AbortController | null = null
+
+  constructor(private deps: GuardDeps) {}
+
+  // useSyncExternalStore용
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  getState = () => this.state
+
+  private set(next: Partial<GuardState>) {
+    this.state = { ...this.state, ...next }
+    this.listeners.forEach((l) => l())
+  }
+
+  // 진행 중인 확인 요청을 취소하고, 늦게 와도 버리도록 번호를 올림
+  private cancelInflight() {
+    this.requestNo++
+    this.inflight?.abort()
+    this.inflight = null
+  }
+
+  // 이전 계정 흔적 제거: 개인 화면을 내리고(입력 버림) 임시 데이터 삭제
+  private dropAccount(phase: Phase, reason: GuardState['reason']) {
+    this.cancelInflight()
+    this.deps.resetData()
+    this.set({ phase, me: null, reason })
+  }
+
+  // 가린 상태로 /me를 다시 확인. 성공해야만 ready
+  verify = async () => {
+    if (this.state.phase === 'logging-out') return
+
+    this.cancelInflight()
+    const no = this.requestNo
+    const controller = new AbortController()
+    this.inflight = controller
+    this.set({ phase: 'checking' })
+
+    let result: MeResult
+    try {
+      result = await this.deps.fetchMe(controller.signal)
+    } catch {
+      if (no !== this.requestNo) return // 더 새로운 확인이 있으면 무시
+      this.inflight = null
+      this.set({ phase: 'error' }) // 가림 유지
+      return
+    }
+
+    // 이전 번호의 응답은 늦게 도착해도 버림
+    if (no !== this.requestNo) return
+    this.inflight = null
+
+    const previous = this.state.me
+
+    if (result.status === 'unauthenticated') {
+      this.dropAccount('signed-out', previous ? 'expired' : 'none')
+      if (previous) this.deps.broadcast({ type: 'logout' })
+      return
+    }
+
+    if (previous?.csrfToken !== result.me.csrfToken) {
+      // 다른 접속(계정 변경, 재로그인) → 이전 데이터 지우고 새로 시작
+      if (previous) this.deps.resetData()
+      this.set({ phase: 'ready', me: result.me, reason: 'none' })
+      this.deps.broadcast({ type: 'session-changed' })
+      return
+    }
+
+    this.set({ phase: 'ready' })
+  }
+
+  // 페이지를 떠나거나 탭이 숨겨질 때: 바로 가림 (입력은 유지, 돌아오면 다시 확인)
+  hide = () => {
+    if (this.state.phase === 'ready' || this.state.phase === 'checking') {
+      this.cancelInflight()
+      this.set({ phase: 'hidden' })
+    }
+  }
+
+  // 다른 탭에서 온 알림
+  receive = (message: AuthMessage) => {
+    if (message.type === 'logout') {
+      // 다른 탭에서 로그아웃 → 이 탭의 입력·데이터도 즉시 버리고 다시 확인
+      this.dropAccount('checking', 'none')
+    }
+    void this.verify()
+  }
+
+  logout = async () => {
+    const me = this.state.me
+    if (!me) return
+
+    this.cancelInflight()
+    this.set({ phase: 'logging-out' }) // 누르는 즉시 가림
+    const result = await this.deps.postLogout(me.csrfToken)
+
+    // expired = 이미 서버에서 끊긴 접속 → 로그아웃된 것과 같음
+    if (result === 'ok' || result === 'expired') {
+      this.dropAccount('signed-out', 'logged-out')
+      this.deps.broadcast({ type: 'logout' })
+      return
+    }
+    // 실패하면 완료로 표시하지 않음
+    this.set({ phase: 'logout-failed' })
+  }
+
+  // 로그아웃 실패 화면에서 돌아가기: 다시 본인 확인 후 열기
+  cancelLogout = () => {
+    if (this.state.phase === 'logout-failed') void this.verify()
+  }
+}
