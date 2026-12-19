@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
-    "cf-typegen": "wrangler types",
+    "cf-typegen": "wrangler types --strict-vars=false",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:status": "wrangler d1 migrations list DB --local",
@@ -26,7 +26,8 @@
   "dependencies": {
     "arctic": "^3.7.0",
     "drizzle-orm": "0.45.4",
-    "hono": "^5.0.3"
+    "hono": "^5.0.3",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.12.1",
