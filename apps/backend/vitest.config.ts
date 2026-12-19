@@ -1,22 +1,28 @@
-import { cloudflareTest } from '@cloudflare/vitest-plugin'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [
-    cloudflareTest({
-      main: './src/index.ts',
-      remoteBindings: false,
-      miniflare: {
-        compatibilityDate: '2026-12-16',
-        bindings: {
-          APP_ENV: 'test',
-          AI_MODE: 'mock',
+    cloudflareTest(async () => {
+      // Node에서 drizzle/ 폴더의 SQL을 읽어 옴
+      const migrations = await readD1Migrations('./drizzle')
+      return {
+        main: './src/index.ts',
+        remoteBindings: false,
+        miniflare: {
+          compatibilityDate: '2026-12-16',
+          bindings: {
+            APP_ENV: 'test',
+            AI_MODE: 'mock',
+            TEST_MIGRATIONS: migrations, // 테스트 쪽으로 전달
+          },
+          d1Databases: ['DB'],
         },
-        d1Databases: ['DB'],
-      },
+      }
     }),
   ],
   test: {
     include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/apply-migrations.ts'],
   },
 })
