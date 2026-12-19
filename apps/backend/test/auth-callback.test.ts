@@ -1,0 +1,261 @@
+import { env } from 'cloudflare:workers'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { Hono } from 'hono'
+import { eq } from 'drizzle-orm'
+import {
+  SignJWT,
+  createLocalJWKSet,
+  exportJWK,
+  generateKeyPair,
+  type CryptoKey,
+  type JWTVerifyGetKey,
+} from 'jose'
+import { createGoogleAuth, type GoogleAuthDeps } from '../src/auth/google'
+import { hashSessionToken } from '../src/auth/session'
+import { createDb } from '../src/db'
+import { loginSessions, users } from '../src/db/schema'
+
+const START = '/api/v2/auth/google'
+const CALLBACK = '/api/v2/auth/google/callback'
+const SESSION_COOKIE = '__Host-miru_session'
+const KEY_ID = 'test-key'
+
+// 가짜 Google: 테스트용 키로 서명한 id_token을 돌려줌
+let googleKey: CryptoKey
+let otherKey: CryptoKey // 서명 위조 시험용 (Google 키가 아님)
+let jwks: JWTVerifyGetKey
+
+beforeAll(async () => {
+  const pair = await generateKeyPair('RS256')
+  googleKey = pair.privateKey
+  otherKey = (await generateKeyPair('RS256')).privateKey
+  const publicJwk = { ...(await exportJWK(pair.publicKey)), kid: KEY_ID, alg: 'RS256' }
+  jwks = createLocalJWKSet({ keys: [publicJwk] })
+})
+
+type Claims = {
+  sub?: string
+  iss?: string
+  aud?: string
+  nonce?: string
+  exp?: number
+}
+
+// 기본값은 정상 토큰, overrides로 한 항목씩 틀리게 만듦
+async function signIdToken(claims: Claims, key: CryptoKey = googleKey) {
+  const now = Math.floor(Date.now() / 1000)
+  const full = {
+    iss: 'https://accounts.google.com',
+    aud: env.GOOGLE_CLIENT_ID,
+    exp: now + 3600,
+    ...claims,
+  }
+  const jwt = new SignJWT({ ...(full.nonce !== undefined && { nonce: full.nonce }) })
+    .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
+    .setIssuer(full.iss)
+    .setAudience(full.aud)
+    .setIssuedAt(now - 10)
+    .setExpirationTime(full.exp)
+  if (full.sub) jwt.setSubject(full.sub)
+  return jwt.sign(key)
+}
+
+// 가짜 Google을 끼운 테스트용 앱
+function buildApp(makeIdToken: (nonce: string) => Promise<string>) {
+  const exchangeCode = vi.fn<GoogleAuthDeps['exchangeCode']>()
+  let currentNonce = ''
+  exchangeCode.mockImplementation(() => makeIdToken(currentNonce))
+  const api = new Hono<{ Bindings: Env }>().basePath('/api/v2')
+  api.route('/auth', createGoogleAuth({ exchangeCode, jwks }))
+  return {
+    app: api,
+    exchangeCode,
+    setNonce: (n: string) => (currentNonce = n),
+  }
+}
+
+function cookieValue(res: Response, name: string) {
+  const raw = res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))
+  if (!raw) return undefined
+  return decodeURIComponent(raw.split(';')[0].split('=').slice(1).join('='))
+}
+
+// 로그인 시작 → Google에 보낸 state/nonce와 브라우저 쿠키를 돌려줌
+async function startLogin(app: Hono<{ Bindings: Env }>) {
+  const res = await app.request(START, {}, env)
+  const params = new URL(res.headers.get('location')!).searchParams
+  const cookie = ['google_oauth_state', 'google_code_verifier', 'google_oauth_nonce']
+    .map((n) => `${n}=${encodeURIComponent(cookieValue(res, n)!)}`)
+    .join('; ')
+  return { state: params.get('state')!, nonce: params.get('nonce')!, cookie }
+}
+
+function callback(app: Hono<{ Bindings: Env }>, query: string, cookie?: string) {
+  return app.request(`${CALLBACK}?${query}`, { headers: cookie ? { cookie } : {} }, env)
+}
+
+// 전체 흐름: 시작 → Google 복귀
+async function loginAs(sub: string) {
+  const ctx = buildApp((nonce) => signIdToken({ sub, nonce }))
+  const login = await startLogin(ctx.app)
+  ctx.setNonce(login.nonce)
+  const res = await callback(ctx.app, `code=fake-code&state=${login.state}`, login.cookie)
+  return { res, ctx }
+}
+
+async function sessionsOf(sub: string) {
+  const db = createDb(env.DB)
+  const user = await db.select().from(users).where(eq(users.googleSub, sub)).get()
+  if (!user) return { userCount: 0, sessions: [] }
+  const sessions = await db.select().from(loginSessions).where(eq(loginSessions.userId, user.id))
+  const userCount = (await db.select().from(users).where(eq(users.googleSub, sub))).length
+  return { userCount, sessions }
+}
+
+async function totalSessions() {
+  return (await createDb(env.DB).select().from(loginSessions)).length
+}
+
+describe('GET /api/v2/auth/google/callback', () => {
+  it('같은 계정으로 두 번 로그인하면 사용자는 하나, 세션은 매번 새로 생긴다', async () => {
+    const sub = `sub-${crypto.randomUUID()}`
+
+    const first = await loginAs(sub)
+    const second = await loginAs(sub)
+
+    for (const { res } of [first, second]) {
+      expect(res.status).toBe(302)
+      expect(res.headers.get('location')).toBe('/')
+    }
+
+    const token1 = cookieValue(first.res, SESSION_COOKIE)!
+    const token2 = cookieValue(second.res, SESSION_COOKIE)!
+    expect(token1).toBeTruthy()
+    expect(token1).not.toBe(token2)
+
+    const { userCount, sessions } = await sessionsOf(sub)
+    expect(userCount).toBe(1)
+    expect(sessions).toHaveLength(2)
+
+    // 서버에는 원본이 아닌 해시만 저장
+    const hashes = sessions.map((s) => s.tokenHash).sort()
+    expect(hashes).toEqual([await hashSessionToken(token1), await hashSessionToken(token2)].sort())
+    expect(hashes).not.toContain(token1)
+    expect(hashes).not.toContain(token2)
+  })
+
+  it('세션 쿠키는 보호 속성을 갖고 세션 번호 외의 정보를 담지 않는다', async () => {
+    const sub = `sub-${crypto.randomUUID()}`
+    const { res } = await loginAs(sub)
+    const raw = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`))!
+
+    expect(raw).toMatch(/;\s*Secure/i)
+    expect(raw).toMatch(/;\s*HttpOnly/i)
+    expect(raw).toMatch(/;\s*SameSite=Lax/i)
+    expect(raw).toMatch(/;\s*Path=\/(;|$)/i)
+    expect(raw).not.toMatch(/Domain=/i)
+    expect(cookieValue(res, SESSION_COOKIE)).not.toContain(sub)
+  })
+
+  it('콜백이 끝나면 일회용 로그인 쿠키를 지운다', async () => {
+    const { res } = await loginAs(`sub-${crypto.randomUUID()}`)
+    for (const name of ['google_oauth_state', 'google_code_verifier', 'google_oauth_nonce']) {
+      const raw = res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))
+      expect(raw).toMatch(/Max-Age=0/i)
+    }
+  })
+
+  it('로그인만으로 AI 전송 동의를 켜지 않는다', async () => {
+    const sub = `sub-${crypto.randomUUID()}`
+    await loginAs(sub)
+    const row = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?')
+      .bind(sub)
+      .first<Record<string, unknown>>()
+    expect(row).not.toBeNull()
+    // 동의 관련 값이 생기더라도 로그인 시점에는 꺼져 있어야 함
+    for (const [key, value] of Object.entries(row!)) {
+      if (/consent/i.test(key)) expect(value).toBeFalsy()
+    }
+  })
+
+  describe('세션을 만들지 않는 경우', () => {
+    async function expectNoSession(res: Response, before: number, error: string) {
+      expect(res.status).toBe(302)
+      expect(res.headers.get('location')).toBe(`/login?error=${error}`)
+      expect(cookieValue(res, SESSION_COOKIE)).toBeUndefined()
+      expect(await totalSessions()).toBe(before)
+    }
+
+    it('학생이 계정 선택을 취소하면 Google에 코드를 제출하지 않는다', async () => {
+      const ctx = buildApp((nonce) => signIdToken({ sub: 'x', nonce }))
+      const login = await startLogin(ctx.app)
+      const before = await totalSessions()
+
+      const res = await callback(ctx.app, `error=access_denied&state=${login.state}`, login.cookie)
+
+      await expectNoSession(res, before, 'google_cancelled')
+      expect(ctx.exchangeCode).not.toHaveBeenCalled()
+    })
+
+    it('state가 다르면 중단한다', async () => {
+      const ctx = buildApp((nonce) => signIdToken({ sub: 'x', nonce }))
+      const login = await startLogin(ctx.app)
+      const before = await totalSessions()
+
+      const res = await callback(ctx.app, 'code=fake-code&state=other-state', login.cookie)
+
+      await expectNoSession(res, before, 'google_invalid_state')
+      expect(ctx.exchangeCode).not.toHaveBeenCalled()
+    })
+
+    it('이미 쓴 로그인 시도(쿠키가 지워진 상태)로 다시 돌아오면 중단한다', async () => {
+      const sub = `sub-${crypto.randomUUID()}`
+      const ctx = buildApp((nonce) => signIdToken({ sub, nonce }))
+      const login = await startLogin(ctx.app)
+      ctx.setNonce(login.nonce)
+      const query = `code=fake-code&state=${login.state}`
+
+      await callback(ctx.app, query, login.cookie)
+      const before = await totalSessions()
+
+      // 첫 콜백에서 일회용 쿠키가 지워졌으므로 브라우저는 쿠키 없이 돌아옴
+      const replay = await callback(ctx.app, query)
+
+      await expectNoSession(replay, before, 'google_invalid_state')
+    })
+
+    it('인증 코드 교환이 실패하면 중단한다', async () => {
+      const ctx = buildApp(() => Promise.reject(new Error('invalid_grant')))
+      const login = await startLogin(ctx.app)
+      const before = await totalSessions()
+
+      const res = await callback(ctx.app, `code=bad&state=${login.state}`, login.cookie)
+
+      await expectNoSession(res, before, 'google_verification_failed')
+    })
+
+    const now = () => Math.floor(Date.now() / 1000)
+    it.each<[string, (nonce: string) => Promise<string>]>([
+      ['서명이 Google 키가 아님', (nonce) => signIdToken({ sub: 'x', nonce }, otherKey)],
+      [
+        '발급자(iss)가 다름',
+        (nonce) => signIdToken({ sub: 'x', nonce, iss: 'https://evil.example' }),
+      ],
+      ['대상(aud)이 다른 앱', (nonce) => signIdToken({ sub: 'x', nonce, aud: 'other-client-id' })],
+      ['만료(exp)가 지남', (nonce) => signIdToken({ sub: 'x', nonce, exp: now() - 600 })],
+      ['nonce가 이번 요청과 다름', () => signIdToken({ sub: 'x', nonce: 'other-nonce' })],
+      ['nonce가 없음', () => signIdToken({ sub: 'x' })],
+      ['sub가 없음', (nonce) => signIdToken({ nonce })],
+    ])('id_token 검증 실패: %s', async (_, makeIdToken) => {
+      const ctx = buildApp(makeIdToken)
+      const login = await startLogin(ctx.app)
+      ctx.setNonce(login.nonce)
+      const before = await totalSessions()
+
+      const res = await callback(ctx.app, `code=fake-code&state=${login.state}`, login.cookie)
+
+      expect(ctx.exchangeCode).toHaveBeenCalledOnce()
+      await expectNoSession(res, before, 'google_verification_failed')
+    })
+  })
+})
