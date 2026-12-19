@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { sql } from 'drizzle-orm'
 import { createDb } from './db'
 import { googleAuth } from './auth/google'
+import { me } from './me'
 
 type AppEnv = {
   //Wrangler가 생성한 타입 	우리가 생성한 환경 타입 정보
@@ -42,6 +43,7 @@ api.get('/orm-test', async (c) => {
 })
 
 api.route('/auth', googleAuth)
+api.route('/me', me)
 
 app.route('/', api)
 
