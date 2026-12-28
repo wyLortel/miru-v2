@@ -1,3 +1,6 @@
+'use client'
+
+import { useSearchParams } from 'next/navigation'
 import { Alert, AlertDescription } from '../../components/ui/alert'
 
 //백엔드가 /login?error=코드 로 보내주는 에러코드별 안내문구
@@ -12,13 +15,11 @@ const ERROR_MESSAGES: Record<string, string> = {
 //모르는 코드가 오면 보여줄 기본문구
 const DEFAULT_MESSAGE = '로그인하지 못했어요. 다시 시도해 주세요.'
 
-//searchParams는 Promise라서 await로 꺼내야함
-//주소 쿼리는 요청할때만 알수있는 값이라 page에서 Suspense로 감싸서 사용
-export async function LoginError({ searchParams }: Pick<PageProps<'/login'>, 'searchParams'>) {
-  const { error } = await searchParams
-
-  //?error=a&error=b 처럼 여러개면 배열로 오니까 첫번째만 사용
-  const code = Array.isArray(error) ? error[0] : error
+// 정적 내보내기(D-070-2)에서는 요청 때만 아는 주소 쿼리를 서버에서 읽을 수 없다 → 브라우저에서 읽는다.
+// useSearchParams를 쓰는 곳은 page의 Suspense 안에 있어야 빌드가 나머지 화면을 미리 그릴 수 있다.
+export function LoginError() {
+  // 같은 이름이 여러 번 와도(?error=a&error=b) get은 첫 번째만 준다
+  const code = useSearchParams().get('error')
   if (!code) return null
 
   return (
