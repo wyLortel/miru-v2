@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-20 모티베이션 그래프 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="questions.js"></script>
+<script src="question-flow.js"></script>
+<script src="graph.js"></script>
+<script>
+/* SC-20 모티베이션 그래프 · 교수님과 채우기 · 장면 카드 · 답변으로 보내기 — 원래 p19~p30 토대
+   D-052(기본 기능, 교수님이 시기를 따라 묻고 학생 대답이 장면·점이 됨) · D-053-4(장면 이름은 학생이 붙임)
+   D-054(마음을 묻는다: 첫 물음 = 기분 + 기분 낱말 버튼, 장면 칸 4개) · ~~D-055-8·9(시기 → 한 줄 → 이름 → 높이는 정해진 문장, 기분부터 교수님 AI)~~ → D-071(아래)
+   D-055-10(시기 14개) · D-056-1(그래프엔 면접 이야기 없음) · D-056-5(높이 물음에 장면 이름) · BR-312·319(care) · BR-715 · BR-808 · BR-810([내 글 보이기] 하나) · BR-418
+   루프 3회차(가상 테스트 2회차 R2·R3·R7): care 첫 줄 공감 · 장면 대화 중 카드 [이 장면 이야기하기] 숨김 · [이 장면 닫기] 한 곳 · 내 글 꺼짐이면 점 꼬리표는 시기·높이만
+   D-060(각본 질): 학생이 쓴 낱말만 따옴표로 되짚음(바꿔 말하지 않음), 턴 짧게, 반응을 섞음
+   루프 5회차(가상 테스트 4회차 R2·R3): 버튼으로 고른 기분 낱말은 되짚지 않음(물음만) · 낮은 점은 "왜" 대신 "그렇게 느끼게 된 게 뭐였어요?"(칸 이름 "왜 그렇게 느꼈나"는 그대로) · 빈 칭찬 "그 말 좋네요" 뺌
+   루프 4회차(가상 테스트 3회차 T5): [내 글 보이기]가 꺼져 있으면 점을 눌러 연 장면 카드도 시기·높이 줄만, 이름·칸 글은 접힘(D-052-3·BR-810 기본 접힘). 지금 이야기하는 장면은 그대로 펼침
+   마지막 인터뷰(D-062): F2 장면 카드 머리 오른쪽에 ✎(이름·높이·시기·한 줄 고치기, UC-20 A1·API-30)과 ⋯ → [장면 지우기](확인 모달, UC-20 A4 문구 그대로·API-31)
+     · F11(F2 뒤) 높이를 누르면 점이 바로 남음 — 임시 점·[이대로 남기기][조금 달라요] 뺌. 높이는 카드 ✎에서 언제든 바꿈(BR-715 학생이 고르는 것은 그대로)
+     · F4 보낸 뒤 토스트 "‘{문항}’의 {칸} 칸에 담았어요 · [그 질문 열기]"(UC-20 14, ×로만 닫음) · F5 스위치 아래 "꺼도 지금 이야기하는 장면은 보여요"
+   D-071(2026-12-26): 시기는 학생이 고름(순서 없음, 칩 네 묶음, 그래프의 빈 시기를 눌러도 시작) · [다음 시기로] 없앰 · 장면 하나 = 교수님 대화 하나(떠올리기부터)
+     · 떠올리기: 마음 쪽 단서로 넓게 → 한 장면으로 좁힘(AI) · [기억이 안 나요] → 단서 칩(누르면 입력창, 학생 말) · "무슨 일이 있었나" = 학생 말 그대로
+     · 순서: 떠올리기 → 한 줄(학생 말) → 높이(학생이 버튼) → 이름([나중에]) → 기분·이유·힘 · 장면이 끝나면 "다른 때 이야기도 해 볼까요?" + 칩 + [오늘은 여기까지]
+     · 대화창에는 지금 장면 하나만(끝난 장면은 점·카드로 남음, BR-613)
+   상태: first(첫 물음 + 시기 칩 네 묶음) / recall(떠올리기: 교수님 단서 물음) / nomem(기억이 안 나요 → 단서 칩) / level(학생 한 줄 뒤 높이 고르기)
+         confirm(높이를 누른 뒤: 점이 바로 남고 이름 묻기, F11) / feeling(이름은 나중에 → 기분 물음 + 기분 낱말) / dark(낮은 점 장면 대화)
+         care(떠올리기 중 위험한 말: 공감 → 도움 두 줄 → care 문장 + 고르기, 아래 버튼 줄 없음) / scene(장면 카드 4칸) / end(장면을 닫은 뒤 "다른 때 이야기도 해 볼까요?", 점 여러 개·내 글 꺼짐)
+         many(다시 들어옴: 쉬던 장면 한 줄 + 첫 물음) / send(보내기 창) / sent / close(이 장면 닫기 확인) / edit(✎ 고치기 창) / delete(장면 지우기 확인) */
+APP.after(()=>{
+const {icon,STATE,esc,modal,toast}=APP;
+const {SCENES:A,LV,LVS,PERIODS,PGROUPS,CUES,FEEL}=GR;
+const st=STATE==='default'?'first':STATE;
+const query=new URLSearchParams(location.search);
+const chosenPeriod=PERIODS.includes(query.get('period'))?query.get('period'):null;
+const sceneRoute=(state,period)=>{
+ const params=new URLSearchParams({state,period});
+ if(c.pts.length)params.set('sample','points');
+ return 'sc20.html?'+params;
+};
+const ai=t=>({k:'ai',t}), me=t=>({k:'me',t}), sys=t=>({k:'sys',t});
+const pick=(...ps)=>A.filter(s=>ps.includes(s.p));
+const byName=n=>A.find(s=>s.name===n);
+const REST_DATE='1월 1일(금)';
+const FIRSTQ='어느 때 이야기부터 해 볼까요? 가까운 때가 떠올리기 쉬워요.';         /* D-071 첫 물음(정해진 문장) */
+const AGAINQ='다른 때 이야기도 해 볼까요?';                                     /* D-071 장면이 끝난 뒤(정해진 문장) */
+const LEVELQ='방금 적은 그 일 말고, 그 무렵 생활 전체의 의욕은 어느 정도였어요? 하나 골라 주세요.'; /* D-071: 이름은 높이 뒤라 이름 없는 꼴 */
+const NAMEQ='이 장면에 짧은 이름을 붙여 둘까요? 나중에 다른 질문에서 이 이름으로 찾을 수 있어요.';
+const FEELQ='그때 기분은 어땠어요? 아래 낱말에서 골라도 되고, 직접 써도 돼요.';
+const S3=byName('과제 에러 3일'), S2=byName('가게 일 돕던 주말');
+/* 대학 1-1 장면이 생기는 길(D-071): 한 줄 없음 → 한 줄만 → 높이까지(이름은 나중에) → 다 참(S3) */
+const D0={...S3,lv:null,name:'',l:'',s:['','',''],draft:1}, D1={...D0,l:S3.l}, D2={...D1,lv:S3.lv};
+const RECALL=['기억이 안 나요','다르게 물어봐요','이 장면 닫기'];  /* 떠올리기: 채울 칸이 "무슨 일" 하나라 [넘길게요] 없음 */
+const STEP=['이 장면 닫기'];                                    /* 높이·이름(정해진 문장) 단계 */
+const LOBBY=['오늘은 여기까지'];                                 /* 시기 고르기 */
+const TALK=matchMedia('(max-width:767px)').matches?['기억이 안 나요','넘길게요','다르게 물어봐요','이 장면 닫기']:['기억이 안 나요','다르게 물어봐요','넘길게요','이 장면 닫기']; /* 장면 대화: 1차 네 버튼, 그만할게요 = [이 장면 닫기] · 루프 4회차 T3 휴대폰 순서 */
+const early=pick('고1','대학 2-1');                              /* 가까운 때부터 고른 학생: 이미 점 둘(순서 없음) */
+const OPEN=[sys('대학 1-1 이야기를 골랐어요'),ai('대학 1학년 1학기네요. 그 무렵 제일 기다려지던 시간은 언제였어요?')]; /* 떠올리기 첫 물음 = 교수님 방식 파일의 준비된 물음(시기 묶음마다) */
+const recallGroup=period=>PGROUPS.find(([,periods])=>periods.includes(period))[0];
+const recallPrompt={
+ '대학·지금':'그 무렵 제일 기다려지던 시간은 언제였어요?',
+ '고등학교':'그 무렵 자주 같이 있던 사람은 누구였어요?',
+ '그 전':'그때 자주 가던 곳 중에 떠오르는 데가 있어요?',
+ '그 밖':'그 무렵 하루 중 마음이 좀 움직이던 때가 있었어요?'
+};
+const NARROW=[me('딱히 없었어요. 과제가 많아서 실습실에 자주 있었어요.'),ai('‘실습실’이요. 거기서 제일 기억나는 장면 하나만 떠올려 볼까요? 언제, 무슨 일이었어요?')];
+const LINE=[me(S3.l),sys('‘무슨 일이 있었나’ 칸에 내 말 그대로 담았어요')];
+const C={
+ first:{pts:[],help:LOBBY,lobby:1,msgs:[ai(FIRSTQ),{k:'periods'}]},
+ many:{pts:A,sel:byName('역할 못 정한 팀 과제'),showName:true,help:LOBBY,lobby:1,msgs:[{k:'rest'},ai(FIRSTQ),{k:'periods'}]},
+ recall:{pts:early,cur:'대학 1-1',sel:D0,talk:D0,help:RECALL,msgs:[...OPEN,...NARROW]},
+ nomem:{pts:early,cur:'대학 1-1',sel:D0,talk:D0,help:RECALL,value:'수업·과제',msgs:[...OPEN,sys('기억이 안 나요를 눌렀어요'),ai('괜찮아요, 그럴 수 있어요. 그 무렵 자주 하던 것 중에 하나만 눌러 볼까요?'),{k:'cue',g:'대학·지금',on:['수업·과제']}]},
+ level:{pts:early,cur:'대학 1-1',sel:D1,talk:D1,help:STEP,step:'level',msgs:[...NARROW.slice(1),...LINE,ai(LEVELQ),{k:'level',p:'대학 1-1'}]},
+ confirm:{pts:[...early,D2],sel:D2,talk:D2,showName:true,help:STEP,step:'name',msgs:[ai(LEVELQ),me('높았어요'),sys('대학 1-1 점을 남겼어요 · 높이는 ✎에서 바꿔요'),ai(NAMEQ),{k:'quick',t:['나중에']}]},
+ feeling:{pts:[...early,D2],sel:D2,talk:D2,showName:true,fill:1,help:TALK,value:'뿌듯했다',
+   msgs:[me('높았어요'),sys('대학 1-1 점을 남겼어요 · 높이는 ✎에서 바꿔요'),ai(NAMEQ),sys('이름은 나중에 붙이기로 했어요'),ai(FEELQ),{k:'feel',on:['뿌듯했다']}]},
+ dark:{pts:pick('초등학교','중학교','고1','고2'),sel:S2,showName:true,fill:3,talk:S2,help:TALK,
+   msgs:[ai(FEELQ),me('지쳤다, 외로웠다'),ai('그렇게 느끼게 된 게 뭐였어요?'),me(S2.s[1]),ai('말해 줘서 고마워요. 괜찮으면, 그때를 어떻게 지나왔는지 들려줄래요? 말하고 싶지 않으면 넘겨도 돼요.')]},
+ care:{pts:early,cur:'고3',help:[], /* R3: care에선 아래 버튼 줄 숨김(위 [오늘은 여기까지]와 겹침) */
+   msgs:[sys('고3 이야기를 골랐어요'),ai('고3 때네요. 그 무렵 자주 같이 있던 사람은 누구였어요?'),me('고3 때는 성적 때문에 그냥 사라지고 싶다는 생각만 했어요.'),ai('말해 줘서 고마워요.'),{k:'ai2',t:'면접보다 지금 내 마음이 먼저예요.',help:'지도 교수님과 꼭 한번 이야기해 보세요.'},{k:'aic',t:'오늘은 여기까지 해도 괜찮아요. 다른 때 이야기로 가도 돼요.'},{k:'quick',t:['다른 때 이야기','오늘은 여기까지']}]},
+ scene:{pts:A,sel:S3,showName:true,fill:4,talk:S3,help:TALK,
+   msgs:[ai(FEELQ),me(S3.s[0]),ai('왜 그렇게 느꼈어요?'),me(S3.s[1]),ai('‘내가 찾았어요’라고 했네요. 그때 무엇이 힘이 됐어요?'),me(S3.s[2]),ai('이 장면은 여기까지 담을게요. 더 하고 싶은 말이 있으면 이어 적어도 돼요.')]}, /* R3: [이 장면 닫기]는 아래 버튼 줄 한 곳만 */
+ end:{pts:A,sel:S3,showName:true,help:LOBBY,lobby:1, /* D-071: 닫은 장면 대화는 대화창에서 사라지고 점·카드로 남음. 내 글 꺼짐이라 카드는 시기·높이만(T5) */
+   msgs:[sys(`${S3.p} 장면을 닫았어요 · 칸 글은 장면에 남아요`),{k:'rest'},ai(AGAINQ),{k:'periods'}]}
+};
+C.send={...C.scene}; C.sent={...C.scene}; C.close={...C.scene}; C.edit={...C.scene}; C.delete={...C.scene};
+// 같은 시기·높이의 두 장면을 점으로 구분하는 검토용 시안.
+C.same={...C.many,pts:[...A,{scene_id:'library',p:'고2',lv:1,name:'도서관에서 보낸 방학',l:'방학마다 도서관에서 혼자 공부했어요.',s:['막막했다','','']}]};
+let c={...(C[st]||C.first)};
+if(chosenPeriod&&['recall','nomem'].includes(st)){
+ const group=recallGroup(chosenPeriod);
+ const draft={...D0,scene_id:'recalling',p:chosenPeriod};
+ c.cur=chosenPeriod;
+ c.sel=draft;
+ c.talk=draft;
+ c.pts=query.get('sample')==='points'?early.filter(point=>point.p!==chosenPeriod):[];
+ const first=[sys(chosenPeriod+' 이야기를 골랐어요'),ai(recallPrompt[group])];
+ const cue={k:'cue',g:group,on:[]};
+ c.msgs=st==='nomem'?[...first,sys('기억이 안 나요를 눌렀어요'),ai('괜찮아요, 그럴 수 있어요. 그 무렵 자주 하던 것 중에 하나만 눌러 볼까요?'),cue]:first;
+ c.value='';c.cued=st==='nomem';
+}
+let mine=false; /* [내 글 보이기] — 화면에 들어올 때 늘 꺼짐(BR-810) */
+
+function msgHTML(m){
+  if(m.k==='ai')return `<div class="msg"><span class="av" aria-hidden="true">M</span><div><span class="sr">교수님:</span><div class="bb">${esc(m.t).replace(/\n/g,'<br>')}</div></div></div>`;
+  if(m.k==='ai2')return `<div class="msg cont"><span class="av" aria-hidden="true"></span><div><span class="sr">교수님:</span><div class="bb">${esc(m.t)}<br>${esc(m.help)}</div></div></div>`;
+  if(m.k==='aic')return `<div class="msg cont"><span class="av" aria-hidden="true"></span><div><span class="sr">교수님:</span><div class="bb">${esc(m.t)}</div></div></div>`;
+  if(m.k==='me')return `<div class="msg me"><span class="sr">나:</span><div class="bb">${esc(m.t)}</div></div>`;
+  if(m.k==='sys')return `<p class="sys">${icon('check')}${esc(m.t)}</p>`;
+  if(m.k==='rest')return `<div class="g-rest" role="status">${icon('clock')}<span>${m.period?esc(m.period)+' · ':''}쉬던 장면 이야기가 있어요 · ${REST_DATE}까지</span><button class="btn btn-text btn-sm" data-rest="${m.id||'team'}">이어 하기</button></div>`;
+  if(m.k==='periods')return `<div class="g-pick g-periods" role="group" aria-label="시기 고르기">${PGROUPS.map(([g,ps])=>`<div class="g-pg" role="group" aria-label="${g}"><p>${g}</p><div class="g-chips">${ps.map(p=>`<a class="chip" href="${esc(sceneRoute('recall',p))}" aria-label="${p}">${g==='대학·지금'&&p!=='지금'?p.replace('대학 ',''):p}</a>`).join('')}</div></div>`).join('')}<p class="help-line">점이 몇 개든 괜찮아요. 떠오르는 때만 남겨도 돼요.</p></div>`; /* D-071: 네 묶음, 가까운 때부터. 대학 칩은 "1-1"처럼 짧게(읽기 글은 "대학 1-1") */
+  if(m.k==='cue')return `<div class="g-pick g-cue" role="group" aria-labelledby="cueT"><p id="cueT">떠오르는 걸 눌러요. 입력창에 들어가고, 고치거나 덧붙여 보내도 돼요.</p><div class="g-chips">${CUES[m.g].map(f=>`<button class="chip cue" aria-pressed="${m.on.includes(f)}" data-cue="${f}">${m.on.includes(f)?icon('check'):''}${f}</button>`).join('')}</div></div>`; /* D-071: 단서 칩 = 교수님 방식 파일 목록(코드), AI가 고르지 않음 */
+  if(m.k==='level')return `<div class="g-pick" role="group" aria-label="의욕 높이 고르기"><div class="g-levels">${[5,4,3,2,1].map(v=>`<button class="g-lv"><b>${v}</b>${LV[v-1]}</button>`).join('')}</div><div class="g-lv-more"><button class="chip">아직 모르겠어요</button>${m.p?`<span class="help-line">시기 ${m.p} · <button class="btn btn-text btn-sm" data-edit>시기 바꾸기</button></span>`:''}</div><p class="help-line" style="margin-top:6px">그날 기분이 아니라 그 무렵 하루하루의 의욕이에요. 힘들어도 의욕은 높을 수 있어요.</p></div>`; /* D-071: 이야기가 다른 때로 흘렀으면 학생이 시기를 바꿈(AI가 바꾸지 않음) */
+  if(m.k==='quick')return `<div class="g-pick" role="group" aria-label="고르기"><div class="g-chips">${m.t.map(t=>`<button class="chip">${t}</button>`).join('')}</div></div>`;
+  if(m.k==='feel')return `<div class="g-pick g-feel" role="group" aria-labelledby="feelT"><p id="feelT">여러 개 골라도 돼요. 누르면 입력창에 들어가요.</p><div class="g-chips">${FEEL.map(f=>`<button class="chip feel" aria-pressed="${m.on.includes(f)}" data-feel="${f}">${m.on.includes(f)?icon('check'):''}${f}</button>`).join('')}</div></div>`;
+  return '';
+}
+function sceneCard(){
+  const s=c.sel;
+  if(!s)return `<section class="card g-scene g-scene-empty" aria-label="장면"><p>점을 누르면 그때의 장면이 열려요.</p><p class="help-line">장면 이름은 [내 글 보이기]를 켜야 점 옆에 보여요. 화면을 떠나면 다시 꺼져요.</p></section>`;
+  const sorted=GR.sortP(c.pts), i=sorted.indexOf(s), prev=i>0?sorted[i-1]:null;
+  const dir=s.lv==null?'아직 안 고름':prev?(s.lv>prev.lv?`${prev.p}보다 오름`:s.lv<prev.lv?`${prev.p}보다 내려감`:`${prev.p}와 같음`):'첫 점';
+  const meta=s.lv==null?(s.l?'의욕 아직 안 고름':'장면을 떠올리는 중'):`의욕 ${s.lv} · ${LVS[s.lv-1]} · ${dir}`;
+  const tools=s.l?`<button class="icon-btn sm" aria-label="장면 고치기" title="장면 고치기" data-edit>${icon('pencil')}</button><button class="icon-btn sm" aria-label="장면 메뉴" aria-haspopup="dialog" data-more>${icon('more')}</button>`:''; /* 한 줄이 아직 없으면 고칠 것도 지울 것도 없음(대화를 닫으면 끝) */
+  const hd=`<div class="g-scene-hd"><span class="tag saved">${s.p}</span><span class="g-meta">${meta}</span><span class="g-nav">${s.draft?'':`<button class="icon-btn sm" data-move="-1" ${i<=0?"disabled":""} aria-label="앞 장면">${icon('left')}</button><button class="icon-btn sm" data-move="1" ${i<0||i===sorted.length-1?"disabled":""} aria-label="다음 장면">${icon('right')}</button>`}${tools}</span></div>`; /* F2: ✎ = UC-20 A1(API-30) · ⋯ = [장면 지우기](API-31) */
+  /* T5: 내 글이 꺼져 있고 지금 이야기하는 장면이 아니면 이름·칸 글 0자(시기·높이 줄만) */
+  if(!mine&&c.talk!==s)return `<section class="card g-scene" aria-label="장면 · ${s.p}">${hd}<div class="g-scene-bd"><p class="help-line">장면 이름과 글은 접혀 있어요 · [내 글 보이기]를 켜면 보여요. 화면을 떠나면 다시 꺼져요.</p>
+   <div class="btns"><button class="btn btn-secondary" data-discuss>이 장면 이야기하기</button><button class="btn btn-primary" data-send>자기분석 답변으로 보내기</button></div></div></section>`;
+  const names=GR.slotNames(s.lv), talking=c.talk===s;
+  const vals=[s.l,...s.s].map((v,k)=>k<(c.fill||4)?v:'');
+  const rows=names.map((n,k)=>`<div class="g-row"><dt>${n}${k===0&&vals[0]&&s.draft?'<span class="g-mine">내 말 그대로</span>':''}</dt><dd>${vals[k]?esc(vals[k]):`<span class="help-line">아직 비어 있어요</span>${talking?'':' <button class="btn btn-tonal btn-sm" data-discuss>이 칸 이야기하기</button>'}`}</dd></div>`).join(''); /* 이야기하는 중엔 칸 버튼 숨김(교수님이 차례로 물음) */
+  const title=s.name?`<h3 id="scT">${esc(s.name)}</h3>`:`<h3 id="scT" class="g-noname">아직 이름이 없어요</h3>`;
+  const live=talking&&vals.some(v=>!v);
+  const lead=!s.l?'<p class="help-line">장면이 잡히면 ‘무슨 일이 있었나’ 칸에 내 말이 그대로 들어가요.</p>':s.name?'<p class="help-line">장면 이름은 내가 붙인 이름이에요.</p>':'<p class="help-line">이름은 ✎에서 언제든 붙일 수 있어요.</p>';
+  const btns=s.l?`<div class="btns">${talking?'':'<button class="btn btn-secondary" data-discuss>이 장면 이야기하기</button>'}<button class="btn btn-primary" data-send>자기분석 답변으로 보내기</button></div>`:'';
+  return `<section class="card g-scene" aria-labelledby="scT">${hd}<div class="g-scene-bd"><div class="g-name">${title}${live?'<span class="tag talk">이야기하는 중</span>':''}</div>${lead}<dl class="g-rows">${rows}</dl>${btns}</div></section>`; /* R3: 이 장면 대화가 열려 있으면 [이 장면 이야기하기] 숨김 */
+}
+let talkP;
+function render(){
+talkP=c.talk?c.talk.p:c.cur; /* D-071: 대화창 = 지금 장면 하나 */
+const chatHd=c.talk&&c.talk.name?`<b>장면 이야기 · ${esc(c.talk.name)}</b><span class="sub">그때 마음을 물어봐요</span>`
+  :c.talk&&c.talk.l?`<b>장면 이야기 · ${esc(c.talk.p)}</b><span class="sub">그때 마음을 물어봐요</span>`
+  :talkP?`<b>${esc(talkP)} 이야기</b><span class="sub">마음이 움직인 장면을 같이 찾아봐요</span>`
+  :`<b>교수님과 그래프 채우기</b><span class="sub">떠오르는 때부터 하나씩</span>`;
+const ph=c.step==='name'?'짧은 이름 (20자까지)':'내 말로 편하게 적어 주세요';
+const off=c.lobby||c.step==='level'; /* D-071: 고르기만 하는 단계(시기·높이)엔 입력창을 두지 않음 */
+document.getElementById('main').innerHTML=`<div class="page">
+ ${GR.intro('draw')}
+ <div class="g-grid">
+  <section class="card g-graph" aria-labelledby="ggT">
+   <div class="g-graph-hd"><div><h2 id="ggT">그 무렵 생활 전체의 의욕</h2><p>그날 기분이 아니라, 그 시기 하루하루의 의욕이에요</p></div>
+    ${GR.mineSwitch(mine,null,true)}</div>
+   <div id="gsvg" class="g-svg"></div><p class="help-line g-hint">${icon('info')}빈 시기를 눌러도 시작돼요${matchMedia('(max-width:767px)').matches?' · 옆으로 밀면 다른 시기도 보여요':''}</p>${GR.srList(c.pts)}
+   <div class="g-graph-ft"><span>${c.pts.length?GR.summary(c.pts):'점 0개'}</span>${c.pts.length>2?'<a href="sc21.html">공통점 찾기 '+icon('right')+'</a>':''}</div>
+  </section>
+  ${sceneCard()}
+  <section class="card chat g-chat${c.lobby&&matchMedia('(max-width:767px)').matches?' chat-auto':''}" aria-label="${talkP?'장면 이야기':'교수님과 그래프 채우기'}">
+   <div class="chat-hd">${chatHd}</div>
+   <div class="msgs" role="log" aria-live="polite">${c.msgs.map(msgHTML).join('')}</div>
+   <div class="composer-wrap">${c.help.length?`<div class="help-row" role="group" aria-label="도움 버튼">${c.help.map(t=>`<button class="chip ${t==='이 장면 닫기'||t==='오늘은 여기까지'?'stop':''}" ${t==='이 장면 닫기'?'data-close-scene':t==='기억이 안 나요'&&c.help===RECALL&&!c.cued?'data-memory-help':''}>${t}</button>`).join('')}</div>`:''}
+    ${off?'':`<div class="composer"><label class="sr" for="tx">교수님에게 보낼 말</label><textarea id="tx" rows="1" autocomplete="off" placeholder="${ph}">${esc(c.value||'')}</textarea><button class="send" aria-label="보내기">${icon('send')}</button></div>`}</div>
+  </section>
+ </div>
+</div>`;
+const box=document.querySelector('.g-chat .msgs');box.scrollTop=box.scrollHeight;
+}
+render();
+APP.shell({active:'graph'});
+const draw=()=>GR.svg(document.getElementById('gsvg'),c.pts,{sel:c.sel,cur:c.sel?.p||talkP,showName:c.showName,mine,h:matchMedia('(max-width:767px)').matches?250:300});
+draw();addEventListener('resize',draw);
+/* 점을 누르면 그 장면 카드(API-29) · [내 글 보이기]를 켜고 끄면 카드·꼬리표를 다시 그림(프로토타입 동작) */
+const recard=()=>{document.querySelector('.g-scene').outerHTML=sceneCard();draw()};
+/* D-071: 점을 누르면 그 장면, 빈 시기 칸을 누르면 그 시기 이야기(프로토타입은 recall 상태로) */
+// API-29로 고른 카드와 API-10으로 이어 볼 대화를 같은 장면 번호로 묶는다.
+// 실제 서버가 없는 시안이라 이 화면 안에서만 대화와 입력 중인 말을 보관한다.
+const sessions=new Map();
+for(const sample of [C.dark,C.scene]){
+ if(c.pts.includes(sample.sel)&&st!=='end')sessions.set(sample.sel.scene_id,sample);
+}
+const team=byName('역할 못 정한 팀 과제');
+if(c.pts.includes(team))sessions.set(team.scene_id,{talk:team,help:TALK,msgs:[ai(FEELQ),me(team.s[0]),ai('그렇게 느끼게 된 게 뭐였어요?'),me(team.s[1])]});
+function pause(){
+ if(!c.talk)return;
+ c.value=document.getElementById('tx')?.value||'';
+ sessions.set(c.talk.scene_id,{...c});
+}
+let draftNo=0;
+function startPeriod(period){
+ pause();
+ const draft={...D0,p:period,scene_id:'new-'+(++draftNo)};
+ c={pts:c.pts,sel:draft,talk:draft,help:RECALL,msgs:[sys(period+' 이야기를 골랐어요'),ai(recallPrompt[recallGroup(period)])]};
+ render();draw();
+}
+function showScene(s,open=false){
+ if(!s)return;
+ pause();
+ const id=s.scene_id, saved=sessions.get(id);
+ const unfinished=[...sessions].filter(([k,v])=>k!==id&&v.talk.lv==null).map(([k,v])=>({k:'rest',id:k,period:v.talk.p}));
+ const preview={lobby:1,help:LOBBY,msgs:[...(saved?[{k:'rest',id}]:[]),...unfinished,ai(AGAINQ),{k:'periods'}]};
+ const fresh={talk:s,help:TALK,msgs:[ai('이 장면에서 더 이야기하고 싶은 게 있어요?')]};
+ c={...(open?(saved||fresh):preview),pts:c.pts,sel:s,showName:true};
+ render();draw();
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('.g-sw input')){mine=e.target.checked;recard()}
+});
+document.addEventListener('click',e=>{
+ const link=e.target.closest('.g-periods a');
+ if(link){e.preventDefault();startPeriod(new URL(link.href).searchParams.get('period'));return;}
+ const b=e.target.closest('[data-scene-id],[data-period],[data-move],[data-discuss],[data-rest]');
+ if(!b)return;
+ const d=b.dataset, pts=GR.sortP(c.pts);
+ if(d.period){
+   if(!pts.some(p=>p.p===d.period))startPeriod(d.period);
+   return;
+ }
+ if(d.rest||b.hasAttribute('data-discuss')){
+   showScene(d.rest?sessions.get(d.rest)?.talk:c.sel,true);return;
+ }
+ const target=d.move?pts[pts.indexOf(c.sel)+Number(d.move)]:pts.find(s=>s.scene_id===d.sceneId);
+ if(target&&target!==c.talk)showScene(target);
+});
+
+/* 기분 낱말: 학생이 누르면 입력창에 넣고 뺀다(여러 개). 고치거나 덧붙여 보낸다 */
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-memory-help]')){
+   c.msgs.push(sys('기억이 안 나요를 눌렀어요'),ai('이 중 떠오르는 게 있으면 골라 볼까요?'),{k:'cue',g:recallGroup(talkP),on:[]});
+   c.value=document.querySelector('#tx')?.value||'';c.cued=true;render();draw();return;
+ }
+  const f=e.target.closest('[data-feel],[data-cue]');if(!f)return; /* D-071: 단서 칩도 같은 동작(누르면 입력창, 학생이 보냄) */
+  const key=f.dataset.feel?'feel':'cue', w=f.dataset[key];
+  const on=f.getAttribute('aria-pressed')!=='true';f.setAttribute('aria-pressed',on);
+  f.innerHTML=(on?icon('check'):'')+w;
+  const tx=document.getElementById('tx');if(!tx)return;
+  const words=tx.value.split(', ').filter(Boolean);
+  if(on){if(!words.includes(w))words.push(w)}else{const i=words.indexOf(w);if(i>=0)words.splice(i,1)}
+  tx.value=words.join(', ');
+  const group=c.msgs.findLast(m=>m.k===key);
+  if(group)group.on=[...document.querySelectorAll(`[data-${key}][aria-pressed="true"]`)].map(b=>b.dataset[key]);
+});
+
+function sendModal(opener){
+  const s=c.sel, QS=window.QS, target=QS.BY.learning_struggle;
+  const names=GR.slotNames(s.lv), vals=[s.l,...s.s];
+  const opts=QS.AREAS.map(([a,n])=>`<optgroup label="${a}. ${n}">${QS.LIST.filter(x=>x.area===a).map(x=>`<option value="${QS.LIST.indexOf(x)}" ${x===target?'selected':''}>${x.road?QS.ROAD[x.road-1]+' ':''}${esc(x.title)}</option>`).join('')}</optgroup>`).join('');
+  const dialog=modal({wide:true,label:'자기분석 답변으로 보내기',desc:true,html:`<h2 id="mdT">자기분석 답변으로 보내기</h2>
+   <p class="desc" id="mdD">고른 글이 <b>글자 그대로</b> 그 질문의 칸에 들어가요. 정리 확인에서 다시 골라요.</p>
+   <fieldset class="g-fs"><legend>보낼 글 · ${esc(s.name)}</legend>${names.map((n,k)=>vals[k]?`<label class="check g-ck"><input type="checkbox" value="${k}" ${k===0||k===2?'checked':''}><span><small>${n}</small>${esc(vals[k])}</span></label>`:'').join('')}</fieldset>
+   <div class="g-sel"><label class="label" for="sq">어느 질문에</label><select id="sq" class="input">${opts}</select></div>
+   <div class="g-sel"><label class="label" for="ss">어느 칸에</label><select id="ss" class="input">${target.slots.map((n,k)=>`<option ${k===0?'selected':''}>${n}</option>`).join('')}</select></div>
+   <div class="btns end"><button class="btn btn-secondary" data-close>취소</button><button class="btn btn-primary" data-submit>이 칸에 보내기</button></div>`},opener);
+  const q=dialog.s.querySelector('#sq'), slot=dialog.s.querySelector('#ss'), submit=dialog.s.querySelector('[data-submit]');
+  q.onchange=()=>slot.replaceChildren(...QS.LIST[Number(q.value)].slots.map(t=>new Option(t,t)));
+  dialog.s.onchange=()=>submit.disabled=!dialog.s.querySelector('input:checked');
+  submit.onclick=()=>{
+    const lines=[...dialog.s.querySelectorAll('input:checked')].map(b=>vals[Number(b.value)]);
+    dialog.close();QuestionFlow.send(QS.LIST[Number(q.value)].code,slot.selectedIndex,lines);
+  };
+}
+/* [이 장면 닫기] = 그만할게요와 같은 확인 모달(D-042 버튼 셋, D-065 말). 대화만 지워도 칸 글은 장면에 남는다 */
+function closeModal(opener){ /* D-065: OV-10과 같은 두 줄 표·같은 버튼 이름. 칸 글은 어느 쪽이든 장면에 남음 */
+  const n=[c.talk.l,...c.talk.s].filter(Boolean).length;
+  const dialog=modal({label:'이 장면 닫기 확인',desc:true,html:`<h2 id="mdT">이 장면 이야기는 여기까지 할까요?</h2><div id="mdD">${APP.keepTable({talk:`[지우지 않고 나가기]면 남아요(${REST_DATE} 밤 12시까지) · [대화만 지우고 그만하기]면 지금 지워져요`,n,slot:'어느 쪽이든 장면에 남아요'})}</div>
+   <div class="stack"><button class="btn btn-primary btn-lg btn-block" data-keep>지우지 않고 나가기</button>
+   <button class="btn btn-secondary btn-lg btn-block" data-forget>대화만 지우고 그만하기</button><button class="btn btn-text gray btn-block" data-close>대화로 돌아가기</button></div>`},opener);
+  dialog.s.addEventListener('click',e=>{
+    if(!e.target.closest('[data-keep],[data-forget]'))return;
+    const s=c.talk;
+    if(e.target.closest('[data-keep]'))pause();else sessions.delete(s.scene_id);
+    dialog.close();
+    c={pts:c.pts,sel:s.lv!=null?s:null,help:LOBBY,lobby:1,msgs:[...(sessions.has(s.scene_id)?[{k:'rest',id:s.scene_id,period:s.p}]:[]),ai(AGAINQ),{k:'periods'}]};
+    render();draw();
+  });
+}
+/* F2: ✎ 고치기 창 — 학생만 고침, AI 없음(UC-20 A1, API-30). 높이는 학생이 고름(BR-715) */
+function editModal(opener){
+  const s=c.sel;
+  const dialog=modal({wide:true,label:'장면 고치기',desc:true,html:`<h2 id="mdT">장면 고치기</h2><p class="desc" id="mdD">내가 쓴 글과 고른 값만 바뀌어요. 교수님은 고치지 않아요.</p>
+   <div class="g-sel"><label class="label" for="edN">장면 이름</label><input class="input" id="edN" maxlength="20" value="${esc(s.name)}"></div>
+   <div class="g-sel"><label class="label" for="edL">무슨 일이 있었나 (내 말 그대로)</label><textarea class="textarea" id="edL" rows="2">${esc(s.l)}</textarea></div>
+   <div class="g-sel"><label class="label" for="edP">시기</label><select id="edP" class="input">${PERIODS.map(p=>`<option ${p===s.p?'selected':''}>${p}</option>`).join('')}</select></div>
+   <fieldset class="g-fs"><legend>그 무렵 생활 전체의 의욕</legend><div class="g-chips">${[5,4,3,2,1].map(v=>`<button class="chip" data-height="${v}" aria-pressed="${v===s.lv}">${v===s.lv?icon('check'):''}${v} ${LV[v-1]}</button>`).join('')}</div></fieldset>
+   <div class="btns end"><button class="btn btn-secondary" data-close>취소</button><button class="btn btn-primary" data-update>고치기 저장</button></div>`},opener);
+  let height=s.lv;
+  dialog.s.addEventListener('click',e=>{
+    const pick=e.target.closest('[data-height]');
+    if(pick){
+      height=Number(pick.dataset.height);
+      for(const b of dialog.s.querySelectorAll('[data-height]')){
+        const active=b===pick;
+        b.setAttribute('aria-pressed',active);
+        b.innerHTML=(active?icon('check'):'')+b.dataset.height+' '+LV[Number(b.dataset.height)-1];
+      }
+    }
+    if(!e.target.closest('[data-update]'))return;
+    const line=dialog.s.querySelector('#edL');
+    if(!line.value.trim()){line.focus();return}
+    pause();
+    Object.assign(s,{name:dialog.s.querySelector('#edN').value,p:dialog.s.querySelector('#edP').value,l:line.value,lv:height});
+    if(s.lv!=null&&!c.pts.includes(s))c.pts=[...c.pts,s];
+    dialog.close();render();draw();
+  });
+}
+/* F2: ⋯ → [장면 지우기] → 확인(빼기 확인과 같은 모양, UC-20 A4 문구 그대로) */
+let more=null;
+function moreSheet(opener){
+  more=modal({sheet:true,label:'장면 메뉴',html:`<div class="sheet-grab" aria-hidden="true"></div><h2 id="mdT">장면</h2><div class="stack"><button class="btn btn-secondary btn-block" data-del-scene>${icon('trash')}장면 지우기</button><button class="btn btn-text gray btn-block" data-close>닫기</button></div>`},opener);
+}
+function deleteModal(opener){
+  const target=c.sel;const dialog=modal({alert:true,desc:true,label:'장면 지우기 확인',focus:'[data-close]',html:`<h2 id="mdT">이 장면을 지울까요?</h2><p class="desc" id="mdD">지우면 되돌릴 수 없어요.</p>
+   <ul class="list-dot" style="font-size:var(--fs-14)"><li>이 장면과 칸에 담긴 말, 이 장면 대화가 지워져요. 다른 질문으로 보낸 말은 남아요.</li></ul>
+   <div class="btns end"><button class="btn btn-secondary" data-close>취소</button><button class="btn btn-secondary" data-remove>${icon('trash')}장면 지우기</button></div>`},opener);
+  dialog.s.querySelector('[data-remove]').onclick=()=>{
+    dialog.close();sessions.delete(target.scene_id);
+    c={pts:c.pts.filter(p=>p.scene_id!==target.scene_id),lobby:1,help:LOBBY,msgs:[ai(AGAINQ),{k:'periods'}]};
+    render();draw();
+  };
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-send]');if(b)sendModal(b);const x=e.target.closest('[data-close-scene]');if(x)closeModal(x);
+  const ed=e.target.closest('[data-edit]');if(ed)editModal(ed);const mo=e.target.closest('[data-more]');if(mo)moreSheet(mo);
+  const dl=e.target.closest('[data-del-scene]');if(dl){more&&more.close();more=null;deleteModal(document.querySelector('[data-more]'))}});
+if(st==='send')setTimeout(()=>sendModal(document.querySelector('[data-send]')),40);
+if(st==='close')setTimeout(()=>closeModal(document.querySelector('[data-close-scene]')),40);
+if(st==='edit')setTimeout(()=>editModal(document.querySelector('[data-edit]')),40);
+if(st==='delete')setTimeout(()=>deleteModal(document.querySelector('[data-more]')),40);
+if(st==='sent')toast(`‘${QS.BY.learning_struggle.title}’의 ${QS.BY.learning_struggle.slots[0]} 칸에 담았어요`,{link:['sc06.html?state=talk','그 질문 열기']}); /* F4: UC-20 14 */
+});
+</script>
+</body>
+</html>

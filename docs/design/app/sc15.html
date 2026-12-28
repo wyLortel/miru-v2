@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자기분석이란? · MIRU</title>
+<!-- 손글씨 글꼴: 나눔손글씨 펜(Nanum Pen Script, SIL OFL 1.1). 시안만 Google Fonts — 구현 때는 쓰는 글자만 잘라 직접 호스팅(15 문서 5-3) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body class="lp-body">
+<!--
+  SC-15 자기분석이란? — 랜딩 페이지 느낌의 안내 페이지 (D-066·D-068, 15_자기분석_안내_페이지.md)
+  - 정적: AI 호출 0, 학생 글 0, 로그인 전에도 읽힘 (?state=guest = 로그인 전 머리줄 + 시작 버튼이 로그인으로)
+  - 칠판 띠 3곳(첫 화면·深掘り·마지막 시작): 흰 손글씨 + 연파랑(#8fa3ff) 겹동그라미·겹밑줄·별. 밝은 구역은 흰 바탕 + 파란 손그림(D-068)
+  - 손그림은 모두 인라인 SVG, aria-hidden. 손글씨도 진짜 글자(그림 아님)
+-->
+
+<!-- 손그림 모양 묶음 (한 번 정의하고 <use>로 다시 씀) -->
+<svg class="lp-sym" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <defs>
+    <pattern id="lp-wave-pat" width="96" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6 C 10 0.5, 17 1, 25 6 S 40 11.5, 49 6 C 58 1.5, 65 1, 73 6 S 88 10.5, 96 6" fill="none" stroke="#3f5bd8" stroke-width="1.4" stroke-linecap="round"/>
+    </pattern>
+    <!-- 겹동그라미: 느슨한 고리 두 개 -->
+    <symbol id="lp-c2" viewBox="0 0 200 70" preserveAspectRatio="none">
+      <path pathLength="1" d="M30 11 C 82 1, 168 5, 191 24 C 207 40, 184 60, 128 64 C 78 68, 20 61, 9 43 C 0 27, 22 11, 66 7 C 98 4, 126 6, 142 9"/>
+      <path pathLength="1" d="M152 6 C 182 12, 202 30, 189 47 C 176 63, 118 70, 68 64 C 28 59, 3 47, 8 31 C 13 17, 42 7, 92 5"/>
+    </symbol>
+    <!-- 겹밑줄 -->
+    <symbol id="lp-u2" viewBox="0 0 200 20" preserveAspectRatio="none">
+      <path pathLength="1" d="M3 6 C 50 2, 110 1.5, 150 4 C 172 5, 188 6, 197 3"/>
+      <path pathLength="1" d="M14 15 C 62 11, 120 12, 160 13 C 176 13, 186 14, 193 11.5"/>
+    </symbol>
+    <!-- 분필 지움 줄 -->
+    <symbol id="lp-st" viewBox="0 0 200 20" preserveAspectRatio="none">
+      <path pathLength="1" d="M2 12 C 40 7, 80 13, 120 8 S 180 11, 198 6"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main id="main" class="lp">
+
+<!-- ===================== 1. 첫 화면 (칠판) ===================== -->
+<section class="lp-board lp-hero" aria-labelledby="hero-h">
+  <div class="lp-wrap">
+    <p class="lp-eyebrow">자기분석이란?</p>
+    <div class="lp-hero-h">
+      <h1 id="hero-h" class="lp-hw">면접은 나를 <span class="lp-mk lp-mk--strike">자랑하는<svg aria-hidden="true" focusable="false"><use href="#lp-st"/></svg></span> 자리가 아니라,<br>
+        나를 <span class="lp-mk lp-mk--circle lp-draw">알려 주는<svg aria-hidden="true" focusable="false"><use href="#lp-c2"/></svg><svg class="lp-star s1" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8 L13.9 9.4 L21 9.6 L15.3 13.7 L17.6 20.6 L12 16.4 L6.3 20.7 L8.6 13.8 L3 9.5 L10.1 9.3 Z"/></svg><svg class="lp-star s2" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8 L13.9 9.4 L21 9.6 L15.3 13.7 L17.6 20.6 L12 16.4 L6.3 20.7 L8.6 13.8 L3 9.5 L10.1 9.3 Z"/></svg></span> 자리예요</h1>
+    </div>
+    <p class="lp-hero-sub">일본 신졸 채용은 지금 할 줄 아는 것보다 <strong>“어떤 사람인지”</strong>를 궁금해해요. <br class="pc-br">내 경험에서 그 이야기를 꺼내 정리하는 일, 그게 자기분석이에요.</p>
+    <p class="lp-hero-sub2">MIRU의 교수님(AI)이 하나씩 물어봐 드릴게요. 대답한 내 말이 그대로 답변이 돼요.</p>
+    <div class="lp-cta">
+      <a class="btn btn-primary btn-lg" href="sc04.html" data-start>첫 질문 시작하기 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+      <a class="lp-link" href="#why">왜 중요한지 먼저 볼래요</a>
+    </div>
+  </div>
+</section>
+
+<nav class="lp-toc" aria-labelledby="toc-h">
+  <div class="lp-wrap">
+    <h2 id="toc-h">이 페이지에서</h2>
+    <ol>
+      <li><a href="#why"><b>01</b>왜 중요할까</a></li>
+      <li><a href="#what"><b>02</b>무엇을 꺼낼까</a></li>
+      <li><a href="#how"><b>03</b>MIRU에서는</a></li>
+      <li><a href="#tips"><b>04</b>자기분석 팁</a></li>
+      <li><a href="#talk"><b>05</b>면접에서 말할 때</a></li>
+      <li><a href="#words"><b>06</b>취업 낱말</a></li>
+      <li><a href="#not"><b>07</b>하지 않는 것</a></li>
+      <li><a href="#faq"><b>08</b>자주 묻는 질문</a></li>
+    </ol>
+  </div>
+</nav>
+
+<!-- ===================== 2. 왜 중요할까 ===================== -->
+<section class="lp-sec" id="why" aria-labelledby="why-h">
+  <div class="lp-wrap">
+    <div class="lp-head lp-head--il">
+      <div>
+      <p class="lp-label"><span class="en">WHY</span><span class="hw">왜 중요할까</span></p>
+      <h2 class="lp-h2" id="why-h">일본 신졸 채용은 <span class="lp-mk lp-mk--under lp-draw">‘사람’<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span>을 봐요</h2>
+      <p class="lp-lead">졸업 전에 뽑아서 입사한 뒤에 키우는 방식이라, 지금의 실력보다 앞으로 어떻게 자랄 사람인지를 더 알고 싶어 해요. 면접에서 묻는 것도 결국 아래 세 가지예요.</p>
+      <p class="lp-lead lp-lead-2">자기분석은 거울을 보듯 <strong>나를 들여다보는 일</strong>이에요. 그래야 세 가지 모두에 내 말로 답할 수 있어요.</p>
+      </div>
+      <img class="lp-il" src="img/landing/il-mirror.png" width="1312" height="1199" alt="" decoding="async">
+    </div>
+
+    <h3 class="sr">면접관이 알고 싶은 세 가지</h3>
+    <ol class="lp-3col">
+      <li>
+        <div class="lp-num"><b>01</b><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.2 14.1c2.8.4 4.8 2.9 4.8 5.9"/></svg></div>
+        <h4 class="lp-h3">함께 일할 수 있을까</h4>
+        <p>어려운 일을 만났을 때 어떻게 생각하고 움직이는 사람인지 알고 싶어 해요.</p>
+      </li>
+      <li>
+        <div class="lp-num"><b>02</b><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg></div>
+        <h4 class="lp-h3">우리와 잘 맞을까</h4>
+        <p>무엇을 소중히 여기고, 어떤 곳에서 힘이 나는 사람인지 봐요.</p>
+      </li>
+      <li>
+        <div class="lp-num"><b>03</b><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4.5h11.5l-2.2 4 2.2 4H5"/></svg></div>
+        <h4 class="lp-h3">정말 오고 싶을까</h4>
+        <p>왜 이 일을, 왜 일본에서 하고 싶은지 나만의 이유가 있는지 들어 봐요.</p>
+      </li>
+    </ol>
+
+    <h3 class="lp-sub">그래서 자기분석이 먼저예요</h3>
+    <ul class="lp-rows">
+      <li><h4>지난 행동이 앞으로를 보여 줘요</h4><p>면접관은 “그때 무엇을 했나”를 듣고 “입사해서도 이렇게 하겠구나”를 그려 봐요. 그래서 계획보다 경험을 물어요.</p></li>
+      <li><h4>일찍 시작할수록 편해요</h4><p>일본 취업은 일정이 빨라요. 2학년 1학기부터 시작하는 학생이 많아요. 경험을 떠올리고 정리하는 데는 생각보다 시간이 걸리거든요.</p></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===================== 深掘り 띠 (칠판) ===================== -->
+<section class="lp-board lp-punch" aria-labelledby="punch-h">
+  <div class="lp-wrap">
+    <p class="lp-eyebrow"><span><span lang="ja">深掘り</span> · 한 걸음 더 묻는 면접</span></p>
+    <h2 class="lp-hw lp-punch-h" id="punch-h">외운 답은 <span class="lp-mk lp-mk--under lp-draw">“왜요?”<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span>에서 멈추고,<br>
+      이해한 <span class="lp-mk lp-mk--circle lp-draw">내 경험<svg aria-hidden="true" focusable="false"><use href="#lp-c2"/></svg></span>은 <br class="m-br">끝까지 말할 수 있어요</h2>
+    <ol class="lp-dig" aria-label="면접관이 이어서 묻는 예">
+      <li class="lp-hw">그건 왜 했어요?</li>
+      <li class="lp-hw">왜 그 방법이었어요?</li>
+      <li class="lp-hw">다른 방법은요?</li>
+      <li class="lp-hw"><span class="lp-mk lp-mk--under lp-draw">그래서 뭐가 달라졌어요?<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span></li>
+    </ol>
+    <p class="lp-punch-cap">면접관은 대답 하나에 이렇게 이어서 물어요. 그래서 MIRU의 교수님도 한 번에 하나씩, 한 걸음 더 물어봐요.</p>
+  </div>
+</section>
+
+<!-- ===================== 3. 무엇을 꺼낼까 ===================== -->
+<section class="lp-sec" id="what" aria-labelledby="what-h">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <p class="lp-label"><span class="en">WHAT</span><span class="hw">무엇을 꺼낼까</span></p>
+      <h2 class="lp-h2" id="what-h">경험 하나를 <span class="lp-mk lp-mk--circle lp-draw">네 칸<svg aria-hidden="true" focusable="false"><use href="#lp-c2"/></svg></span>으로 나눠 봐요</h2>
+      <p class="lp-lead">거창한 이야기가 아니어도 돼요. 수업 과제 하나도 네 칸으로 나누면 면접에서 꺼낼 수 있는 이야기가 돼요.</p>
+    </div>
+
+    <ol class="lp-slots">
+      <li class="lp-slot">
+        <span class="lp-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>
+        <h3>장면</h3>
+        <p class="q">언제, 무슨 일이 있었나요?</p>
+        <blockquote><span>예</span>자바 과제를 실행할 때마다 에러가 났어요.</blockquote>
+      </li>
+      <li class="lp-slot">
+        <span class="lp-dots" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i></span>
+        <h3>한 일</h3>
+        <p class="q">그때 내가 직접 한 일은요?</p>
+        <blockquote><span>예</span>에러 줄 번호부터 보고, 값을 하나씩 찍어 봤어요.</blockquote>
+      </li>
+      <li class="lp-slot">
+        <span class="lp-dots" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i></span>
+        <h3>이유</h3>
+        <p class="q">왜 그 방법을 골랐나요?</p>
+        <blockquote><span>예</span>수업에서 배운 방법이라 믿을 수 있었어요.</blockquote>
+      </li>
+      <li class="lp-slot">
+        <span class="lp-dots" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i></span>
+        <h3>의미</h3>
+        <p class="q">무엇을 알게 됐고, 다음엔요?</p>
+        <blockquote><span>예</span>막히면 작게 나눠 확인하는 습관이 생겼어요.</blockquote>
+      </li>
+    </ol>
+    <p class="lp-slots-cap">MIRU 질문 리스트의 점 4개가 이 네 칸이에요. 점수가 아니라 아직 비어 있는 칸을 보여 줘요.</p>
+
+    <div class="lp-heart">
+      <img class="lp-il lp-il--heart" src="img/landing/il-scenes-wave.png" width="1536" height="1024" alt="" loading="lazy" decoding="async">
+      <div>
+        <h3 class="lp-sub">그리고 <span class="lp-mk lp-mk--under lp-draw">마음<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span>도 꺼내요</h3>
+        <p>모티베이션 그래프에서는 떠오르는 때를 내가 고르면, 교수님이 그때 마음이 움직인 장면을 같이 찾아 줘요. 장면마다 그때 의욕 높이(1~5)는 내가 골라요. 장면을 이어 보면 나만의 기준이 보여요.</p>
+        <ol class="lp-chain">
+          <li><b>마음이 오르내린 장면</b><span>뿌듯했던 때, 답답했던 때</span></li>
+          <li><b>그때 기분과 그 이유</b><span>왜 그렇게 느꼈는지</span></li>
+          <li><b>오를 때·내릴 때의 공통점</b><span>비슷한 장면끼리 나란히 보기</span></li>
+          <li><b>내가 소중히 여기는 것 → 회사를 고르는 기준</b><span lang="ko">일본어로 <span lang="ja" class="jp">就活の軸</span>라고 해요</span></li>
+        </ol>
+        <p class="lp-vs"><strong>질문 대화</strong>는 “무엇을 했나”를, <strong>그래프</strong>는 “무엇에 마음이 움직이나”를 꺼내요. 그래프는 보여 주려고가 아니라 나를 알려고 그리는 그림이에요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<svg class="lp-wave" aria-hidden="true" focusable="false"><rect width="100%" height="12" fill="url(#lp-wave-pat)"/></svg>
+
+<!-- ===================== 4. MIRU에서는 ===================== -->
+<section class="lp-sec" id="how" aria-labelledby="how-h">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <p class="lp-label"><span class="en">HOW</span><span class="hw">MIRU에서는</span></p>
+      <h2 class="lp-h2" id="how-h">교수님과 <span class="lp-mk lp-mk--under lp-draw">이야기하다 보면<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span> 정리돼요</h2>
+      <p class="lp-lead">빈칸에 혼자 쓰지 않아도 돼요. 하나씩 물어보면, 대답한 내 말이 그대로 답변이 돼요.</p>
+    </div>
+    <ol class="lp-flow">
+      <svg class="lp-flow-line" viewBox="0 0 800 10" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 5 C 120 1, 260 9, 400 5 S 680 1, 800 5"/></svg>
+      <li class="lp-step">
+        <span class="n"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
+        <span class="k">STEP 1</span><h3>질문 고르기</h3>
+        <p>질문 리스트에서 마음 가는 것 하나. 어디서 시작해도 괜찮아요.</p>
+      </li>
+      <li class="lp-step">
+        <span class="n"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 12h5"/></svg></span>
+        <span class="k">STEP 2</span><h3>교수님과 이야기</h3>
+        <p>한 번에 하나씩 물어봐요. 떠오르지 않으면 “기억이 안 나요”를 눌러도 돼요.</p>
+      </li>
+      <li class="lp-step">
+        <span class="n"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
+        <span class="k">STEP 3</span><h3>내 말로 정리</h3>
+        <p>대답이 네 칸에 담기고, 남길 문장은 내가 골라요. 교수님은 대신 쓰지 않아요.</p>
+      </li>
+      <li class="lp-step">
+        <span class="n"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5"/><path d="M3 21h18"/></svg></span>
+        <span class="k">STEP 4</span><h3>그래프와 공통점</h3>
+        <p>마음이 움직인 장면을 그래프에 모으고, 공통점은 내가 써요.</p>
+      </li>
+      <li class="lp-step">
+        <span class="n"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4"/><path d="M12 17h.01"/></svg></span>
+        <span class="k">STEP 5</span><h3>“왜요?” 연습</h3>
+        <p>교수님과 면접 연습. 내 문장에 “왜요?” 하고 되물으면, 고치는 건 내가 해요.</p>
+      </li>
+    </ol>
+    <p class="lp-note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>화면에서 “교수님”은 MIRU의 AI예요. 학교의 지도 교수님과는 달라요.</span></p>
+  </div>
+</section>
+
+<svg class="lp-wave" aria-hidden="true" focusable="false"><rect width="100%" height="12" fill="url(#lp-wave-pat)"/></svg>
+
+<!-- ===================== 5. 자기분석 팁 ===================== -->
+<section class="lp-sec" id="tips" aria-labelledby="tips-h">
+  <div class="lp-wrap">
+    <div class="lp-head lp-head--il">
+      <div>
+      <p class="lp-label"><span class="en">TIPS</span><span class="hw">자기분석 팁</span></p>
+      <h2 class="lp-h2" id="tips-h">이것만 알면 <span class="lp-mk lp-mk--under lp-draw">훨씬 쉬워져요<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span></h2>
+      <p class="lp-lead">처음 자기분석을 할 때 많이 막히는 곳을 모았어요. 다 외울 필요 없이, 막힐 때 하나씩 꺼내 보면 돼요.</p>
+      </div>
+      <img class="lp-il lp-il--wide" src="img/landing/il-writing.png" width="1536" height="1024" alt="" loading="lazy" decoding="async">
+    </div>
+    <ol class="lp-cards">
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13"/></svg><b>01</b></div>
+        <h3>특별한 경험이 없어도 돼요</h3><p>과제, 아르바이트, 동아리, 혼자 한 공부도 충분해요. 크기보다 그때 어떻게 생각하고 움직였는지가 중요해요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M6 9h3M15 9h3M6 13h3M15 13h3"/></svg><b>02</b></div>
+        <h3>있었던 일과 내 생각을 나눠요</h3><p>“에러가 났다”는 있었던 일, “내 탓 같아 불안했다”는 내 생각. 나눠 두면 이야기가 또렷해져요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><b>03</b></div>
+        <h3>“우리”보다 “나는”</h3><p>팀 이야기라도 내가 맡은 일, 내가 내린 판단을 말해요. 면접관이 알고 싶은 건 나예요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></svg><b>04</b></div>
+        <h3>숫자는 억지로 만들지 않아요</h3><p>있으면 좋지만, 없으면 “전에는 이랬는데 뒤에는 이렇게 됐다”처럼 달라진 모습으로 말해도 돼요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><b>05</b></div>
+        <h3>실패도 좋은 재료예요</h3><p>잘 안 된 일에서 무엇을 알았고, 다음에 무엇을 바꿨는지가 자라는 모습을 보여 줘요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4"/><path d="M12 17h.01"/></svg><b>06</b></div>
+        <h3>“왜?”를 세 번</h3><p>“왜 그랬지?”를 몇 번 묻다 보면 행동 뒤에 있는 내 기준이 보여요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7"/><path d="M12 14 6.5 8.5M12 14l5.5-5.5"/><path d="M4 9.5V6h3.5M20 9.5V6h-3.5"/></svg><b>07</b></div>
+        <h3>다른 방법도 떠올려 봐요</h3><p>그때 고를 수 있었던 다른 길과, 그중 이걸 고른 이유. 판단하는 힘은 여기서 보여요.</p></li>
+      <li class="lp-card"><div class="top"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg><b>08</b></div>
+        <h3>외우지 말고 이해해요</h3><p>문장을 외우면 질문이 조금만 바뀌어도 막혀요. 장면 → 한 일 → 이유 → 의미의 흐름을 기억해요.</p></li>
+    </ol>
+  </div>
+</section>
+
+<svg class="lp-wave" aria-hidden="true" focusable="false"><rect width="100%" height="12" fill="url(#lp-wave-pat)"/></svg>
+
+<!-- ===================== 6. 면접에서 말할 때 ===================== -->
+<section class="lp-sec" id="talk" aria-labelledby="talk-h">
+  <div class="lp-wrap lp-split">
+    <div class="lp-head">
+      <p class="lp-label"><span class="en">TALK</span><span class="hw">면접에서 말할 때</span></p>
+      <h2 class="lp-h2" id="talk-h">준비는 깊게,<br>대답은 <span class="lp-mk lp-mk--circle lp-draw">짧게<svg aria-hidden="true" focusable="false"><use href="#lp-c2"/></svg></span></h2>
+      <p class="lp-lead">면접은 발표가 아니라 대화예요. 다 말하려 하지 말고, 묻는 만큼 꺼내요.</p>
+      <p class="lp-note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>MIRU에서는 한국어로 이야기해요. 면접 연습에서 일본어로 말해 봐도 되지만, 교수님은 일본어를 고치지 않아요.</span></p>
+    </div>
+    <ol class="lp-talk">
+      <li><div><h3>결론부터 한 문장</h3><p>먼저 한 문장으로 답하고, 면접관이 더 물으면 그때 펼쳐요.</p></div></li>
+      <li><div><h3>질문의 뜻부터 생각해요</h3><p>“이 질문으로 무엇이 궁금할까?” 애매하면 무엇을 묻는지 확인해도 돼요.</p></div></li>
+      <li><div><h3>아는 데까지, 솔직하게</h3><p>“여기까지는 해 봤고, 그다음은 아직 몰라요.” 지어낸 대답보다 훨씬 나아요.</p></div></li>
+      <li><div><h3>잠깐 생각해도 괜찮아요</h3><p>잠시 생각할 시간을 달라고 말하고, 정리한 뒤에 답해도 돼요.</p></div></li>
+      <li><div><h3>다 말했으면 멈춰요</h3><p>길게 이어 가기보다 멈추고 다음 질문을 기다리면 대화가 돼요.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<svg class="lp-wave" aria-hidden="true" focusable="false"><rect width="100%" height="12" fill="url(#lp-wave-pat)"/></svg>
+
+<!-- ===================== 7. 일본 취업 낱말 ===================== -->
+<section class="lp-sec" id="words" aria-labelledby="words-h">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <p class="lp-label"><span class="en">WORDS</span><span class="hw">일본 취업 낱말</span></p>
+      <h2 class="lp-h2" id="words-h">자주 듣는 <span class="lp-mk lp-mk--under lp-draw">낱말<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg></span>, 뜻만 알아 둬요</h2>
+      <p class="lp-lead">설명회나 공고에서 자주 나오는 말이에요. MIRU는 낱말 뜻까지만 알려 드려요. 일본어 답변 문장은 다루지 않아요.</p>
+    </div>
+    <dl class="lp-terms">
+      <div class="lp-term"><dt lang="ja">自己分析</dt><dd><span class="rd">지코분세키</span><b>자기분석.</b> 내 경험과 마음을 돌아보고 정리하는 일.</dd></div>
+      <div class="lp-term"><dt lang="ja">新卒採用</dt><dd><span class="rd">신소쓰 사이요</span><b>신졸 채용.</b> 졸업 예정 학생을 뽑아 입사 뒤에 키우는 채용.</dd></div>
+      <div class="lp-term"><dt lang="ja">ガクチカ</dt><dd><span class="rd">가쿠치카</span><b>학생 때 힘을 쏟은 일.</b> 줄인 말이에요. 면접에서 거의 꼭 물어요.</dd></div>
+      <div class="lp-term"><dt lang="ja">自己PR</dt><dd><span class="rd">지코 피아르</span><b>자기 PR.</b> 나의 강점과 그걸 보여 주는 경험.</dd></div>
+      <div class="lp-term"><dt lang="ja">志望動機</dt><dd><span class="rd">시보 도키</span><b>지원 동기.</b> 왜 이 일, 이 회사를 하고 싶은지.</dd></div>
+      <div class="lp-term"><dt lang="ja">就活の軸</dt><dd><span class="rd">슈카쓰노 지쿠</span><b>회사를 고르는 기준.</b> 모티베이션 그래프에서 찾아요.</dd></div>
+      <div class="lp-term"><dt lang="ja">深掘り</dt><dd><span class="rd">후카보리</span><b>깊이 묻기.</b> 대답 하나를 “왜?”로 계속 파고드는 것.</dd></div>
+      <div class="lp-term"><dt lang="ja">逆質問</dt><dd><span class="rd">갸쿠시쓰몬</span><b>역질문.</b> 면접 끝에 내가 면접관에게 하는 질문.<span class="out">MIRU에서는 다루지 않아요</span></dd></div>
+    </dl>
+  </div>
+</section>
+
+<svg class="lp-wave" aria-hidden="true" focusable="false"><rect width="100%" height="12" fill="url(#lp-wave-pat)"/></svg>
+
+<!-- ===================== 8. MIRU가 하지 않는 것 ===================== -->
+<section class="lp-sec" id="not" aria-labelledby="not-h">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <p class="lp-label"><span class="en">NOT</span><span class="hw">MIRU가 하지 않는 것</span></p>
+      <h2 class="lp-h2" id="not-h">MIRU는 <span class="lp-mk lp-mk--circle lp-draw">대신<svg aria-hidden="true" focusable="false"><use href="#lp-c2"/></svg></span> 해 주지 않아요</h2>
+      <p class="lp-lead">내 답변에는 내가 한 말만 들어가요. 그래야 면접에서 끝까지 내 이야기로 말할 수 있어요.</p>
+    </div>
+    <ul class="lp-3col lp-nots">
+      <li>
+        <div class="lp-num"><span class="lp-strike"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg><svg class="s" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 38 C 14 26, 26 16, 38 4"/></svg></span></div>
+        <h3 class="lp-h3">대신 써 주기</h3>
+        <p>모범답안을 보여 주거나 문장을 고쳐 쓰지 않아요. “당신의 강점은 이거예요” 같은 결론도 내리지 않아요.</p>
+      </li>
+      <li>
+        <div class="lp-num"><span class="lp-strike"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-2v18M12 7l8 2.5V21M3 21h18"/><path d="M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/></svg><svg class="s" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 38 C 14 26, 26 16, 38 4"/></svg></span></div>
+        <h3 class="lp-h3">회사 연구</h3>
+        <p>회사마다 다른 정보나 “왜 이 회사인가”는 찾아 주지 않아요. MIRU는 나를 아는 일에 집중해요.</p>
+      </li>
+      <li>
+        <div class="lp-num"><span class="lp-strike"><svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9M8.5 3v2M6 5c.5 3.5 3 6.5 6.5 8"/><path d="M11 5c-.5 3.5-3 6.5-7 8.5"/><path d="M13 21l4-9 4 9M14.5 18h5"/></svg><svg class="s" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 38 C 14 26, 26 16, 38 4"/></svg></span></div>
+        <h3 class="lp-h3">일본어 첨삭</h3>
+        <p>번역하거나 일본어 문장을 고쳐 주지 않아요. 일본어로 옮기는 건 수업과 지도 교수님과 함께 해요.</p>
+      </li>
+    </ul>
+    <div class="lp-callout">
+      <svg class="lp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+      <div>
+        <h3>MIRU의 교수님(AI)은 지도 교수님이 아니에요</h3>
+        <p>화면 속 “교수님”은 질문으로 도와주는 AI예요. <strong>어떤 경험을 면접에 쓸지, 어디를 고칠지는 지도 교수님과 함께 정해요.</strong> 정리한 화면을 지도 교수님께 직접 보여 드리면 돼요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<svg class="lp-wave" aria-hidden="true" focusable="false"><rect width="100%" height="12" fill="url(#lp-wave-pat)"/></svg>
+
+<!-- ===================== 9. 자주 묻는 질문 ===================== -->
+<section class="lp-sec" id="faq" aria-labelledby="faq-h">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <p class="lp-label"><span class="en">FAQ</span><span class="hw">자주 묻는 질문</span></p>
+      <h2 class="lp-h2" id="faq-h">궁금한 게 있나요?</h2>
+    </div>
+    <div class="lp-faq">
+      <details open>
+        <summary><span><span class="q" aria-hidden="true">Q.</span>개인 프로젝트가 없어도 할 수 있나요?</span><span class="pm" aria-hidden="true"></span></summary>
+        <div class="a"><p>네. 수업 과제, 팀 과제, 아르바이트, 혼자 공부한 일로도 충분해요. 질문 리스트에서 “과제·공부 이야기로 돼요” 표시가 있는 질문부터 시작해 보세요.</p></div>
+      </details>
+      <details>
+        <summary><span><span class="q" aria-hidden="true">Q.</span>시간이 얼마나 걸려요?</span><span class="pm" aria-hidden="true"></span></summary>
+        <div class="a"><p>한 번에 다 하지 않아도 돼요. 질문 하나씩, 시간 날 때 조금씩 하면 돼요.</p><p>교수님과 나눈 대화는 마지막으로 말한 날부터 7일이 지나면 지워지지만, 칸에 담긴 말은 남아요.</p></div>
+      </details>
+      <details>
+        <summary><span><span class="q" aria-hidden="true">Q.</span>내가 쓴 글은 누가 보나요?</span><span class="pm" aria-hidden="true"></span></summary>
+        <div class="a"><p>나만 봐요. 만드는 사람도 글을 열어 보지 않아요. 지도 교수님께 보여 드리고 싶으면 내 화면을 직접 보여 드리면 돼요.</p><p>교수님(AI)이 대답하려면 대화 글을 AI 회사에 보내야 해서, 처음에 동의를 받은 뒤에만 보내요.</p></div>
+      </details>
+      <details>
+        <summary><span><span class="q" aria-hidden="true">Q.</span>1학년인데 너무 이르지 않나요?</span><span class="pm" aria-hidden="true"></span></summary>
+        <div class="a"><p>이르지 않아요. 일본 취업은 일정이 빨라서 일찍 시작할수록 편해요. 지금 시작해 두면 새 경험이 생길 때마다 덧붙일 수 있어요.</p></div>
+      </details>
+      <details>
+        <summary><span><span class="q" aria-hidden="true">Q.</span>일본어로 써야 하나요?</span><span class="pm" aria-hidden="true"></span></summary>
+        <div class="a"><p>아니요, 한국어로 이야기해요. 먼저 내 말로 경험을 정리하고, 일본어로 옮기는 건 수업과 지도 교수님과 함께 해요.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 10. 마지막 시작 (칠판) ===================== -->
+<section class="lp-board lp-end" id="start" aria-labelledby="end-h">
+  <div class="lp-wrap">
+    <h2 class="lp-hw" id="end-h">오늘은 <span class="lp-mk lp-mk--under lp-draw">질문 하나<svg aria-hidden="true" focusable="false"><use href="#lp-u2"/></svg><svg class="lp-star s3" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8 L13.9 9.4 L21 9.6 L15.3 13.7 L17.6 20.6 L12 16.4 L6.3 20.7 L8.6 13.8 L3 9.5 L10.1 9.3 Z"/></svg></span>만 해 봐요</h2>
+    <p>어디서 시작해도 괜찮아요. 막히면 “기억이 안 나요”를 눌러도 돼요.</p>
+    <div class="lp-cta">
+      <a class="btn btn-primary btn-lg" href="sc04.html" data-start>첫 질문 시작하기 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+      <a class="lp-link" href="sc05.html" data-roadmap>로드맵에서 추천 길 보기</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script src="app.js"></script>
+<script>
+/* 로그인 전(?state=guest): 머리줄은 로고만, 시작 버튼은 로그인으로 (정적 페이지라 로그인 없이 읽힘 — D-066-1) */
+APP.after(()=>{
+  const guest=APP.STATE==='guest';
+  APP.shell({active:'about',loggedOut:guest});
+  if(guest){
+    APP.$$('[data-start]').forEach(a=>{a.href='sc01.html';a.firstChild.textContent='로그인하고 시작하기 '});
+    APP.$$('[data-roadmap]').forEach(a=>a.hidden=true);
+  }
+  /* 손그림 선이 화면에 들어올 때 한 번만 그려짐. 움직임 줄이기·?rm=1·관찰 기능 없음이면 처음부터 다 그려진 채(내용은 움직임과 상관없이 읽힘) */
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('rm');
+  if(calm||!('IntersectionObserver' in window))return;
+  document.documentElement.classList.add('lp-anim');
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('is-in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -12% 0px'});
+  APP.$$('.lp-draw').forEach(el=>io.observe(el));
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-04 자기분석 · 질문 리스트 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="questions.js"></script>
+<script src="question-flow.js"></script>
+<script>
+/* SC-04 자기분석 첫 화면 = 질문 리스트 (원래 p01, D-051-2) — UC-04, BR-109·801~806, D-043·D-044·D-046-5·D-049
+   - 36문항을 모두 보인다(접지 않음, D-055-3). 영역 묶음 제목만 둔다.
+   - D-056: 카드에 "과제·공부 이야기로 돼요" 표시(문항 파일 course 값), 첫 방문은 "처음이라면" 칩 3개(추천 길 ①②⑤).
+   - 루프 3회차 R6: 첫 설명 한 줄 = "면접에서 실제로 묻는 질문이에요. 교수님이 하나씩 물어보면, 대답한 내 말이 그대로 답변이 돼요." (왜 하는지)
+   - UC-21: 오른쪽 위에 [내 답변 모아 보기](SC-17) 입구 — 메뉴 자기분석 안.
+   - 카드에는 학생 글이 한 글자도 없다(BR-109): 문항 제목, 첫 물음(교수님 말), 칸 수·문장 수, 상태 글자.
+   D-063: 영역 탭 [전체 36][A 지원동기 8][B 전문성 15][C 강점 8][D 커리어 5] — 상태(미작성·작성 중·작성 완료)는 탭 아래 작은 칩(개수 = 지금 탭 안). 기본 탭은 첫 방문 = A, 다시 옴 = 가장 최근 문항의 영역
+     · 카드는 한 줄(①~⑧ 표시 + 제목 + 점 4개 + 상태). "첫 물음…" 부제 뺌, "과제·공부 이야기로 돼요"는 작은 [과제] 표시 + 아래 풀이 한 줄. 페이지 나누기 없음(탭 한 번이면 다 보임, D-051-2 보완)
+     · [이어서 하기]는 문항 제목 한 줄(넘치면 말줄임, 학생 글 0자) — 어느 대화인지는 D-064가 고침
+   D-064(D-063-3 고침): [이어서 하기] = 쉬는 대화가 있으면 가장 먼저 지워질 대화(제목 한 줄 + "이 대화는 {날짜} 밤 12시에 지워져요"), 없으면 가장 최근 문항(날짜 줄 없음). 쉬는 대화가 2개 이상이면 [이어 하던 대화 N개 더 보기 ▾](기본 접힘, ?more=1 펼침)
+   D-065: [지금 지우기] 확인 창 = 두 줄 표 + [대화만 지우기] · 토스트 "대화는 지웠어요. 칸에 담긴 말 5문장은 남아 있어요."
+   D-068: 흰 바탕 + 손글씨 제목 "자기분석"(파란 겹동그라미 + 별 둘 — D-068 보완, 안내 페이지 첫 화면과 같은 말) + 따뜻한 첫 줄(첫 방문/다시 옴) + "처음이라면" 손그림 동그라미·화살표 + 작성 완료 카드에 손그림 체크 동그라미 + 물결 선 · 격려만, 마감·연속·개수 보상·순위 없음
+   상태: first(첫 방문) / back(다시 옴) / rest(이어 하던 대화 있음 + 7일 안내) / area=all|A|B|C|D / tab=none|talk|done(상태 칩) / wipe(OV-10 지금 지우기) / wiped(토스트) / error(목록 못 읽음) / e404 */
+APP.after(()=>{
+const {icon,STATE,esc,DATA,modal,toast,Q,mk,wave,check}=APP;
+const {AREAS,LIST,BY,ROAD}=window.QS;
+const st=STATE==='default'?'first':STATE;
+const progress=st!=='first';
+const hasRest=['rest','wipe'].includes(st);
+/* 예시 진행 (학생 글 없이 숫자만) */
+const P=progress?{
+  why_japan:{s:'done',n:4,ans:6},
+  why_japanese_language:{s:'done',n:4,ans:5},
+  why_engineer:{s:'talk',n:3,ans:4},
+  job_hunting_axis:{s:'talk',n:2,ans:3,left:1},
+  learning_struggle:{s:'talk',n:2,rest:hasRest?1:0},
+  how_you_solve_unknowns:{s:'talk',n:1},
+  engineer_vision:{s:'talk',n:1}
+}:{};
+/* D-064: 쉬는 대화 = [문항, 지워지는 날(API-07 expires_at을 화면 글로), 칸에 담긴 말 문장 수] — 지워지는 날 순(가장 먼저 지워질 것이 [이어서 하기]) */
+const RESTS=hasRest?[['learning_struggle',DATA.deleteDate,5],['why_engineer','12월 31일(목)',4],['how_you_solve_unknowns','1월 1일(금)',1]]:[];
+RESTS.forEach(([c])=>P[c].rest=1);
+const showMore=Q.get('more')==='1';
+const S=c=>P[c]||{s:'none',n:0};
+let tab=Q.get('tab')||'all';
+const RECENT='learning_struggle'; /* 쉬는 대화가 없을 때: 가장 최근 문항 */
+let FIRST=RESTS.length?RESTS[0][0]:RECENT; /* D-064: API-07 resume_code = 쉬는 대화가 있으면 가장 먼저 지워질 것, 없으면 가장 최근 문항 */
+const rno=c=>BY[c].road?ROAD[BY[c].road-1]+' ':'';
+let area=Q.get('area')||(progress?BY[FIRST].area:'A');
+const AREA_T={A:'지원동기',B:'전문성',C:'강점',D:'커리어'};
+
+const TAG={none:APP.T.none,talk:APP.T.talk,done:APP.T.clear};
+function href(x){
+ const v=S(x.code);
+ return !v.rest&&v.ans?'#sc08':'#sc06';
+}
+function card(x){
+  const v=S(x.code);
+  const dots=[0,1,2,3].map(i=>`<i class="${i<v.n?'on':''}"></i>`).join('');
+  return `<li><a class="ql-card${v.s==='done'?' is-done':''}" data-question="${x.code}" href="${href(x)}">
+    <span class="ql-t">${x.road?`<span class="ql-road" title="로드맵 추천 길 ${x.road}번">${ROAD[x.road-1]}</span>`:''}${esc(x.title)}${x.course?'<span class="ql-cm" aria-hidden="true">과제</span><span class="sr">과제·공부 이야기로 돼요</span>':''}</span>
+    <span class="ql-side"><span class="pdots ql-dots" role="img" aria-label="칸 4개 중 ${v.n}개에 말이 있어요">${dots}</span>${v.rest?'<span class="tag rest">이어 하던 대화</span>':''}${v.s==='done'?check():''}${TAG[v.s]}<span class="ql-chev" aria-hidden="true">${icon('right')}</span></span>
+  </a></li>`;
+}
+function list(){
+  return AREAS.filter(([a])=>area==='all'||area===a).map(([a,name])=>{
+    const xs=LIST.filter(x=>x.area===a&&(tab==='all'||S(x.code).s===tab));
+    if(!xs.length)return '';
+    const h=area==='all'?`<h3 id="g${a}"><b>${a}</b>${name}<small>${xs.length}개</small></h3>`:'';
+    return `<section class="ql-group" ${h?`aria-labelledby="g${a}"`:`aria-label="${a} ${AREA_T[a]}"`}>${h}<ul class="ql-list">${xs.map(card).join('')}</ul></section>`;
+  }).join('')||`<div class="empty-big"><p>이 탭에 들어갈 문항이 아직 없어요.</p></div>`;
+}
+/* D-063: 영역 탭(위) + 상태 칩(아래, 지금 탭 안의 개수). 칩을 다시 누르면 풀림 */
+const areaTabs=[['all','전체'],...AREAS.map(([a])=>[a,`${a} ${AREA_T[a]}`])];
+const stChips=[['none','미작성'],['talk','작성 중'],['done','작성 완료']];
+function tabsHTML(){
+  const inA=LIST.filter(x=>area==='all'||x.area===area), c={none:0,talk:0,done:0};inA.forEach(x=>c[S(x.code).s]++);
+  return `<div class="ql-filter"><div class="ql-tabs" role="tablist" aria-label="영역으로 보기">${areaTabs.map(([k,t])=>`<button role="tab" aria-selected="${area===k}" data-area="${k}">${t}<b>${k==='all'?LIST.length:LIST.filter(x=>x.area===k).length}</b></button>`).join('')}</div>
+   <div class="ql-st" role="group" aria-label="상태로 거르기">${stChips.map(([k,t])=>`<button class="chip" aria-pressed="${tab===k}" data-tab="${k}">${t} ${c[k]}</button>`).join('')}</div></div>`;
+}
+const cont=()=>progress
+  ?`<a class="ql-cont" data-question="${FIRST}" href="#sc06"><span class="dot" aria-hidden="true"></span><b>이어서 하기</b><span class="t">${rno(FIRST)}${esc(BY[FIRST].title)}</span>${icon('right')}</a>`
+  :`<div class="ql-first" role="group" aria-labelledby="qfT"><p id="qfT">${mk.c('처음이라면')}<span>프로젝트가 없어도 이야기할 수 있는 질문부터 골라 보세요</span><svg class="ql-arrow" viewBox="0 0 40 30" aria-hidden="true" focusable="false"><path d="M4 4 C 16 4, 26 10, 28 24"/><path d="M21 19 L28 25 L33 17"/></svg></p>
+     <div class="ql-first-chips">${[BY.why_japan,BY.why_engineer,BY.learning_struggle].map(x=>`<a class="ql-fchip" data-question="${x.code}" href="#sc06"><b>${ROAD[x.road-1]}</b>${esc(x.title)}${icon('right')}</a>`).join('')}</div></div>`;
+/* D-064: 쉬는 대화가 2개 이상이면 [이어 하던 대화 N개 더 보기 ▾](기본 접힘) — 제목·날짜만, 학생 글 0자. 그래프 장면 대화는 넣지 않음 */
+const moreList=()=>RESTS.length>1?`<details class="rest-more" ${showMore?'open':''}><summary>이어 하던 대화 ${RESTS.length-1}개 더 보기 ${icon('down')}</summary><ul>${RESTS.slice(1).map(([c,d])=>`<li><span class="t">${rno(c)}${esc(BY[c].title)}</span><span class="d">${d}까지</span><span class="b"><a class="btn btn-secondary btn-sm" data-question="${c}" href="#sc06">이어 하기</a><button type="button" class="btn btn-text btn-sm" data-wipe="${c}">지금 지우기</button></span></li>`).join('')}</ul></details>`:'';
+const rest=()=>RESTS.length?`<div class="rest-note"><p class="rest1"><span>이 대화는 <b>${RESTS[0][1]} 밤 12시</b>에 지워져요<small>더 이야기하면 그날부터 다시 7일 남아요</small></span><button type="button" class="btn btn-text" data-wipe="${FIRST}">지금 지우기</button></p>${moreList()}<p class="rest2">칸에 담긴 말은 정리해 저장하거나 직접 뺄 때까지 남아요</p></div>`:'';
+const body=st==='error'
+  ?`<div class="banner error" role="alert">${icon('alertc')}<div class="bd"><b>질문 리스트를 불러오지 못했어요.</b>내 글은 그대로 있어요. 잠시 뒤 다시 불러와 주세요.<div class="act"><button class="btn btn-secondary btn-sm">${icon('refresh')}다시 불러오기</button></div></div></div>`
+  :`${wave('ql-wave')}<div class="ql-hd"><h2 class="hw-label">질문 리스트</h2>${tabsHTML()}</div><div id="ql">${list()}</div>
+    <p class="ql-foot"><span class="ql-cm" aria-hidden="true">과제</span> 과제·공부 이야기로 돼요 · ①~⑧ 로드맵 추천 길</p>
+    <p class="ql-foot" style="margin-top:4px">점 4개는 답변의 칸 네 개예요. 점수가 아니라 아직 비어 있는 칸을 보여 줘요.</p>`;
+document.getElementById('main').innerHTML=`<div class="page narrow">
+  <div class="ql-intro">
+    <div><h1 class="hw-title">${mk.cs('자기분석')}</h1><p class="ql-warm">${progress?'다시 왔네요. 이어 가도 되고, 새 질문을 골라도 돼요.':'오늘은 마음 가는 질문 하나만 골라 볼까요?'}</p>${progress?'':'<p class="why-link"><a href="sc15.html" style="color:#3049b8;font-weight:600">왜 하는지 알아보기 →</a></p>'}<p>면접에서 실제로 묻는 질문이에요. 교수님이 하나씩 물어보면,<br class="pc-only"> 대답한 내 말이 그대로 답변이 돼요.</p>
+      <div id="resumeArea">${st==='error'?'':cont()}${st==='error'?'':rest()}</div></div>
+    <div class="ql-links"><a class="ql-map" href="sc05.html">${icon('map')}<span><b>로드맵</b><small>핵심 8문항 추천 길</small></span></a>
+    <a class="ql-map" data-collection href="sc17.html${progress?'':'?state=empty'}">${icon('list')}<span><b>내 답변 모아 보기</b><small>${progress?'질문 순서로 읽기만 해요':'저장한 답변을 한 화면에'}</small></span></a></div>
+  </div>
+  ${body}
+</div>`;
+document.addEventListener('questionchange',({detail:d})=>{
+ if(!d.rest){
+  const index=RESTS.findIndex(([code])=>code===d.code);
+  if(index>=0)RESTS.splice(index,1);
+ }
+ FIRST=RESTS[0]?.[0]||d.code;
+ if(progress)document.querySelector('#resumeArea').innerHTML=cont()+rest();
+ P[d.code]={s:d.done?'done':d.count||d.drafts?'talk':'none',ans:d.count,n:d.filled,rest:d.rest};
+ document.querySelector('.ql-filter').outerHTML=tabsHTML();
+ document.getElementById('ql').innerHTML=list();
+});
+APP.shell({active:'home'});
+document.addEventListener('click',e=>{
+  const ar=e.target.closest('[data-area]'),t=e.target.closest('[data-tab]');
+  if(ar||t){if(ar)area=ar.dataset.area;if(t)tab=tab===t.dataset.tab?'all':t.dataset.tab;const k=ar?`[data-area="${area}"]`:`[data-tab="${t.dataset.tab}"]`;document.querySelector('.ql-filter').outerHTML=tabsHTML();document.getElementById('ql').innerHTML=list();document.querySelector(k).focus()}
+  const w=e.target.closest('[data-wipe]');if(w)wipe(w,w.dataset.wipe);
+});
+/* D-064·D-065: [지금 지우기]는 그 대화 하나만. 확인 창에 문항 제목 + 두 줄 표(교수님과 나눈 대화 / 칸에 담긴 말) */
+function wipe(opener,code=FIRST){
+  const r=RESTS.find(x=>x[0]===code)||RESTS[0];
+  const dlg=modal({label:'대화 지우기 확인',desc:true,html:`<h2 id="mdT">교수님과 나눈 대화를 지울까요?</h2><p style="margin-top:6px;font-weight:700">${rno(code)}${esc(BY[code].title)}</p><div id="mdD">${APP.keepTable({talk:`[대화만 지우기]면 지금 지워져요 · 취소하면 ${r[1]} 밤 12시까지 남아요`,n:r[2]})}</div><div class="btns end"><button class="btn btn-secondary" data-close>취소</button><button class="btn btn-primary" data-erase>대화만 지우기</button></div>`,focus:'[data-close]'},opener);
+  dlg.s.querySelector('[data-erase]').onclick=()=>{dlg.close();QuestionFlow.wipe(code)};
+}
+if(st==='wipe')setTimeout(()=>wipe(document.querySelector('[data-wipe]')),40);
+if(st==='wiped')toast('대화는 지웠어요. 칸에 담긴 말 5문장은 남아 있어요.'); /* D-065 */
+if(st==='e404')toast('찾을 수 없어요. 질문 리스트로 돌아왔어요.');
+if(st==='left')toast('이야기는 그대로 있어요. 이어서 하기로 돌아올 수 있어요.');
+});
+</script>
+</body>
+</html>

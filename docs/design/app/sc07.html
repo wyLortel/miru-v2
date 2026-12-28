@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-07 정리 확인 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="has-mfixed">
+<main id="main"></main>
+<script src="app.js"></script>
+<script>
+/* SC-07 정리 확인 + MIRU 관찰 (단계 2) — UC-06, BR-204·212·213·317·503·505·515·710, D-013, D-046(관찰은 보여 주기만)
+   D-056: 맨 위 첫 줄 "남길 문장만 체크하면 돼요"
+   루프 3회차 R5: 회색 상자(D-013-2(가))는 그대로 + 줄마다 붙던 "새로" 꼬리표 뺌
+   D-060(각본 질): 회색 상자는 "…하셨고 …하셨네요"처럼 이어 붙인 문단 대신 **칸 이름 + 그 칸에 들어간 내 말(첫 문장 그대로)** — 내 말이 어디에 들어갔는지 보이게. 새 문장 0개
+   루프 4회차 T4: 회색 상자 안 작은 글 "체크한 문장이 이 순서 그대로 답변이 돼요." 뺌(상자가 답변 미리보기로 읽힘. 머리글 "체크한 문장만 답변에 들어가요…"가 같은 말)
+   루프 5회차 R4: 회색 상자가 **체크 상태를 따라감** — 체크를 끈 문장은 상자에서 사라지고(칸에 체크한 문장이 없으면 그 칸 줄도 사라짐), 칸마다 체크한 첫 문장 그대로. "외 N문장" 뺌
+   루프 5회차 R5: 문장·관찰 근거는 모두 sc06 대화 각본의 학생 말 글자 그대로(DATA.answer). 관찰 ①은 학생이 고친 말("확실해서라기보다는")과 어긋나지 않게
+   마지막 인터뷰 F3(D-062): 회색 상자(D-013-2(가)) **뺌** — 줄이 모두 바로 아래 첫 체크 줄과 같은 글이었음(5/10). "내 말이 어디에 들어갔나"는 칸 제목 옆 "이럴 때 / 이렇게 했고 / 그때 생각은"과 칸 순서가 맡음
+   마지막 인터뷰 F8(D-062): 관찰 고쳐 쓰기 안내 "MIRU 말" → "교수님 말"
+   상태: default / waiting / none / fail / rewrite / detail / e409 / afterclean / zero */
+APP.after(()=>{
+const {icon,STATE,esc,DATA}=APP;
+const S=DATA.slots;
+const ROWS=[[...DATA.answer[0]],[...DATA.answer[1]],[...DATA.answer[2]],['그 뒤로는 에러가 나면 줄 번호부터 보는 습관이 생겼어요.']];
+const HINT=['이럴 때','이렇게 했고','그때 생각은',''];
+const off=STATE==='zero'?()=>true:(i,j)=>i===3&&STATE==='default';
+let n=0;ROWS.forEach((r,i)=>r.forEach((t,j)=>{if(!off(i,j))n++}));
+const ON=ROWS.map((r,i)=>r.map((t,j)=>!off(i,j)));
+const rows=ROWS.map((r,i)=>`<div class="slot-block" role="group" aria-labelledby="sl${i}"><h3 id="sl${i}">${S[i]}${HINT[i]?`<small>${HINT[i]}</small>`:''}</h3>${r.map((t,j)=>`<label class="pick-row ${off(i,j)?'off':''}"><span class="check"><input type="checkbox" data-ij="${i}-${j}" ${off(i,j)?'':'checked'}></span><span class="t">${esc(t)}</span></label>`).join('')}</div>`).join('');
+const OBS=[
+ {q:'혹시 모르는 걸 만났을 때, 배워서 믿을 수 있는 방법부터 하나씩 해 보는 편인 건 아닐까요?',e:[ROWS[1][0],ROWS[2][0]]},
+ {q:'에러를 "고칠 것"보다 "원인을 찾을 것"으로 보고 있었던 건 아닐까요?',e:[ROWS[1][0],ROWS[1][2]]}
+];
+const obsCard=(o,k)=>`<article class="obs" aria-labelledby="ob${k}"><p class="q" id="ob${k}">${esc(o.q)}</p><blockquote><small class="help-line">이렇게 말했어요</small>${o.e.map(t=>`<span>“${esc(t)}”</span>`).join('')}</blockquote>
+ ${STATE==='rewrite'&&k===0?`<div class="rewrite"><label class="label" for="rw">내 말로 고쳐 쓰기</label><textarea class="textarea" id="rw" rows="2">모르는 걸 만났을 때 배워서 믿을 수 있는 방법부터 하나씩 해 보는 편이에요.</textarea>
+   <div class="banner info" role="status">${icon('info')}<div class="bd">교수님 말과 거의 같아요. 내 낱말로 한 번 바꿔 볼래요?</div></div>
+   <div class="rewrite-row"><label for="rwS">넣을 칸</label><select id="rwS">${S.map((s,i)=>`<option ${i===3?'selected':''}>${s}</option>`).join('')}</select><button class="btn btn-tonal btn-sm">내 문장으로 넣기</button><button class="btn btn-text gray btn-sm">닫기</button></div></div>`
+ :`<div class="btns" style="margin-top:10px"><button class="btn btn-tonal btn-sm">${icon('pencil')}내 말로 고쳐 쓰기</button></div>`}</article>`;
+let obs='';
+if(['default','rewrite','detail','e409','afterclean','zero'].includes(STATE))obs=`<section class="obs-zone" aria-labelledby="obT"><h2 id="obT">교수님이 비춰 본 것 <span class="tag ai">내 문장 아님</span></h2><p>남기고 싶으면 내 말로 고쳐 써 주세요. 고쳐 쓰지 않은 관찰은 남지 않아요.</p>${OBS.map(obsCard).join('')}</section>`;
+if(STATE==='waiting')obs=`<section class="obs-zone" aria-labelledby="obT" aria-busy="true"><h2 id="obT">교수님이 비춰 본 것</h2><p role="status">교수님이 살펴보는 중이에요. 기다리지 않고 저장해도 돼요.</p><div class="obs"><div class="skel" style="width:80%"></div><div class="skel" style="width:55%;margin-top:10px"></div></div></section>`;
+if(STATE==='fail')obs=`<p class="sys" style="display:flex;margin:24px auto 0;width:max-content;max-width:100%">${icon('info')}이번에는 교수님 관찰 없이 정리해요.</p>`;
+const top=STATE==='e409'?`<div class="banner info" role="status" style="margin-bottom:16px">${icon('refresh')}<div class="bd">다른 창에서 이야기가 이어졌어요. 최신 내용으로 다시 고를게요.</div></div>`
+ :STATE==='afterclean'?`<div class="banner neutral" role="status" style="margin-bottom:16px">${icon('info')}<div class="bd">칸에 담기지 않은 말은 교수님과 나눈 대화와 함께 사라졌어요.</div></div>`:'';
+const fold=`<details class="fold" ${STATE==='detail'?'open':''}><summary>${icon('clock')}지운 글은 가장 길게는 30일 동안 복구·감시 기록에 남을 수 있어요 · <u>자세히</u></summary><ul><li>저장하면 교수님과 나눈 대화는 바로 지워져요.</li><li>지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일) 남을 수 있어요.</li><li>AI에 보낸 글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.</li></ul></details>`;
+const back=STATE==='afterclean'?`<a class="btn btn-secondary" href="sc06.html?state=restart">이어서 이야기하기</a>`:`<a class="btn btn-secondary" href="sc06.html?state=talk">대화로 돌아가기</a>`;
+const save=`<a class="btn btn-primary" data-save href="sc08.html?state=saved" ${n?'':'aria-disabled="true" onclick="return false"'}>고른 ${n}문장 저장하기</a>`;
+document.getElementById('main').innerHTML=`<div class="page narrow">
+ ${APP.crumb(2)}
+ ${APP.qhead(APP.T.talk)}
+ ${top}
+ <section class="card card-pad sum-card" aria-labelledby="smT">
+  <h2 id="smT" style="font-size:var(--fs-20)">남길 문장만 체크하면 돼요</h2>
+  <p style="color:var(--fg-3);margin:4px 0 16px">체크한 문장만 답변에 들어가요. AI가 새 문장을 만들지 않아요. 아래 ‘교수님이 비춰 본 것’은 안 봐도 괜찮아요.</p>
+  ${rows}
+  ${obs}
+  <div class="save-zone pc-only">
+   <p class="warn1">체크하지 않은 말은 저장하면 사라져요.</p>${fold}
+   ${n?'':'<p class="err-line" style="margin-top:8px">'+icon('alertc')+'한 문장 이상 골라 주세요.</p>'}
+   <div class="btns end">${back}${save}</div>
+  </div>
+ </section>
+ <div class="m-fixed-pad" style="height:180px"></div>
+</div>
+<div class="m-fixed" style="flex-direction:column;align-items:stretch">
+ <div class="m-fixed-note"><b style="color:var(--fg-2)">체크하지 않은 말은 저장하면 사라져요.</b>${fold}</div>
+ <div style="display:flex;gap:8px;align-items:center">${back.replace('btn btn-secondary','btn btn-text gray').replace('대화로 돌아가기','대화로')}<span class="grow" style="flex:1;display:flex">${save.replace('btn btn-primary','btn btn-primary btn-lg btn-block')}</span></div>
+</div>`;
+APP.shell({active:'home'});
+/* 체크를 바꾸면: 줄 모양(.off) · 저장 버튼 문장 수를 같이 바꿈(프로토타입 동작) */
+document.addEventListener('change',e=>{const c=e.target.closest('[data-ij]');if(!c)return;const [i,j]=c.dataset.ij.split('-').map(Number);ON[i][j]=c.checked;c.closest('.pick-row').classList.toggle('off',!c.checked);
+  const k=ON.flat().filter(Boolean).length;
+  document.querySelectorAll('[data-save]').forEach(a=>{a.textContent=`고른 ${k}문장 저장하기`;if(k){a.removeAttribute('aria-disabled');a.onclick=null}else{a.setAttribute('aria-disabled','true');a.onclick=()=>false}})});
+});
+</script>
+</body>
+</html>

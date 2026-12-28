@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-10 가리고 말해 보기 · 복사하기 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="has-mfixed">
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="answer.js"></script>
+<script>
+/* SC-10 가리고 말해 보기 · 복사하기 — UC-08, BR-214, D-024(13분 경고는 가린 중에도 뜸)
+   상태: default(가림) / copy(복사 창) / copied(토스트) */
+APP.after(()=>{
+  const {STATE}=APP;
+  const hide=STATE==="default";
+  document.getElementById("main").innerHTML=ANS.page({mode:hide?"hidden":"view"});
+  APP.shell({active:"home"});
+  ANS.wire({});
+  if(STATE==="copy")ANS.copyModal();
+  if(STATE==="copied")APP.toast("복사했어요. 공용 PC라면 다 쓴 뒤 다른 글을 복사해 덮어 주세요.");
+});
+</script>
+</body>
+</html>

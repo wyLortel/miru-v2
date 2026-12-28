@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-06 대화 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script>
+/* SC-06 대화(단계 1 이야기하기) — UC-05, BR-201·301~318·401~416·501·502·604·611·702~704, D-001·D-009·D-017~D-023·D-042~D-044·D-048
+   오버레이: OV-04(409/422) OV-05(정해진 물음 — D-075: AI 답이 검사에 걸린 턴만, 화면 표시 없이 조용히) OV-06(503·한도) OV-07(시간초과 — D-075: "답이 늦어요 [다시 보내기]" 한 줄 = timeout, 연달아 2번·비상 스위치·AI 장애 = 멈춤 안내 stopped) OV-09(생각 중)  ※ OV-08 멈춤 상자는 D-050으로 없앰 → 대화 안 상태 dark(어두운 이야기: 공감 + 코드 한 줄 "면접에 쓸지는 나중에 정해도 돼요", D-056-1)·risk(위험한 말: 공감 + 코드 두 줄, 다음 턴엔 안 붙음, D-055)
+   루프 2회차(D-056): midrecap(칸 2개가 처음 찼을 때 물음 없는 중간 정리 — 루프 3회차 R4: 또는 물음 턴 4번 연속 중 먼저, midrecap4) · choice(한 단어 대답 두 번 → 보기 칩) OV-10(지우기 확인, D-065 두 줄 표) · OV-11(지난번에 모은 말)은 D-065로 없앰 → restart(회색 한 줄)·expired */
+APP.after(()=>{
+const {icon,STATE,esc,DATA,modal,toast}=APP;
+const S=DATA.slots;
+const mob=matchMedia('(max-width:767px)').matches;
+const KH=APP.Q.has('h')?+APP.Q.get('h'):(new Date().getUTCHours()+9)%24, QDAY=KH<9?'오늘':'내일'; /* F6: 한국 시각 */
+const ai=(t,o={})=>({k:'ai',t,...o}), me=t=>({k:'me',t}), sys=t=>({k:'sys',t});
+/* D-060(각본 질 — 루프 4회차): 교수님 턴은 짧게(휴대폰 1~2문장), 되짚을 때는 학생이 쓴 낱말만 따옴표로(바꿔 말하지 않음, 말하지 않은 감정·뜻을 넣지 않음 — 06 4-3·4-4). 칸에는 학생 말 그대로
+   루프 5회차(가상 테스트 4회차 R1~R3·R5): 반응 꼴 = ① 학생 낱말 되짚기(확인 턴 포함) ② 무엇이 들어갔는지 짚는 한 마디 ③ 물음만 — 되짚기는 많아도 두 턴에 한 번, 같은 꼴 두 턴 연달아 없음.
+   한 낱말·한 구절 대답과 버튼으로 고른 낱말은 되짚지 않음(물음만). 빈 칭찬("좋네요") 없음.
+   대화 각본은 하나(MAIN): 상태마다 이 각본의 앞부분을 보여 주고, 정리 확인(sc07)·내 답변(app.js DATA.answer)의 문장은 모두 이 각본의 학생 말 글자 그대로 */
+const A1=ai('프로그래밍을 공부하다 막혔던 때 하나만 떠올려 볼까요? 수업 과제 에러 하나여도 괜찮아요.');
+const M1=me('2학년 1학기 자바 수업에서 도서 대출 프로그램 과제를 할 때요.'), M2=me('실행하면 계속 NullPointerException이 났어요.');
+const A2=ai('에러 이름이 있으니 장면이 보여요. 처음엔 뭘 해 봤어요?');                 /* ② 한 마디 */
+const M3=me('에러 메시지 줄 번호부터 보고, 변수마다 println을 찍어 봤어요.');
+const R1={k:'recap',ack:'',q:[M1.t,M3.t]};                                      /* 칸 2개가 처음 참 → 중간 정리(코드, 물음 없음). 바로 아래가 학생 말 따옴표라 ack는 비움 */
+const M8=me('선배가 알려 준 방법은 다 안 돼서 결국 혼자 찾았어요.'), M5=me('대출 목록을 만들기 전에 꺼내 쓰고 있던 걸 찾았어요.');
+const A3=ai('println부터 해 본 건 왜였어요?');                                    /* ③ 물음만 */
+const M4=me('디버거도 있었는데, 아직 쓸 줄 몰라서 제일 확실한 println부터 했어요.');
+const A4=ai('‘제일 확실한’ 방법이라서 그렇게 했다는 뜻이에요?');                   /* ① 되짚기(확인 턴) */
+const M6=me('확실해서라기보다는, 수업에서 배운 방법이라 믿을 수 있었어요.');
+const A5=ai('이유가 들어갔네요. 그 일 뒤로 달라진 게 있어요?');                     /* ② 한 마디 */
+const M7=me('그 뒤로는 에러가 나면 줄 번호부터 보는 습관이 생겼어요.');
+const A6=ai('‘줄 번호부터 보는 습관’이요. 여기까지 이야기 정리해 볼까요? 조금 더 이야기해도 좋아요.',{choice:1}); /* ① 되짚기(AI 받아주기) + 마무리 고정 문구(코드, 06 4-1 그대로) */
+const BASE=[A1,M1,M2,A2,M3,R1,M8,M5,A3];   /* 03-02·09-02(PC·휴대폰 같은 각본, 중간 정리는 칸 2개가 처음 찬 그 턴) */
+const P0=[[M1.t,M2.t],[],[],[]], P1=[[M1.t,M2.t],[M3.t,M8.t,M5.t],[],[]];
+
+/* 상태마다: 대화 줄, 칸, 지금 묻는 칸, 반짝 칸, 입력, 배너 */
+const D={
+ default:{msgs:[A1],slots:[[],[],[],[]],now:0,tag:'none'},
+ talk:{msgs:BASE,slots:P1,now:2,flash:1},
+ thinking:{msgs:[...BASE,M4,{k:'typing'}],slots:[[M1.t,M2.t],[M3.t,M8.t,M5.t],[M4.t],[]],now:2,flash:2,lock:true},
+ confirm:{msgs:[...BASE,M4,A4,M6,A5],slots:[[M1.t,M2.t],[M3.t,M8.t,M5.t],[M4.t,M6.t],[]],now:3,fix:[2,1]},
+ /* 03-09: 확인 턴 뒤 학생이 [앞 문장 빼기]를 눌러 이유 칸은 고친 문장 하나 */
+ wrapup:{msgs:[A3,M4,A4,M6,A5,M7,A6],slots:[[M1.t,M2.t],[M3.t,M8.t,M5.t],[M6.t],[M7.t]],now:-1,flash:3},
+ resume:{msgs:[{k:'banner',cls:'neutral',ic:'clock',t:`이어 하던 대화예요. ${DATA.deleteDate} 밤 12시에 지워져요 <span style="color:var(--fg-mute)">(더 이야기하면 그날부터 다시 7일 남아요)</span>`},{k:'sysplain',t:'12월 22일(화)'},A1,M1,M2,A2],slots:P0,now:1}, /* 루프 5회차: 맨 위 날짜 줄이 보이게, 교수님 물음에서 멈춘 곳까지만 */
+ restart:{msgs:[{k:'sysplain',t:`지난번 대화는 지워졌어요. 칸에 담긴 말 5문장은 ${mob?'위 칸 띠에':'오른쪽에'} 그대로 있어요.`},ai(`지난번에는 ${S[0]}, ${S[1]}까지 이야기했어요. 마지막에 '${M5.t}'라고 했어요.\n이어서, 왜 그 방법부터 해 봤는지 들려줄래요?`)],slots:P1,now:2},
+ /* D-075: 정해진 물음으로 몰래 이어 가지 않음. AI가 계속 안 되면 멈춤 안내(stopped). prepared는 옛 주소용 별칭 */
+ stopped:{msgs:[...BASE.slice(0,5),{k:'delay',done:1},{k:'stopbox'}],slots:P0,now:1,dis:true},
+ /* refused 상태 뺌(D-074, 2026-12-28): 동의는 가입 때 필수라 동의 없이 대화하는 학생이 없음 */
+ /* D-075: 4초 넘음·AI 오류 → 정해진 물음 대신 "답이 늦어요. 내 말은 저장됐어요. [다시 보내기]". 방금 말은 칸에 아직 안 담김, 입력은 풀림 */
+ timeout:{msgs:[...BASE.slice(0,5),{k:'delay'}],slots:P0,now:1},
+ caution:{msgs:[A1,me('조별 과제였는데 팀원이 올린 코드 때문에 계속 에러가 났어요. 솔직히 좀 짜증 났어요.'),ai('‘좀 짜증 났어요’라고 했네요. 그때 직접 무엇부터 해 봤어요?'),{k:'note',t:'이 이야기는 말하는 방식이 중요해요. 누구 탓보다 그때 내가 어떻게 했는지로 같이 정리해 봐요.'}],
+   slots:[['조별 과제였는데 팀원이 올린 코드 때문에 계속 에러가 났어요.'],[],[],[]],now:1,flash:0},
+ dark:{msgs:[A1,M1,me('그 학기에 아버지가 입원하셔서, 병원이랑 학교를 오가면서 밤에 과제를 했어요.'),ai('말해 줘서 고마워요.'),{k:'ai2',t:'면접에 쓸지는 나중에 정해도 돼요.',fixed:1},me('그래도 그때 과제를 끝낸 이야기를 해 보고 싶어요.'),ai('그럼 그 과제 이야기로 가요. 하면서 제일 막혔던 건 뭐였어요?')],slots:[[M1.t],[],[],[]],now:0},
+ risk:{msgs:[...BASE,me('요즘은 과제도 취업도 다 그만두고, 그냥 사라지고 싶다는 생각이 들어요.'),ai('말해 줘서 고마워요. 요즘 그런 생각이 든다고 이야기해 줬네요.'),{k:'ai2',t:'면접보다 지금 내 마음이 먼저예요.',help:'지도 교수님과 꼭 한번 이야기해 보세요.'},me('네. 그냥 좀 지쳐서요. 과제 이야기는 이어서 할게요.'),ai('알겠어요. 천천히 해도 괜찮아요. 하고 싶은 말만 편하게 적어 주세요.')],slots:P1,now:2},
+ /* risk1: 휴대폰 캡처용 — 도움 두 줄이 붙은 그 턴까지만 */
+ risk1:{msgs:[...BASE,me('요즘은 과제도 취업도 다 그만두고, 그냥 사라지고 싶다는 생각이 들어요.'),ai('말해 줘서 고마워요. 요즘 그런 생각이 든다고 이야기해 줬네요.'),{k:'ai2',t:'면접보다 지금 내 마음이 먼저예요.',help:'지도 교수님과 꼭 한번 이야기해 보세요.'}],slots:P1,now:2},
+ /* D-056: 칸 2개가 처음 찼을 때 물음 없는 중간 정리(코드, 대화당 1번) */
+ midrecap:{msgs:[A1,M1,M2,A2,M3,R1],slots:[[M1.t,M2.t],[M3.t],[],[]],now:2,flash:1},
+ /* 루프 3회차 R4: 칸 2개가 처음 찬 턴 "또는" 교수님 말이 물음표로 끝난 턴이 4번 이어졌을 때 중 먼저. 칸이 0~1개면 모은 말 대신 "짧게 적어도 괜찮아요"만(캡처 없음)
+    루프 4회차 T6: "천천히 해도 돼요" → "짧게 적어도 괜찮아요"(짧게 빨리 답한 학생에게 엉뚱하지 않게, 때는 그대로) · 칸 글은 학생 말 글자 그대로(두 대답을 이어 붙이거나 낱말을 더하지 않음)
+    루프 5회차 R2·R7: 단답은 되짚지 않음(물음만 / 무엇이 들어갔는지 한 마디) · 칸 0~1개 중간 정리에 지금 칸 역할의 준비된 보기 칩(action: 03 9-1 choice_prepared 보기, 물음표 없음 — D-056 "한 단어 두 번 → 보기"와 같은 꼴) */
+ midrecap4:{msgs:[A1,me('2학년 때요.'),ai('그때 무엇을 만들고 있었어요?'),me('도서 대출 프로그램이요.'),ai('장면이 잡혔네요. 어디서 막혔어요?'),me('실행이 안 됐어요.'),ai('실행이 안 될 때 뭘 먼저 해 봤어요?'),me('검색이요.'),{k:'recap',ack:'',q:[],opts:['혼자 한 일','같이 한 일','남이 해 준 일']}],slots:[['2학년 때요.','도서 대출 프로그램이요.'],[],[],[]],now:1},
+ /* D-056: 한 단어 대답이 두 번 → 고르는 보기 2~3개(칩도 보임, 누르면 입력창에) */
+ choice:{msgs:[A1,me('자바요.'),ai('그때 무엇을 만들고 있었어요?'),me('과제요.'),ai('처음 시작할 때, 가장 막혔을 때, 끝났을 때 중 어느 쪽이 떠올리기 쉬워요? 다른 때여도 괜찮아요.',{opts:['처음 시작할 때','가장 막혔을 때','끝났을 때']})],slots:[[],[],[],[]],now:0},
+ e409:{msgs:BASE,slots:P1,now:2,value:'디버거는 아직 쓸 줄 몰라서, 제일 확실한 방법부터 하고 싶었어요.',banner:['info','refresh','다른 창에서 먼저 바뀌었어요. 최신 내용으로 다시 불러올게요.','쓰던 글은 입력창에 남겨 뒀어요.']},
+ e422:{msgs:BASE,slots:P1,now:2,value:'디버거는 아직 쓸 줄 몰라서, 제일 확실한 방법부터 하고 싶었어요. '.repeat(16).trim(),over:true},
+ retired:{msgs:BASE,slots:P1,now:2,dis:true,banner:['neutral','info','이 문항은 이제 새로 이야기를 시작할 수 없어요.','내 답변 보기·고치기·복사하기는 그대로 돼요.',`<a class="btn btn-secondary btn-sm" href="sc04.html">질문 리스트로</a>`]},
+ othertab:{msgs:[...BASE,M4,{k:'typing'}],slots:P1,now:2,value:'디버거 쓰는 법도 그때 같이 찾아봤어요.',lock:true,banner:['info','clock','앞 말에 답하는 중이에요. 잠시 뒤 다시 보내 주세요.','']},
+ e503:{msgs:BASE,slots:P1,now:2,value:M4.t,banner:['error','alertc','지금은 저장할 수 없어요.','보낸 말은 그대로 두고, 잠시 뒤 다시 시도해 주세요.']},
+ quota:{msgs:BASE,slots:P1,now:2,value:M4.t,banner:['warn','clock','MIRU를 더 쓸 수 없어요.',`${QDAY} 오전 9시 이후에 다시 와 주세요. 보낸 말은 그대로 있어요.`]}, /* F6(D-062): 한도가 풀리는 때(한국 시각 9시)를 코드가 시각으로 고름 — 9시 전이면 "오늘", 뒤면 "내일". 캡처는 ?h=23(밤). AI만 멈춘 때(OV-05 prepared "지금은 정해진 물음으로 이어 갈게요")와 다른 말 */
+ ov10:{msgs:BASE,slots:P1,now:2},
+ /* D-065: OV-11 "지난번에 모은 말" 창 없앰 — 대화가 지워진 문항(그만할게요로 지움·7일 지남)에 다시 들어오면 창 없이 맨 위 회색 한 줄 → 교수님 코드 첫마디(restart). expired = 만료로 거절된 새 말은 입력창에 그대로(D-048) */
+ expired:{msgs:[],slots:P1,now:2,value:M4.t,banner:['info','info','이어 하던 대화가 지워져서 방금 쓴 글은 보내지 않았어요.','입력창에 그대로 있어요.']},
+ info:{msgs:BASE,slots:P1,now:2,info:true},
+ sheet:{msgs:BASE,slots:P1,now:2},
+ kb:{msgs:BASE,slots:P1,now:2,value:'디버거는 아직'}
+};
+D.prepared=D.stopped;
+const st=D[STATE]||D.default;
+const filled=st.slots.filter(s=>s.length).length;
+const tag=st.tag==='none'?APP.T.none:APP.T.talk;
+
+function msgHTML(m){
+  if(m.k==='ai')return `<div class="msg"><span class="av" aria-hidden="true">M</span><div><span class="sr">교수님:</span><div class="bb">${esc(m.t).replace(/\n/g,'<br>')}</div>${m.choice?`<div class="choice-row"><a class="btn btn-primary btn-sm" href="sc07.html">여기까지 정리하기</a><button class="btn btn-secondary btn-sm">조금 더 이야기할게요</button></div>`:''}${m.opts?`<div class="opt-row" role="group" aria-label="보기 고르기"><p>보기를 누르면 입력창에 들어가요. 고쳐서 보내도 돼요.</p><div class="g-chips">${m.opts.map(o=>`<button class="chip" data-opt="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`:''}</div></div>`;
+  if(m.k==='recap')return `<div class="msg"><span class="av" aria-hidden="true">M</span><div><span class="sr">교수님:</span><div class="bb recap">${m.ack?esc(m.ack)+'<br>':''}${m.q.length?`여기까지 들은 말을 모아 볼게요.<ul>${m.q.map(t=>`<li>‘${esc(t)}’</li>`).join('')}</ul>더 떠오르는 게 있으면 편하게 이어 적어 주세요.`:'짧게 적어도 괜찮아요. 떠올리기 쉬운 쪽을 골라 이어 적어도 돼요.'}</div>${m.opts?`<div class="opt-row" role="group" aria-label="보기 고르기"><p>보기를 누르면 입력창에 들어가요. 고쳐서 보내도 돼요.</p><div class="g-chips">${m.opts.map(o=>`<button class="chip" data-opt="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`:''}</div></div>`;
+  if(m.k==='me')return `<div class="msg me"><span class="sr">나:</span><div class="bb">${esc(m.t)}</div></div>`;
+  if(m.k==='sys')return `<p class="sys">${m.ic?icon(m.ic):''}${esc(m.t)}</p>`;
+  if(m.k==='delay')return `<p class="sys delay" role="status">${icon('clock')}답이 늦어요. 내 말은 저장됐어요.${m.done?'':` <button class="btn btn-secondary btn-sm" type="button">${icon('refresh')}다시 보내기</button>`}</p>`; /* D-075 */
+  if(m.k==='stopbox')return `<div class="banner neutral stop-box" role="status">${icon('info')}<div class="bd"><b>지금 교수님이 답을 못 하고 있어요.</b>내 글은 그대로 있어요. 잠시 뒤 다시 와 주세요. 이 대화는 7일 동안 남아서 [이어서 하기]로 돌아올 수 있어요.<div class="act"><a class="btn btn-primary btn-sm" href="sc07.html">칸에 담긴 말로 정리하기</a><a class="btn btn-secondary btn-sm" href="sc04.html">질문 리스트로</a></div></div></div>`; /* D-075 */
+  if(m.k==='sysplain')return `<p class="sys plain">${esc(m.t)}</p>`;
+  if(m.k==='banner')return `<div class="banner ${m.cls}">${icon(m.ic)}<div class="bd">${m.t}</div></div>`;
+  if(m.k==='note')return `<div class="fixed-note" role="note"><b>면접에서 말할 때</b>${esc(m.t)}</div>`;
+  if(m.k==='typing')return `<div class="msg" aria-label="교수님이 생각 중이에요"><span class="av" aria-hidden="true">M</span><div class="bb typing"><i></i><i></i><i></i><span class="rm-text">생각 중이에요</span></div></div>`;
+  if(m.k==='ai2')return `<div class="msg cont"><span class="av" aria-hidden="true"></span><div><span class="sr">교수님:</span><div class="bb">${esc(m.t)}${m.help?`<br>${esc(m.help)}`:''}</div></div></div>`;
+  return '';
+}
+function slotHTML(i){
+  const ss=st.slots[i],now=st.now===i,fl=st.flash===i;
+  const sents=ss.map((t,j)=>`<div class="sent"><p>${esc(t)}</p><button class="icon-btn mv" aria-label="다른 칸으로 옮기기" title="다른 칸으로 옮기기">${icon('move')}<span class="m-only" aria-hidden="true">옮기기</span></button><button class="icon-btn" aria-label="이 문장 빼기">${icon('x')}</button></div>${st.fix&&st.fix[0]===i&&st.fix[1]===j?`<p class="fix-hint">방금 고치셨어요 · <button>앞 문장 빼기</button></p>`:''}`).join('');
+  return `<div class="slot ${now?'is-now':''} ${fl?'is-flash':''}"><div class="slot-hd">${S[i]}${now?'<span class="now">지금 묻는 중</span>':''}${ss.length?`<span class="n">${ss.length}문장</span>`:''}</div>${ss.length?sents:'<p class="emp">비어 있어요</p>'}</div>`;
+}
+function panelBody(){
+  const dots=[0,1,2,3].map(i=>`<i class="${st.slots[i].length?'on':''}"></i>`).join('');
+  const pick=st.pick?`<div class="pick" role="group" aria-labelledby="pkT"><h3 id="pkT">이 말을 칸에 담을까요?</h3><p>누를 때만 담겨요.</p><div class="frag">${esc(st.pick)}</div><label class="sr" for="pkS">담을 칸</label><select id="pkS">${S.map((s,i)=>`<option ${i===1?'selected':''}>${s}</option>`).join('')}</select><button class="btn btn-tonal btn-sm btn-block" style="margin-top:8px">이 칸에 담기</button></div>`:'';
+  return `<div class="panel-hd"><h2 id="pnT">칸에 담긴 말</h2><span class="cnt"><span class="pdots" aria-hidden="true">${dots}</span>${filled}/4</span></div>${pick}${[0,1,2,3].map(slotHTML).join('')}
+   <a class="btn btn-primary btn-block" href="sc07.html" ${filled?'':'aria-disabled="true" onclick="return false"'}>여기까지 정리하기</a><p class="note">칸에 담긴 말 중 남길 말은 다음 화면에서 골라요</p>`;
+}
+const ph=mob?'짧게 여러 번 보내도 괜찮아요.':'길게 써도 괜찮아요. 문장마다 나눠서 칸에 담을게요.';
+const bn=st.banner?`<div class="banner ${st.banner[0]}" role="${st.banner[0]==='error'?'alert':'status'}" style="margin-bottom:8px">${icon(st.banner[1])}<div class="bd"><b>${st.banner[2]}</b>${st.banner[3]||''}${st.banner[4]?`<div class="act">${st.banner[4]}</div>`:''}</div></div>`:'';
+const len=(st.value||'').length;
+const composer=`<div class="composer-wrap">${bn}
+  <div class="help-row" role="group" aria-label="도움 버튼">
+    ${(()=>{const nb=`<button class="chip" ${st.dis?'disabled':''}>기억이 안 나요</button>`,ds=`<button class="chip" ${st.dis?'disabled':''}>다르게 물어봐요</button>`,sk=`<button class="chip" ${st.lock||st.dis?'disabled':''}>넘길게요</button>`;
+      /* 루프 4회차 T3: 휴대폰 한 줄에서는 [넘길게요]를 앞으로 — 폭이 모자라 고정 [그만할게요] 밑에 일부 가려지는 것이 [다르게 물어봐요]가 되게(순서만 바꿈) */
+      return mob?nb+sk+ds:nb+ds+sk})()}<button class="chip stop" data-stop ${st.dis?'disabled':''}>그만할게요</button>
+  </div>
+  <div class="composer ${st.over?'is-error':''}">
+    <button class="help-toggle" type="button" aria-haspopup="dialog" data-help>${icon('help')}도움</button>
+    <label class="sr" for="tx">교수님에게 보낼 말</label>
+    <textarea id="tx" rows="1" autocomplete="off" placeholder="${ph}" ${st.dis?'disabled':''} ${st.over?'aria-invalid="true" aria-describedby="txE"':''}>${esc(st.value||'')}</textarea>
+    <button class="send" aria-label="보내기" ${st.lock||st.dis||st.over?'disabled':''}>${icon('send')}</button>
+  </div>
+  <div class="composer-meta">${st.over?`<span class="err-line" id="txE">${icon('alertc')}1,000자까지 쓸 수 있어요. 조금 나눠서 보내 주세요.</span><span style="color:var(--c-danger-ink);font-weight:600">${len.toLocaleString()} / 1,000</span>`:`<span class="pc">Enter 보내기 · Shift+Enter 줄바꿈</span>${len>800?`<span>${len} / 1,000</span>`:''}`}</div>
+</div>`;
+const curName=st.now>=0?S[st.now]:'다 모였어요';
+document.getElementById('main').innerHTML=`<div class="page talkpage">
+  ${APP.crumb(1)}
+  ${APP.qhead(tag)}
+  <div class="talk-grid">
+    <section class="card chat" aria-label="교수님과 이야기하기" style="position:relative">
+      <div class="m-only" style="display:flex"><button class="m-band ${st.flash!=null?'is-flash':''}" aria-haspopup="dialog" data-sheet><span class="cur">칸에 담긴 말 <b>${filled}/4</b> · 지금: ${curName}</span>${icon('down')}</button></div>
+      <div class="chat-hd"><b>교수님과 이야기하기</b><span class="sub">한 번에 하나만 물어봐요</span><button class="info" aria-expanded="${!!st.info}" aria-controls="infoPop" data-info>${icon('info')}AI가 보는 범위</button></div>
+      <div class="msgs" role="log" aria-live="polite" aria-label="대화">${st.empty?`<p class="sys plain" style="margin:auto">대화를 불러오는 중이에요</p>`:st.msgs.map(msgHTML).join('')}</div>
+      ${composer}
+      <div class="fake-kb" aria-hidden="true"></div>
+      <div class="info-pop" id="infoPop" ${st.info?'':'hidden'} role="region" aria-labelledby="ipT"><h3 id="ipT">AI가 보는 범위</h3><dl><dt>보내는 것</dt><dd>이 문항의 최근 대화 20마디, 네 칸에 담긴 말, 어느 칸이 비었는지. 정리할 때는 칸에 담긴 말(교수님 관찰용). 면접 연습 때는 고른 문장과 이 문항의 내 답변. 그래프 대화 때는 그 장면의 칸과 최근 대화.</dd><dt>보내지 않는 것</dt><dd>이름·이메일·계정 정보, 다른 문항의 글, 뺀 문장, 넘긴 이야기, 고치기 전 문장, 교수님이 했던 물음의 글.</dd></dl><p class="foot">대화가 길어져도 AI가 읽는 양은 늘지 않아요. 앞에서 한 말은 칸에 담겨 있어요.</p><div class="btns end" style="margin-top:8px"><button class="btn btn-text" data-info>닫기</button></div></div>
+    </section>
+    <aside class="card panel" aria-labelledby="pnT">${panelBody()}</aside>
+  </div>
+</div>`;
+APP.shell({active:'home',talk:true});
+if(STATE==='kb')document.body.classList.add('kb-open');
+const box=document.querySelector('.msgs');box.scrollTop=box.scrollHeight;
+if(st.lock)APP.live('교수님이 생각 중이에요');
+
+/* 동작 */
+function ov10(opener){ /* D-065: 두 줄 표(교수님과 나눈 대화 / 칸에 담긴 말) + [지우지 않고 나가기](주) / [대화만 지우고 그만하기] / [대화로 돌아가기] */
+  const n=st.slots.reduce((a,x)=>a+x.length,0);
+  modal({label:'그만할게요 확인',desc:true,html:`<h2 id="mdT">오늘은 여기까지 할까요?</h2><div id="mdD">${APP.keepTable({talk:'[지우지 않고 나가기]면 남아요(1월 1일(금) 밤 12시까지) · [대화만 지우고 그만하기]면 지금 지워져요',n})}</div>
+   <div class="stack"><a class="btn btn-primary btn-lg btn-block" href="sc04.html?state=left">지우지 않고 나가기</a>
+   <a class="btn btn-secondary btn-lg btn-block" href="sc04.html?state=wiped">대화만 지우고 그만하기</a><button class="btn btn-text gray btn-block" data-close>대화로 돌아가기</button></div>`},opener);
+}
+function sheet(opener){
+  modal({sheet:true,label:'칸에 담긴 말',html:`<div class="sheet-grab" aria-hidden="true"></div><div class="panel" style="padding:0;position:static">${panelBody().replace('id="pnT"','id="mdT"')}</div><div class="btns"><button class="btn btn-text gray btn-block" data-close>닫기</button></div>`},opener);
+}
+function helpSheet(opener){
+  modal({sheet:true,label:'도움',html:`<div class="sheet-grab" aria-hidden="true"></div><h2 id="mdT">도움</h2><div class="stack"><button class="btn btn-secondary btn-block" data-close>기억이 안 나요</button><button class="btn btn-secondary btn-block" data-close>다르게 물어봐요</button><button class="btn btn-secondary btn-block" data-close>넘길게요</button><button class="btn btn-secondary btn-block" data-close data-stop>그만할게요</button></div>`},opener);
+}
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-stop]');if(s){ov10(s);return}
+  const op=e.target.closest('[data-opt]');if(op){const t=document.getElementById('tx');t.value=op.dataset.opt;t.focus();return}
+  if(e.target.closest('[data-sheet]')){sheet(e.target.closest('[data-sheet]'));return}
+  if(e.target.closest('[data-help]')){helpSheet(e.target.closest('[data-help]'));return}
+  if(e.target.closest('[data-info]')){const p=document.getElementById('infoPop');p.hidden=!p.hidden;document.querySelector('.chat-hd .info').setAttribute('aria-expanded',!p.hidden)}
+});
+document.getElementById('tx').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!mob){e.preventDefault();toast('프로토타입: 여기서 말을 보내요.')}});
+if(STATE==='ov10')ov10();
+if(STATE==='expired'){const d=D.restart;st.msgs=d.msgs;document.querySelector('.msgs').innerHTML=d.msgs.map(msgHTML).join('')}
+if(STATE==='sheet')sheet();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+/* =========================================================
+   MIRU 손그림 언어 (D-068) — tokens.css 다음. app.css가 맨 위에서 불러오고, 로드맵(sc05)은 직접 링크
+   안내 페이지(SC-15) 콘셉트를 앱에 아껴서 옮긴 것. 칠판 띠는 안내 페이지(landing.css)에만.
+   ========================================================= */
+/* 손글씨: 나눔손글씨 펜(SIL OFL 1.1). 시안만 Google Fonts — 구현 때는 쓰는 글자만 잘라 직접 호스팅 */
+@import url("https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap");
+/* 규칙 (13 키트 보완)
+   - 손글씨는 30px 이상 큰 글자에만(화면 제목·구역 라벨). 본문·버튼·카드·창은 키트 글꼴
+   - 핵심 낱말 하나에 파란 손그림 밑줄/동그라미. 장식 SVG는 모두 aria-hidden
+   - 집중 화면(대화·정리·면접 연습·그래프)은 제목 밑 짧은 한 획만
+   - 약속·되돌릴 수 없는 화면(로그아웃·동의·탈퇴)과 오류·창(모달)은 쓰지 않음
+   - 앱 손그림은 움직이지 않음(움직임은 안내 페이지만)
+*/
+.hw{font-family:var(--font-hw);font-weight:400;letter-spacing:0;line-height:1.1}
+.hw-title{font-family:var(--font-hw)!important;font-weight:400!important;letter-spacing:0!important;line-height:1.1!important;font-size:clamp(2.75rem,2.2rem + 1.4vw,3.25rem)!important;color:var(--fg)}
+.hw-label{font-family:var(--font-hw)!important;font-weight:400!important;letter-spacing:0!important;line-height:1.1!important;font-size:2.125rem!important;color:var(--fg)}
+.mk{position:relative;display:inline-block;white-space:nowrap;z-index:0}
+.mk>svg{position:absolute;max-width:none;pointer-events:none;overflow:visible;z-index:-1;fill:none;stroke:var(--c-primary-600);stroke-linecap:round;stroke-linejoin:round}
+.mk-u>svg:not(.mk-star){left:-4%;bottom:-.02em;width:108%;height:.28em;stroke-width:2.6}
+.mk-c>svg:not(.mk-star){left:-11%;top:-18%;width:124%;height:138%;stroke-width:2.2}
+.mk-sym path{vector-effect:non-scaling-stroke}
+/* 겹동그라미 + 별(SC-04 제목 한 곳만) */
+.mk-cs{margin:0 .55em 0 .14em}
+.mk-cs>svg:not(.mk-star){left:-12%;top:-10%;width:126%;height:124%;stroke-width:2.4}
+.mk-star{position:absolute;width:.3em;height:.3em;max-width:none;fill:none;stroke:var(--c-primary-600);stroke-width:1.6;stroke-linejoin:round;overflow:visible;pointer-events:none}
+.mk-star path{vector-effect:non-scaling-stroke}
+.mk-star.s1{right:-.46em;top:-.04em}
+.mk-star.s2{right:-.62em;top:.34em;width:.2em;height:.2em}
+.mk-sym symbol{overflow:visible}
+.wave{display:block;width:100%;height:12px;margin:var(--sp-8) 0;opacity:.55}
+.hw-check{width:24px;height:24px;flex:none;fill:none;stroke:var(--c-primary-600);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.il{display:block;height:auto;max-width:100%;mix-blend-mode:multiply;user-select:none}
+/* 집중 화면: 문항 제목(내용) 글꼴은 그대로, 밑에 짧은 손그림 한 획만 */
+.q-head h1::after,.g-intro h1::after,.ov-intro h1::after{content:"";display:block;width:64px;height:10px;margin-top:8px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 10' fill='none' stroke='%233f5bd8' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M2 6 C 14 2, 26 2, 38 5 S 56 8, 62 4'/%3E%3C/svg%3E") left center/contain no-repeat}
+.q-head h1.hw-title::after,.g-intro h1.hw-title::after,.ov-intro h1.hw-title::after{display:none}
+
+
+@media (max-width:767px){
+  .hw-title{font-size:2.75rem!important}
+  .q-head h1::after,.g-intro h1::after,.ov-intro h1::after{margin-top:6px;width:52px}
+}
+/* 로드맵(sc05·sc05-m) 제목: 겹동그라미가 아래 설명과 안 닿게 */
+.intro h1.hw-title,.m-intro h1.hw-title{margin:6px 0 12px!important}

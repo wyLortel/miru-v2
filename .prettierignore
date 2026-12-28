@@ -11,3 +11,6 @@ next-env.d.ts
 
 # Drizzle이 자동 생성하는 migration 파일
 apps/backend/drizzle/
+
+# 설계 원본 복사본 — 원본 그대로 둔다 (scripts/harness/sync-design.sh)
+docs/design/

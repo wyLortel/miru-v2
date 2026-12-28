@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-09 고치기 모드 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="has-mfixed">
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="answer.js"></script>
+<script>
+/* SC-09 고치기 모드 + 빼기 확인 — UC-07, D-007·D-042 LQ4·D-045, BR-506·606·714
+   상태: default / confirm(빼기 확인) / confirmlast(마지막 문장) / empty(422) / e409 / mobile(한 문장만 열림) */
+APP.after(()=>{
+  const {STATE,icon,modal}=APP;
+  const mob=matchMedia("(max-width:767px)").matches;
+  const o={mode:"edit"};
+  if(STATE==="empty")o.empty=[1,1];
+  if(STATE==="mobile"||mob)o.only=[2,0];
+  if(STATE==="e409")o.top=`<div class="banner info" role="status" style="margin-bottom:12px">${icon("refresh")}<div class="bd">다른 창에서 먼저 고쳤어요. 최신 글을 보여 드릴게요. <b style="display:inline">쓰던 글은 입력칸에 남겨 뒀어요.</b></div></div>`;
+  document.getElementById("main").innerHTML=ANS.page(o);
+  APP.shell({active:"home"});
+  /* 마지막 인터뷰 F7(D-062): 면접 연습 줄은 그 문장으로 나눈 적이 있을 때만(09 SC-09) — 각본: 이 문장은 연습한 적 없음, ?drilled=1이면 보임 */
+  const drilled=APP.Q.get("drilled")==="1";
+  function confirmDel(opener,last){
+    const li=(drilled?"<li>이 문장으로 나눈 면접 연습 이야기도 함께 지워져요.</li>":"")+(last?"<li>마지막 문장이라 작성 완료도 풀려요.</li>":"");
+    modal({alert:true,desc:true,label:"빼기 확인",focus:"[data-close]",html:`<h2 id="mdT">이 문장을 뺄까요?</h2><p class="desc" id="mdD">빼면 되돌릴 수 없어요.</p>
+     ${li?`<ul class="list-dot" style="font-size:var(--fs-14)">${li}</ul>`:""}
+     <div class="btns end"><button class="btn btn-secondary" data-close>취소</button><button class="btn btn-secondary" data-close>${icon("trash")}빼기</button></div>`},opener);
+  }
+  document.addEventListener("click",e=>{const d=e.target.closest("[data-del]");if(d)confirmDel(d,false)});
+  if(STATE==="confirm")confirmDel(null,false);
+  if(STATE==="confirmlast")confirmDel(null,true);
+});
+</script>
+</body>
+</html>

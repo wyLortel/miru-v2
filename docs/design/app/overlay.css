@@ -1,0 +1,35 @@
+/* 안내판(SC-04) 전용: 로드맵 시안 CSS와 부딪히지 않게 app.css에서 모달·버튼·배너만 옮겨 온 것 */
+.ic{width:1.125em;height:1.125em;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.scrim.blur{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(240,242,246,.55)}
+.modal{background:#fff;border-radius:var(--r-xl);box-shadow:var(--sh-3);width:100%;max-width:440px;max-height:calc(100vh - 32px);overflow:auto;padding:24px;font-family:var(--font);color:var(--fg);text-align:left}
+.modal h2{font-size:var(--fs-20);font-weight:700;margin:0 0 8px;line-height:1.3;letter-spacing:-.02em}
+.modal .desc{color:var(--fg-3);font-size:var(--fs-15);margin:0}
+.modal .stack{display:flex;flex-direction:column;gap:8px;margin-top:24px}
+.modal .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;justify-content:flex-end}
+.modal p{margin:0}
+.ov .btn{--h:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--h);padding:0 16px;border-radius:var(--r-md);border:1px solid transparent;font:inherit;font-size:var(--fs-15);font-weight:600;line-height:1.25;text-decoration:none;cursor:pointer}
+.ov .btn-primary{background:var(--c-primary-600);color:#fff}.ov .btn-primary:hover{background:var(--c-primary-700)}
+.ov .btn-secondary{background:#fff;border-color:var(--line-strong);color:var(--fg)}.ov .btn-secondary:hover{background:var(--bg-muted)}
+.ov .btn-text{background:none;color:var(--fg-2)}.ov .btn-text:hover{background:var(--bg-muted)}
+.ov .btn-block{width:100%}
+.ov .help-line{color:var(--fg-mute);font-size:var(--fs-13)}
+.ov .ic-wrap{width:52px;height:52px;border-radius:14px;background:var(--c-gray-100);color:var(--fg-3);display:grid;place-items:center;margin-bottom:14px}
+.ov .ic-wrap .ic{width:24px;height:24px}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:var(--r-lg);font-size:var(--fs-15);line-height:1.55;border:1px solid transparent;font-family:var(--font)}
+.banner .ic{margin-top:3px}
+.banner .bd{flex:1;min-width:0}
+.banner .bd b{display:block}
+.banner .act{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.banner.error{background:var(--c-danger-bg);color:var(--c-danger-ink);border-color:#f7caca}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media (max-width:767px){
+  .modal .btns{flex-direction:column-reverse;align-items:stretch}
+}
+/* D-065: 지우는 확인 창 두 줄 표(app.css .keep-tbl과 같음) */
+.keep-tbl{margin:12px 0 4px;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;font-family:var(--font)}
+.keep-tbl>div{display:grid;grid-template-columns:minmax(96px,34%) 1fr;gap:10px;padding:10px 12px;font-size:var(--fs-14);line-height:1.55}
+.keep-tbl>div+div{border-top:1px solid var(--line)}
+.keep-tbl dt{font-weight:700;color:var(--fg)}
+.keep-tbl dd{margin:0;color:var(--fg-2)}
+@media (max-width:359px){.keep-tbl>div{grid-template-columns:1fr;gap:2px}}
