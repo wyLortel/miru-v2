@@ -17,7 +17,7 @@ const files = git(['diff', '--name-status', range])
   .filter(Boolean)
   .map((l) => {
     const [status, ...rest] = l.split('\t')
-    return { status: status[0], path: rest.at(-1) }
+    return { status: status[0], path: rest.at(-1), from: rest[0] }
   })
 const numstat = git(['diff', '--numstat', range]).split('\n').filter(Boolean)
 const changedLines = numstat.reduce((n, l) => {
@@ -28,6 +28,21 @@ const changedLines = numstat.reduce((n, l) => {
 // ── 경로 규칙: [등급, 정규식, 왜(큰일·근거)] — 위에서부터 첫 번째로 맞는 규칙 ──
 const PATH_RULES = [
   // 🔴 되돌릴 수 없거나, 큰일 4가지와 바로 닿는 곳
+  [
+    'must',
+    /(^|\/)(vitest|drizzle)\.config\.(ts|mjs)$|(^|\/)tsconfig[\w.]*\.json$/,
+    '시험·타입·DB 설정 — 진짜 D1 시험이나 strict를 끄는 길(DC-22)',
+  ],
+  [
+    'must',
+    /^apps\/backend\/src\/shared\/batch|\/repo\.ts$/,
+    '쓰기 묶음 도우미·repo — 글이 사라짐(I2·I4), 0줄 UPDATE 함정',
+  ],
+  [
+    'must',
+    /^docs\/(review-policy|workflow)\.md$/,
+    '검토 등급·작업 순서 — 문을 약하게 하는 변경은 문을 지나야 한다',
+  ],
   [
     'must',
     /^apps\/backend\/(drizzle\/|src\/db\/schema\.ts)/,
@@ -93,6 +108,11 @@ const PATH_RULES = [
   ],
   [
     'skim',
+    /^docs\/(design-system\.md|exec-plans\/)/,
+    '디자인 기준·실행 계획 — harness:check의 기준',
+  ],
+  [
+    'skim',
     /^docs\/(invariants|core-beliefs|decisions|architecture)\.md$/,
     '규칙 문서 — 규칙이 바뀌면 모든 PR이 바뀐다',
   ],
@@ -123,12 +143,24 @@ const CONTENT_RULES = [
   ],
   [
     'must',
-    /\b(console\.(log|error|warn|info)|log\()[^)]*(text|body|content|message|draft|answer)/i,
+    // 고정 문구 하나만 넘기는 로그(log('저장 실패'))는 빼고, 변수가 들어간 것만
+    /\b(console\.(log|error|warn|info)|log\()\s*(?!['"`][^'"`$]*['"`]\s*\))[^)]*(text|body|content|message|draft|answer)/i,
     '로그에 글 같은 값 — 학생 글 유출(I1)',
   ],
   [
     'must',
-    /\b(user_?id|userId)\b.*\b(body|json|query|param)\b|\b(body|json|query|param)\b.*\b(user_?id|userId)\b/i,
+    /\b(localStorage|sessionStorage|indexedDB)\b|document\.cookie/,
+    '브라우저에 저장 — 공용 PC에 학생 글이 남음',
+  ],
+  [
+    'must',
+    /\bsrc=\{?\s*['"`]https?:|<Script\b|new\s+Image\(|\bimport\(\s*['"`]https?:/,
+    '화면에서 외부 주소 불러오기 — 동의 없이 밖으로(I7)',
+  ],
+  [
+    'must',
+    // 요청(c.req.*)에서 user_id를 꺼내는 줄만 — 응답 json의 userId는 아님
+    /c\.req\.(json|query|param|valid|header)\b.*\b(user_?id|userId)\b|\b(user_?id|userId)\b.*c\.req\.(json|query|param|valid|header)\b/i,
     '요청에서 user_id를 받음 — 남의 글(I6: 세션에서만)',
   ],
   ['must', /dangerouslySetInnerHTML|innerHTML\s*=|eval\(|new Function\(/, 'XSS·코드 실행'],
@@ -149,6 +181,8 @@ for (const f of files) {
   bump(rule[0], rule[2], f.path)
   if (f.status === 'D' && /\.test\.ts$/.test(f.path))
     bump('must', '테스트 파일 삭제 — 검사가 약해짐', f.path)
+  if (f.status === 'R' && /\.test\.ts$/.test(f.from) && !/\.test\.ts$/.test(f.path))
+    bump('must', '테스트 파일을 시험이 안 도는 이름으로 바꿈', `${f.from} → ${f.path}`)
 }
 
 // 더한 줄만 본다(문서·디자인 복사본·lock 파일은 제외)
@@ -165,8 +199,21 @@ const diff = git([
 ])
 let cur = ''
 for (const line of diff.split('\n')) {
-  if (line.startsWith('+++ b/')) cur = line.slice(6)
-  else if (line.startsWith('+') && !line.startsWith('+++')) {
+  if (line.startsWith('--- a/')) cur = line.slice(6)
+  else if (line.startsWith('+++ b/')) cur = line.slice(6)
+  else if (line.startsWith('-') && !line.startsWith('---')) {
+    // 지운 줄: 지키는 장치를 빼는 것은 더하는 것만큼 위험하다
+    if (
+      /requireSession|originCheck|user_?[iI]d|batch_token|expires|sealText|consent|aiGateway/.test(
+        line,
+      )
+    )
+      bump(
+        'must',
+        '지키는 장치를 지운 줄(세션·주인·묶음 표시·만료·잠그기·동의) — I2·I6·I7',
+        `${cur}: -${line.slice(1).trim().slice(0, 80)}`,
+      )
+  } else if (line.startsWith('+') && !line.startsWith('+++')) {
     for (const [t, re, why] of CONTENT_RULES)
       if (re.test(line)) bump(t, why, `${cur}: ${line.slice(1).trim().slice(0, 80)}`)
   }

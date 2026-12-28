@@ -46,7 +46,7 @@ try {
 out.push(
   designOk
     ? '설계 원본: .design/ 연결됨 (읽기 전용)'
-    : '설계 원본: .design/ 링크가 없음 → `ln -s ~/Desktop/MIRU_설계 .design` (우영에게 확인)',
+    : '설계 원본: .design/ 링크 없음(다른 컴퓨터) → 이슈 댓글 "📎 설계 원본 발췌"를 읽는다(gh issue view <번호> --comments)',
 )
 out.push('작업 순서는 docs/workflow.md. 이슈를 맡으면 /miru-task <번호>.')
 

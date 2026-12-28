@@ -12,6 +12,20 @@
 > - 물을 것:
 > ```
 
+## 2026-12-28 · 하네스 후속 2 · 우영 결정 반영 + 이슈 보강
+
+- 한 것: 우영 결정 4개 반영 — ① 노트북 Cloudflare 로그인 없음 확인(`wrangler whoami` = 로그인 안 됨) ② AI는 어느 등급이든 PR을 합치지 않음: 훅이 PR 합치기·API 합치기·브랜치 보호 변경을 막음(시험 5개) + GitHub 브랜치 보호(main·dev: PR 필수·CI validate 필수·force push·삭제 금지·관리자도 적용) ③ 저장소 파일 이름 `<기능>.repo.ts` 고정(architecture.md + harness:check naming) ④ 시안 속 이름은 그대로. 비밀값 검사가 yml도 보게.
+- 이슈 16개 보강(설계 문서 전체에서 구현에 필요한 지식): 쓰기 검사 순서 403→415→401→404, 오류에도 no-store, AAD = 주인·표·줄 UUID(이슈가 "주인·줄"로 잘못 적었던 것 고침), 허용 목록은 `email` 범위·`email_verified`·정규화 해시, 15분 로그아웃의 탭 공유·pageshow·늦은 응답 버리기, 202/409 동시 전송, batch 0줄 문제와 batch_token, 한도 예약 순서와 되돌리기, 비상 스위치 중 정리·저장 열어 둠, 배포 순서·되돌리기·수정 SQL 복구, 지우기 안내(7일·30일).
+- 상태: PR #159에 더함
+- 물을 것: 없음 — 이슈에서 정할 것 6개도 우영이 추천대로 정함(docs/decisions.md 맨 아래 "구현 전에 정한 것", 이슈 본문 "✅ 정한 것").
+
+## 2026-12-28 · 하네스 후속 · 다른 컴퓨터에서도 일하기 + 리뷰 반영
+
+- 한 것: 이슈 55개에 "📎 설계 원본 발췌" 댓글(그 이슈가 읽을 원본 절을 그대로). AGENTS.md·miru-task·세션 시작 훅이 `.design/` 대신 발췌 댓글을 먼저 읽게. 독립 리뷰(#158 사후)가 찾은 훅 우회 22가지를 막고 시험으로 고정. pr-risk 빈틈·오탐을 고치고 시험 16개.
+- 상태: PR (chore/harness-followup → dev)
+- 다음: 순서표 #157
+- 물을 것: (위 "후속 2"에서 모두 답 받음)
+
 ## 2026-12-28 · 하네스 구축
 
 - 한 것: AGENTS.md/CLAUDE.md(지도), docs/(핵심 믿음·불변조건·아키텍처·결정·디자인 시스템·작업 흐름), docs/design/(시안 HTML·상태별 캡처 79장·원래 프로토타입·토큰), .claude/(스킬 miru-task·miru-screen, 에이전트 invariant-reviewer·screen-evaluator, 훅 5개), 경계 lint 규칙, harness:check·harness:screen·harness:test.

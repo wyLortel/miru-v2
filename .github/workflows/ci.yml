@@ -80,6 +80,7 @@ jobs:
       #실패시키지 않음 — 위험도는 합치기를 막는 게 아니라 사람의 눈을 어디에 쓸지 정하는 것
       - name: PR risk for human review
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/harness/pr-risk.mjs --base "origin/$BASE_REF" --md >> "$GITHUB_STEP_SUMMARY"

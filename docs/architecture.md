@@ -30,7 +30,7 @@ shared (clock · ids · errors · batch · log)  ← 누구나
 | 규칙                                                                                                      | 왜                                                                         |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `policy`·`turnPolicy`·`guard`·`progress`·`catalog`는 `repo`·`aiGateway`·`crypto`·`db`를 import하지 않는다 | 순수 함수라야 1초 안에 테스트하고, AI 판단과 코드 판단이 섞이지 않는다     |
-| `routes`는 `db`·`repo`를 직접 import하지 않는다                                                           | Controller는 얇게. 규칙 판단은 서비스에서                                  |
+| `routes`는 `db`·`*.repo.ts`를 직접 import하지 않는다                                                      | Controller는 얇게. 규칙 판단은 서비스에서                                  |
 | `fetch`는 `aiGateway/`·`auth/`에서만                                                                      | 밖으로 나가는 길이 하나여야 동의·한도·스위치를 한 곳에서 본다(I7, I12)     |
 | `console.*` 금지 (`logging/`만 예외)                                                                      | 학생 글이 로그로 새는 길을 막는다(I1, DC-21). `log()`는 허락된 키만 받는다 |
 
@@ -45,7 +45,7 @@ apps/backend/src/
   consent/        가입 동의 · 새 판 동의 (끄기 없음, D-074)
   catalog/        문항 파일 questions.v{n}.ts · 주의 항목 cautions.v{n}.ts
   progress/       상태 계산(순수) + 재료 읽기
-  talk/           턴 진행 순서 · repo · 조각 나누기(순수) · 이어 하기 첫 문장(순수) · AI 재료(순수)
+  talk/           턴 진행 순서 · talk.repo.ts · 조각 나누기(순수) · 이어 하기 첫 문장(순수) · AI 재료(순수)
   turnPolicy/     prefilter · 칸 닫기 · 단계 · 턴 종류 · 진행 신호  (모두 순수)
   aiGateway/      gateway(유일한 출구) · openai(HTTP 4초) · schemas(Zod 엄격)
   guard/          AI 출력 검사(순수) · composeReply(응답 출구 하나)
@@ -60,6 +60,8 @@ apps/backend/src/
   account/        탈퇴 묶음
   shared/         clock · ids · errors · batch(표시 찍기) · runtime-cache
 ```
+
+**저장소(SQL을 만드는 곳) 파일 이름은 `<기능>.repo.ts` 하나로 고정**한다(예 `talk/talk.repo.ts`). `repo.ts`·`repo/` 폴더는 쓰지 않는다 — 경계 lint와 PR 위험도가 이름으로 저장소를 알아보므로, 이름이 갈리면 검사에서 빠지는 파일이 생긴다(2026-12-28 우영 결정). 설계 문서의 `talk/repo.ts` 표기는 `talk/talk.repo.ts`로 읽는다.
 
 폴더는 **필요해질 때** 만든다. 빈 폴더를 미리 만들지 않는다.
 
