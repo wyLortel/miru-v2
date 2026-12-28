@@ -4,6 +4,8 @@
 //   1. tokens  : 화면 코드에 색·px 값을 직접 쓰지 않는다 (docs/design-system.md 2절)
 //   2. copy    : 압박하는 말을 화면에 쓰지 않는다 (D-039, design-system.md 5절)
 //   3. secrets : 비밀값·설계 원본이 저장소에 들어가지 않는다 (D-070-3, D-048-4)
+//   4. naming  : 저장소 파일 이름은 `<기능>.repo.ts` (docs/architecture.md)
+//   5. static  : 화면은 서버 코드 없는 정적 내보내기 (D-070-2, IF-07)
 // 예외가 꼭 필요하면 그 줄에 `harness-allow: <이유>` 주석을 단다. 이유 없는 예외는 리뷰에서 막는다.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -158,10 +160,49 @@ if (run('naming')) {
   }
 }
 
+// ---------- 5. static ----------
+// 화면(Vercel)에 우리 서버 코드가 0줄이어야 학생 글을 다루는 코드가 Workers 한 곳뿐이다(D-070-2, IF-07).
+// next build가 대부분 잡지만, 파일이 생기는 순간 알려 주려고 이름·지시문을 본다.
+const SERVER_ONLY_FILE =
+  /^apps\/client\/(.+\/)?(route\.(ts|js)|proxy\.(ts|js)|middleware\.(ts|js)|instrumentation\.(ts|js))$/
+const USE_SERVER = /^\s*['"]use server['"]/
+if (run('static')) {
+  for (const file of files) {
+    if (SERVER_ONLY_FILE.test(file))
+      report(
+        'static',
+        file,
+        0,
+        '화면에 서버 코드(Route Handler·proxy·middleware)를 두지 않는다 → 서버 일은 apps/backend(Workers)에 API로 만든다',
+      )
+    if (/^apps\/client\/.*\.(ts|tsx)$/.test(file))
+      eachLine(file, (line, n) => {
+        if (USE_SERVER.test(line))
+          report(
+            'static',
+            file,
+            n,
+            "'use server'(Server Actions)는 정적 내보내기에서 못 쓴다 → 화면은 fetch('/api/v2/…')로 Workers를 부른다",
+          )
+      })
+  }
+  let config = ''
+  try {
+    config = readFileSync('apps/client/next.config.ts', 'utf8')
+  } catch {}
+  if (!/output:\s*isDev\s*\?\s*undefined\s*:\s*'export'|output:\s*'export'/.test(config))
+    report(
+      'static',
+      'apps/client/next.config.ts',
+      0,
+      "배포 빌드는 output: 'export'여야 한다(D-070-2) → 개발 서버에서만 끄는 지금 모양을 유지한다",
+    )
+}
+
 // ---------- 결과 ----------
 if (problems.length === 0) {
   console.log(
-    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming'})`,
+    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static'})`,
   )
   process.exit(0)
 }

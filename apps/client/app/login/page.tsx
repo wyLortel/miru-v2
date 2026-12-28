@@ -4,7 +4,7 @@ import { LoginError } from './login-error'
 
 const GOOGLE_LOGIN_PATH = '/api/v2/auth/google'
 
-export default function LoginPage({ searchParams }: PageProps<'/login'>) {
+export default function LoginPage() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 px-6 py-24">
       <header className="flex flex-col gap-2">
@@ -15,7 +15,7 @@ export default function LoginPage({ searchParams }: PageProps<'/login'>) {
       </header>
 
       <Suspense fallback={null}>
-        <LoginError searchParams={searchParams} />
+        <LoginError />
       </Suspense>
 
       <Button asChild size="lg" className="w-full">
