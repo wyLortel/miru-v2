@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2026-12-28 · #102 · 화면을 정적 내보내기로
+
+- 한 것: `next build`는 언제나 `out/` 정적 파일(개발 서버에서만 export 끔 — rewrites 때문), cacheComponents·partialPrefetching 끔, 로그인 오류 문구를 브라우저에서 읽음, `apps/client/vercel.json`(rewrite 자리 `workers.invalid` + IF-05 CSP + no-store), 빌드 뒤 `static-build-check`(Next가 실제로 쓴 output 확인), `harness:check static`(Route Handler·proxy·middleware·'use server'·자리 표시 주소), 시험 7개.
+- 상태: PR (feat/102-static-export → dev), 검증 전부 통과
+- 다음: 순서표 #157 (#103 · #105 · #106 · #108 · #117)
+- 발견: `apps/client/components/ui/chart.tsx`의 `dangerouslySetInnerHTML`(shadcn 스타일 주입)이 IF-05 "0건" 규칙과 부딪힘 — 차트를 쓸 때(그래프 이슈) 다시 본다. `app/layout.tsx`가 아직 `lang="en"`·제목 "Create Next App" — 껍데기 이슈(#104)에서.
+- 물을 것: Vercel 프로젝트 Root Directory가 `apps/client`인지(아니면 vercel.json이 무시됨), 지금 PR 미리보기 배포가 켜져 있는지.
+
 ## 2026-12-28 · 하네스 후속 2 · 우영 결정 반영 + 이슈 보강
 
 - 한 것: 우영 결정 4개 반영 — ① 노트북 Cloudflare 로그인 없음 확인(`wrangler whoami` = 로그인 안 됨) ② AI는 어느 등급이든 PR을 합치지 않음: 훅이 PR 합치기·API 합치기·브랜치 보호 변경을 막음(시험 5개) + GitHub 브랜치 보호(main·dev: PR 필수·CI validate 필수·force push·삭제 금지·관리자도 적용) ③ 저장소 파일 이름 `<기능>.repo.ts` 고정(architecture.md + harness:check naming) ④ 시안 속 이름은 그대로. 비밀값 검사가 yml도 보게.

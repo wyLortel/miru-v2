@@ -33,9 +33,13 @@
 
 ## 물을 것
 
-- Workers 시험 주소(`*.workers.dev`)를 모름 → `vercel.json`에 자리 표시 값. PR 꾸러미에서 묻는다(지금 `miru-client.vercel.app/api/v2/me`도 404라 바뀌어 깨지는 것은 없음).
+- Workers 주소(시험·운영 따로인지)는 #153에서 정한다 → 그때까지 `workers.invalid`(지금 `miru-client.vercel.app/api/v2/me`도 404라 바뀌어 깨지는 것은 없음).
 - Vercel 프로젝트의 Root Directory가 `apps/client`인지 → 아니면 `vercel.json` 위치를 옮긴다.
 
 ## 결정 기록
+
+- 2026-12-28 (독립 리뷰 [1]) `vercel.json` 목적지를 `https://workers.invalid`로 — 남이 등록할 수 있는 `*.workers.dev` 이름 모양의 자리 표시 값이 배포되면 학생 글·세션 쿠키가 남의 서버로 간다. `.invalid`(RFC 6761)는 아무도 못 가진다. 실제 주소는 #153. `harness:check static`이 자리 표시 주소를 막는다.
+- 2026-12-28 (리뷰 [3]) 빌드 뒤 `static-build-check.mjs`가 Next가 실제로 쓴 설정(`.next/required-server-files.json`의 `output`)을 본다 — next.config 글자만 보면 주석·NODE_ENV로 빠져나간다. 화면 `build` 스크립트에 붙여 CI·Vercel 빌드 모두에서 돈다.
+- 2026-12-28 (리뷰 [6]) "Vercel 본문 로그 끄기": 외부 rewrite만 있고 Vercel 함수가 0개라 본문을 받을 코드가 없다. 설정할 것 없음. 확인은 #153의 "프록시 로그에 요청 본문이 없다" 시험.
 
 - 2026-12-28 `output: 'export'`를 개발에서 끈다 — Next 16은 export 모드에서 rewrites를 쓰면 `next dev`도 오류. 대신 CI의 `next build`가 서버 기능 사용을 잡는다.
