@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2026-12-28 · #103 · 디자인 토큰을 화면 코드로
+
+- 한 것: `app/tokens.css`(설계 tokens.css와 같은 값 — 시험), shadcn 변수를 MIRU 토큰에 연결, Tailwind 이름(text-fs-15·text-fg-3·rounded-card…), Geist·next-themes·`.dark` 뺌, 버튼 크기(PC 40·작은 32·큰 48, 모바일 44)·변형, 입력 #868b97, 움직임 줄이기 0, 손글씨 "MIRU Hand"(나눔손글씨 펜 서브셋 12KB, OFL), Storybook 토큰 견본.
+- 상태: PR (feat/103-tokens → dev), 검증 전부 통과
+- 다음: 순서표 #157 (#104 껍데기가 이제 열림)
+- 발견: 이슈 #103 발췌 댓글에 키트 0~4절이 빠져 있었음 → 보충 댓글 올림. 다른 이슈 발췌에도 "N~M절" 범위 힌트가 빠진 곳이 있을 수 있음.
+- 물을 것: 없음
+
 ## 2026-12-28 · #102 · 화면을 정적 내보내기로
 
 - 한 것: `next build`는 언제나 `out/` 정적 파일(개발 서버에서만 export 끔 — rewrites 때문), cacheComponents·partialPrefetching 끔, 로그인 오류 문구를 브라우저에서 읽음, `apps/client/vercel.json`(rewrite 자리 `workers.invalid` + IF-05 CSP + no-store), 빌드 뒤 `static-build-check`(Next가 실제로 쓴 output 확인), `harness:check static`(Route Handler·proxy·middleware·'use server'·자리 표시 주소), 시험 7개.

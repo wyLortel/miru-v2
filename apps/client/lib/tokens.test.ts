@@ -1,0 +1,84 @@
+// 디자인 토큰 시험 (#103) — 토큰 한 벌(DK-01)이 설계와 어긋나지 않게 고정한다.
+import { readFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const client = join(import.meta.dirname, '..')
+const read = (p: string) => readFileSync(join(client, p), 'utf8')
+
+// `--이름:값;` 짝을 뽑는다 (주석은 버림)
+function varsOf(css: string, scope = css): Map<string, string> {
+  const map = new Map<string, string>()
+  const body = scope.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g))
+    map.set(m[1], m[2].replace(/\s+/g, ''))
+  return map
+}
+const rootBlock = (css: string) => {
+  const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  return noComments.match(/:root\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+}
+
+const designTokens = read('../../docs/design/tokens.css')
+const appTokens = read('app/tokens.css')
+const globals = read('app/globals.css')
+
+// 키트 1-5: WCAG 상대 휘도 대비
+function contrast(a: string, b: string) {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+  }
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+
+describe('디자인 토큰', () => {
+  it('앱 토큰은 설계 토큰(docs/design/tokens.css)의 모든 값을 그대로 가진다', () => {
+    const design = varsOf(rootBlock(designTokens))
+    const app = varsOf(rootBlock(appTokens))
+    expect(design.size).toBeGreaterThan(50)
+    // 하나만 다르다: 손글씨 글꼴 이름. 잘라 낸 수정본은 OFL 3조로 예약 이름(Nanum…)을 못 써서 "MIRU Hand"(#103 결정 기록)
+    const renamed: Record<string, string> = { '--font-hw': '"MIRUHand",var(--font)' }
+    for (const [name, value] of design) expect(app.get(name), name).toBe(renamed[name] ?? value)
+  })
+
+  it('움직임 줄이기면 움직임 시간 토큰이 모두 0이다', () => {
+    const reduced = appTokens.match(/prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\}\s*\}/)?.[1]
+    expect(reduced).toBeDefined()
+    const v = varsOf(reduced!)
+    for (const name of ['--dur-1', '--dur-2', '--dur-3']) expect(v.get(name), name).toBe('0ms')
+  })
+
+  it('shadcn 색 변수는 모두 MIRU 토큰을 가리킨다(oklch·hex 직접 값 없음)', () => {
+    const shadcn = varsOf(rootBlock(globals))
+    expect(shadcn.get('--primary')).toBeDefined()
+    for (const [name, value] of shadcn) {
+      expect(value, name).not.toMatch(/oklch\(|#[0-9a-f]{3,8}\b|rgba?\(/i)
+    }
+    expect(globals).not.toMatch(/\.dark\s*\{/)
+  })
+
+  it('주 버튼 글자와 바탕 대비가 4.5 이상이다', () => {
+    const t = varsOf(rootBlock(appTokens))
+    expect(contrast(t.get('--c-white')!, t.get('--c-primary-600')!)).toBeGreaterThanOrEqual(4.5)
+    // 가장 흐린 읽는 글자(DK-02)와 입력 테두리(UI 3:1)
+    expect(contrast(t.get('--c-gray-500')!, t.get('--c-white')!)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(t.get('--c-input-line')!, t.get('--c-white')!)).toBeGreaterThanOrEqual(3)
+  })
+
+  it('손글씨 서브셋에 hw-text.txt의 모든 글자가 들어 있다', () => {
+    const font = join(client, 'public/fonts/miru-hand-subset.woff2')
+    expect(existsSync(font)).toBe(true)
+    const text = read('fonts/hw-text.txt')
+      .split('\n')
+      .filter((l) => !l.startsWith('#'))
+      .join('')
+    const chars = [...new Set(text.replace(/\s/g, ''))].join('')
+    const covered = read('fonts/hw-glyphs.txt').trim()
+    for (const ch of chars) expect(covered, ch).toContain(ch)
+  })
+})
