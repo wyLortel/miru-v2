@@ -128,8 +128,8 @@ if (run('secrets')) {
       if (re.test(file))
         report('secrets', file, 0, `${label}은(는) 공개 저장소에 올리지 않는다(D-070-3)`)
     }
-    if (/\.(png|jpe?g|gif|ico|pdf|woff2?|lock|ya?ml)$/.test(file) || file === 'pnpm-lock.yaml')
-      continue
+    // yml(워크플로)도 본다 — 비밀값이 가장 잘 새는 곳. 잠금 파일만 뺀다.
+    if (/\.(png|jpe?g|gif|ico|pdf|woff2?|lock)$/.test(file) || file === 'pnpm-lock.yaml') continue
     eachLine(file, (line, n) => {
       for (const [re, label] of SECRET_PATTERNS) {
         if (re.test(line))
@@ -144,9 +144,25 @@ if (run('secrets')) {
   }
 }
 
+// ---------- 4. naming ----------
+// 저장소 파일 이름은 `<기능>.repo.ts` 하나(docs/architecture.md). 경계 lint·pr-risk가 이 이름으로 저장소를 알아본다.
+if (run('naming')) {
+  for (const file of files) {
+    if (/^apps\/backend\/src\/(.+\/)?(repo\.ts|repo\/)/.test(file))
+      report(
+        'naming',
+        file,
+        0,
+        '저장소 파일은 `<기능>.repo.ts`로 이름 짓는다(예 talk/talk.repo.ts) — repo.ts·repo/ 폴더는 경계 검사에서 빠질 수 있다',
+      )
+  }
+}
+
 // ---------- 결과 ----------
 if (problems.length === 0) {
-  console.log(`harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets'})`)
+  console.log(
+    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming'})`,
+  )
   process.exit(0)
 }
 for (const p of problems) {

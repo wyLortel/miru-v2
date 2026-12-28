@@ -90,6 +90,16 @@ const cases = [
     0,
   ],
   ['gh pr create(본문 파일)는 통과', bash('gh pr create --base dev --body-file /tmp/b.md'), 0],
+  // ── AI는 합치지 않는다(2026-12-28 우영 결정) ──
+  ['gh pr merge를 막는다', bash('gh pr merge 159 --merge'), 2],
+  ['명령 뒤에 붙은 gh pr merge도 막는다', bash('pnpm check && gh pr merge --squash'), 2],
+  ['API로 합치기를 막는다', bash('gh api -X PUT repos/o/r/pulls/12/merge'), 2],
+  [
+    '브랜치 보호 변경을 막는다',
+    bash('gh api -X PUT repos/o/r/branches/dev/protection --input p.json'),
+    2,
+  ],
+  ['PR 보기·검사 결과는 통과', bash('gh pr view 159 && gh pr checks 159'), 0],
   ['커밋된 마이그레이션 수정을 막는다', file('apps/backend/drizzle/0000_graceful_cammi.sql'), 2],
   ['새 마이그레이션은 통과', file('apps/backend/drizzle/0099_new.sql'), 0],
   ['설계 원본 수정을 막는다', file('.design/PRODUCT.md'), 2],

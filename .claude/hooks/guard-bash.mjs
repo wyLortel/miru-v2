@@ -85,6 +85,15 @@ const RULES = [
     why: '저장소 삭제·공개 범위 변경은 우영이 직접 한다.',
   },
   {
+    // AI는 PR을 만들기까지만. 합치기는 위험도와 상관없이 우영이 한다(docs/review-policy.md, 2026-12-28 우영 결정).
+    // 브랜치 보호(main·dev: PR 필수·CI validate 필수·force push 금지·관리자도 적용)도 AI가 바꾸지 않는다.
+    test: (s) =>
+      /^gh\s+pr\s+merge\b/.test(s) ||
+      (/^gh\s+api\b/.test(s) &&
+        /\/pulls\/\d+\/merge\b|\/branches\/[^/\s]+\/protection\b|\/rulesets\b/.test(s)),
+    why: 'PR 합치기·브랜치 보호 변경 금지 — AI는 PR을 올리기까지만, 합치기는 우영이 한다(docs/review-policy.md). 합칠 준비가 됐으면 PR 링크와 검토 꾸러미를 보여 주고 멈춘다.',
+  },
+  {
     test: (s) => /^gh\s+api\b.*-X\s*DELETE/i.test(s),
     why: 'gh api DELETE 금지 — 되돌릴 수 없는 GitHub 삭제는 우영에게 먼저 묻는다.',
   },

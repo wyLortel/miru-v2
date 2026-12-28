@@ -71,7 +71,7 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 - 라벨: 🔴 `review:must` / 🟡 `review:skim` / 🟢 `review:auto` (`gh pr edit <번호> --add-label …`).
 - 리뷰어 원문은 PR 댓글로 접어서 남긴다(`<details>`).
 - "우영이 보면 좋을 곳"(공부 포인트)은 꾸러미와 따로, 맨 아래에 2~3개.
-- 🔴 PR은 우영이 합친다. AI가 합치지 않는다.
+- PR은 등급과 상관없이 우영이 합친다. AI는 합치지 않는다(훅이 막음). PR 링크와 검토 꾸러미를 보여 주고 멈춘다.
 
 ## 8. 끝
 
