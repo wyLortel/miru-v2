@@ -63,6 +63,7 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 - [docs/design-system.md](docs/design-system.md) — 토큰, 화면 규칙, 문구 규칙, 화면 목록과 시안 경로
 - [docs/decisions.md](docs/decisions.md) — 구현에 걸리는 결정 요약(D-번호 → 한 줄 이유)
 - [docs/workflow.md](docs/workflow.md) — 이슈 하나를 처리하는 순서, 검증, PR, 금지 명령
+- [docs/review-policy.md](docs/review-policy.md) — 어떤 PR을 사람이 보나(🔴/🟡/🟢), 검토 꾸러미로 애매하고 중요한 것만 넘기는 법
 - [docs/progress.md](docs/progress.md) — 세션 인계 기록(끝날 때 꼭 적는다)
 - `docs/exec-plans/active/` — 진행 중 실행 계획, 끝나면 `completed/`로
 
@@ -73,7 +74,7 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 3. **테스트 먼저**: 이슈의 완료 조건을 한국어 테스트 이름으로 먼저 적는다. DB 규칙은 **진짜 D1**(vitest-pool-workers)에서 시험한다(DC-22).
 4. **구현**: 이슈 범위만. 범위 밖에서 발견한 것은 progress.md "발견" 칸에 적고 손대지 않는다.
 5. **검증**: `pnpm check && pnpm test:typecheck && pnpm test && pnpm build`. 화면이면 `/miru-screen` 검사까지.
-6. **리뷰**: `invariant-reviewer` 에이전트로 독립 검토 → 고친 뒤 PR. PR 본문에 **왜(D/BR/DC 번호)**를 쓴다.
+6. **리뷰**: `pnpm harness:pr-risk`로 위험도 → `invariant-reviewer`가 모든 PR을 독립 검토 → 고친 뒤, 사람에게는 **검토 꾸러미**(애매하고 중요한 것 최대 5개)만 넘긴다([review-policy](docs/review-policy.md)). PR 본문에 **왜(D/BR/DC 번호)**를 쓴다.
 7. **끝**: progress.md에 인계 기록, 계획을 `completed/`로.
 
 ## 절대 하지 않는 것

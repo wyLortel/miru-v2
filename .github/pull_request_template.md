@@ -1,5 +1,25 @@
 Closes #
 
+## 👀 사람 검토 꾸러미
+
+<!-- docs/review-policy.md. 위험도는 `node scripts/harness/pr-risk.mjs --base origin/dev --md` 결과를 붙인다. 내리지 않는다. -->
+
+위험도: 🔴 must / 🟡 skim / 🟢 auto · 읽을 시간: 약 N분
+
+### 꼭 볼 것 (최대 5개, 없으면 "없음 — 합쳐도 됩니다")
+
+1. `file:line` — 무엇이 애매한가 / 틀리면 생기는 큰일 / 추천: … → **정할 것: 예/아니요**
+
+### AI가 확인한 것 (안 봐도 됨)
+
+-
+
+### AI가 확인 못 한 것
+
+-
+
+---
+
 ## 무엇을
 
 ## 왜 (설계 근거)

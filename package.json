@@ -27,7 +27,8 @@
     "prepare": "husky",
     "harness:check": "node scripts/harness/check.mjs",
     "harness:test": "node scripts/harness/test/hooks.test.mjs",
-    "harness:screen": "node scripts/harness/screen-check.mjs"
+    "harness:screen": "node scripts/harness/screen-check.mjs",
+    "harness:pr-risk": "node scripts/harness/pr-risk.mjs"
   },
   "keywords": [],
   "author": "",

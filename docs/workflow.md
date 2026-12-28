@@ -70,10 +70,14 @@ pnpm harness:check    # 토큰·문구·금지 패턴
 - 화면이면 `/miru-screen <SC>`: 310 / 375 / 1280px, 글꼴 120%, 시안과 나란히 캡처, 44px·대비·가로 스크롤 검사.
 - 실제로 눌러 본다. 단위 테스트만 통과하고 끝내지 않는다(Anthropic: "사람 사용자처럼 끝까지").
 
-## 5. 리뷰
+## 5. 리뷰 — AI가 전부, 사람은 애매하고 중요한 것만
 
-- `invariant-reviewer` 에이전트(독립, 읽기 전용)에게 diff를 보낸다 → 지적을 고치거나, 안 고치면 이유를 PR에 적는다.
-- 화면이면 `screen-evaluator` 에이전트도.
+자세한 기준: [review-policy.md](review-policy.md).
+
+1. `pnpm harness:pr-risk` → 위험도 🔴 must / 🟡 skim / 🟢 auto (경로·내용 규칙, 기계가 정함, 내리지 않음).
+2. `invariant-reviewer`(모든 PR), 화면이면 `screen-evaluator`. 지적을 고친다.
+3. **검토 꾸러미**: 리뷰어의 "사람에게 넘길 것" + 고치지 않은 지적 + 확인 못 한 것만, 최대 5개, 예/아니요 질문 + 추천. PR 본문 맨 위.
+4. 🔴는 우영이 바뀐 줄까지, 🟡는 꾸러미만, 🟢는 안 봐도 된다. 🔴는 AI가 합치지 않는다.
 
 ## 6. PR
 

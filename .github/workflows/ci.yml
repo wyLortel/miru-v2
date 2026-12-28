@@ -40,6 +40,9 @@ jobs:
       #이코드는 실행 대상 커밋의 코드를 작업 공간에 가져옴
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          #PR 위험도(pr-risk)가 대상 브랜치와 비교하려면 기록이 필요함
+          fetch-depth: 0
 
       #ci에도 pnpm설치
       - name: Setup pnpm
@@ -72,6 +75,14 @@ jobs:
       #하네스 검사: 디자인 토큰·압박하는 말·비밀값 (scripts/harness, docs/design-system.md)
       - name: Check harness rules
         run: pnpm harness:check && pnpm harness:test
+
+      #PR 위험도: 사람이 이 PR을 볼지(🔴/🟡/🟢)를 기계가 정해 Actions 요약에 남김 (docs/review-policy.md)
+      #실패시키지 않음 — 위험도는 합치기를 막는 게 아니라 사람의 눈을 어디에 쓸지 정하는 것
+      - name: PR risk for human review
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/harness/pr-risk.mjs --base "origin/$BASE_REF" --md >> "$GITHUB_STEP_SUMMARY"
 
       #테스트 코드 우리가만든거
       - name: Run tests

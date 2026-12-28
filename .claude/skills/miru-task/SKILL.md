@@ -56,18 +56,24 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 (`pnpm`이 PATH에 있으면 `corepack` 없이.) 화면 이슈면 `/miru-screen <SC>`도.
 실패를 숨기지 않는다. 고칠 수 없으면 무엇이 왜 실패하는지 PR과 progress.md에 쓴다.
 
-## 6. 독립 리뷰
+## 6. 위험도 → 독립 리뷰 → 검토 꾸러미 (`docs/review-policy.md`)
 
-Agent 도구로 `invariant-reviewer`를 부른다. 프롬프트에 이슈 번호, 계획 파일 경로, `git diff origin/dev...HEAD`를 보라고 적는다.
-화면 이슈면 `screen-evaluator`도. 지적은 고치거나, 안 고치는 이유를 PR에 적는다.
+1. 커밋한 뒤 `node scripts/harness/pr-risk.mjs --base origin/dev`로 위험도(🔴/🟡/🟢)를 본다. **기계가 정한 등급을 내리지 않는다.**
+2. 400줄 또는 20파일을 넘으면 나눌 수 있는지 먼저 본다(따로 합쳐도 되는 단위).
+3. Agent 도구로 `invariant-reviewer`를 부른다(모든 PR). 프롬프트에 이슈 번호, 계획 파일 경로, `git diff origin/dev...HEAD`, pr-risk 결과를 준다. 화면 이슈면 `screen-evaluator`도.
+4. 지적을 고친다. 상·중 지적은 "고침" 아니면 꾸러미의 "꼭 볼 것"에 반드시 넣는다(빼서 가볍게 만들지 않는다).
+5. **검토 꾸러미**를 만든다 — review-policy.md의 형식. 리뷰어의 "사람에게 넘길 것" + 고치지 않은 지적 + 확인 못 한 것만, 최대 5개, 질문은 예/아니요로 답할 수 있게 + 내 추천. 5개를 넘으면 PR을 나누거나 먼저 묻는다.
 
 ## 7. PR
 
 - 커밋: `feat(<영역>): <영어 제목> (#N)` + 본문에 Co-Authored-By 줄.
-- `git push -u origin feat/<N>-...` → `gh pr create --base dev` (본문은 workflow.md 6절 형식, 한국어).
-- "우영이 보면 좋을 곳"에 이 PR에서 배울 만한 개념 2~3개(예: "D1 batch의 0줄 UPDATE 함정 — finishBatch.ts:42").
+- `git push -u origin feat/<N>-...` → `gh pr create --base dev --body-file <파일>`. 본문은 `.github/pull_request_template.md` 순서, **맨 위에 검토 꾸러미**와 `pr-risk.mjs --md` 결과.
+- 라벨: 🔴 `review:must` / 🟡 `review:skim` / 🟢 `review:auto` (`gh pr edit <번호> --add-label …`).
+- 리뷰어 원문은 PR 댓글로 접어서 남긴다(`<details>`).
+- "우영이 보면 좋을 곳"(공부 포인트)은 꾸러미와 따로, 맨 아래에 2~3개.
+- 🔴 PR은 우영이 합친다. AI가 합치지 않는다.
 
 ## 8. 끝
 
 - `docs/progress.md` 맨 위 인계 기록.
-- 우영에게: PR 링크, 한 줄 요약, 확인한 것/못 한 것, 물을 것.
+- 우영에게: PR 링크, **위험도와 "꼭 볼 것" 개수**, 한 줄 요약, 확인 못 한 것. 🟢면 "확인할 것 없음, 합쳐도 됩니다"라고 분명히 말한다.
