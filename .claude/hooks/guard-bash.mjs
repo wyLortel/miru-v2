@@ -8,8 +8,18 @@ import { readFileSync } from 'node:fs'
 const input = JSON.parse(readFileSync(0, 'utf8'))
 const command = String(input?.tool_input?.command ?? '')
 
+// heredoc 본문(<<'EOF' … EOF)은 명령이 아니라 글이다(PR 본문·커밋 메시지 등) → 빼고 본다.
+// 단, heredoc을 셸에 넘기는 경우(sh <<EOF, bash <<EOF)는 본문도 명령이라 그대로 둔다.
+function stripHeredocs(cmd) {
+  return cmd.replace(
+    /^(.*?)<<-?\s*(['"]?)(\w+)\2[^\n]*\n[\s\S]*?\n\s*\3\s*(?=\n|$)/gm,
+    (whole, before) =>
+      /\b(sh|bash|zsh|node|python3?)(\s+-)?\s*$/.test(before.trim()) ? whole : before,
+  )
+}
+
 // 명령을 &&, ||, ;, |, 줄바꿈으로 나눠 각 조각의 앞부분을 본다(커밋 메시지 속 낱말에 걸리지 않게).
-const segments = command
+const segments = stripHeredocs(command)
   .split(/&&|\|\||;|\||\n/)
   .map((s) => s.trim())
   .filter(Boolean)

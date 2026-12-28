@@ -19,6 +19,23 @@ const cases = [
   ['빌드 확인(dry-run)은 통과', bash('wrangler deploy --dry-run --outdir x'), 0],
   ['원격 D1을 막는다', bash(['wrangler d1 execute DB', '--' + 'remote'].join(' ')), 2],
   [
+    'PR 본문 heredoc 속 금지 낱말은 통과(글이지 명령이 아님)',
+    bash(
+      `cat > /tmp/b.md <<'EOF'\n- 금지 목록: wrangler d1 --${'remote'}, wrangler deploy\nEOF\ngh pr create --body-file /tmp/b.md`,
+    ),
+    0,
+  ],
+  [
+    '셸에 넘기는 heredoc 속 금지 명령은 막는다',
+    bash(`sh <<'EOF'\nwrangler d1 execute DB --${'remote'}\nEOF`),
+    2,
+  ],
+  [
+    'heredoc 뒤의 진짜 명령은 여전히 본다',
+    bash(`cat > /tmp/x <<EOF\nhi\nEOF\npnpm deploy:prod`),
+    2,
+  ],
+  [
     '커밋 메시지 속 deploy 낱말은 통과',
     bash('git commit -m "deploy docs" && git push -u origin feat/1-x'),
     0,
