@@ -1,0 +1,73 @@
+---
+name: miru-task
+description: MIRU GitHub 이슈 하나를 계획 → 테스트 먼저 → 구현 → 검증 → 독립 리뷰 → PR까지 처리한다. "이슈 N 해줘", "#N 시작", "다음 이슈", "/miru-task N" 요청에 사용. 이슈 본문의 설계 근거(.design/ 원본 절, D/BR/DC 번호)를 읽고 그 이유를 PR에 남긴다.
+---
+
+# MIRU 이슈 처리
+
+이 스킬은 `docs/workflow.md`의 순서를 그대로 따른다. 아래는 빠뜨리기 쉬운 것만 짚는다.
+
+## 0. 이슈 고르기
+
+- 번호를 받았으면 그 이슈. "다음 이슈"면:
+  순서표 `gh issue view 157`(고정된 이슈)에서 체크 안 된 것 중 **← 뒤의 선행 이슈가 모두 닫힌** 가장 위 번호.
+  선행이 닫혔는지는 `gh issue view <선행> --json state`로 확인한다.
+- 이슈 본문의 "선행" 칸에 열린 이슈가 있으면 시작하지 말고 알린다.
+- `needs-decision` 라벨은 우영이 정할 일이다. AI는 초안·틀만 만들고 결정을 대신하지 않는다.
+- PR이 합쳐지면 순서표의 그 줄을 체크한다(`gh issue edit 157 --body-file …`, 다른 줄은 건드리지 않는다).
+
+## 1. 읽기 (코드 쓰기 전, 순서대로)
+
+1. `gh issue view <N>` — 목표, 왜, 설계 근거, 완료 조건, 범위 밖.
+2. "설계 근거"에 적힌 `.design/...` 원본 **그 절만** 연다. 거기서 가리키는 BR·DC·API·SC도 연다.
+   - 문서끼리 다르면 맨 위 "D-0xx 반영" 블록 중 가장 최신이 이긴다.
+3. `docs/invariants.md`에서 이 이슈가 건드리는 I-번호.
+4. 화면 이슈면 `docs/design-system.md` + 시안 `docs/design/app/scXX.html` + 상태별 캡처(`docs/design/README.md` 표).
+5. 관련 기존 코드(`apps/...`). 이미 있는 것을 다시 만들지 않는다.
+
+## 2. 계획 파일
+
+`docs/exec-plans/active/<N>-<짧은이름>.md` (형식: workflow.md 1절). 특히:
+
+- **왜** 칸: 이슈의 D/BR/DC 번호마다 "그래서 코드에서 무엇을 하나" 한 줄.
+- **테스트 이름**: 한국어 문장, 완료 조건과 1:1.
+- **물을 것**: 설계가 비었거나 서로 다른 곳. 있으면 **여기서 멈추고 우영에게 묻는다**(AskUserQuestion, 추천안 포함).
+- 파일 5개 이상·DB 변경·새 화면이면 계획 요약을 보여 주고 확인받은 뒤 진행.
+
+## 3. 브랜치
+
+```sh
+git fetch origin && git switch -c feat/<N>-<짧은-이름> origin/dev
+```
+
+## 4. 테스트 먼저 → 구현
+
+- 백엔드 테스트는 `apps/backend/test/`의 기존 모양을 따른다(vitest-pool-workers, 진짜 로컬 D1, `apply-migrations.ts`).
+- 테스트를 먼저 실패하게 쓰고 → 구현 → 통과.
+- 고칠 때마다 훅이 prettier·eslint를 돌린다. 경계 규칙 메시지가 나오면 "고치는 법"대로 고친다. 규칙을 끄지 않는다.
+- 학생 글 시험 데이터는 **합성**만(D-048-4). 실제 학생 말·이름 금지.
+
+## 5. 검증
+
+```sh
+corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && corepack pnpm build && corepack pnpm harness:check
+```
+
+(`pnpm`이 PATH에 있으면 `corepack` 없이.) 화면 이슈면 `/miru-screen <SC>`도.
+실패를 숨기지 않는다. 고칠 수 없으면 무엇이 왜 실패하는지 PR과 progress.md에 쓴다.
+
+## 6. 독립 리뷰
+
+Agent 도구로 `invariant-reviewer`를 부른다. 프롬프트에 이슈 번호, 계획 파일 경로, `git diff origin/dev...HEAD`를 보라고 적는다.
+화면 이슈면 `screen-evaluator`도. 지적은 고치거나, 안 고치는 이유를 PR에 적는다.
+
+## 7. PR
+
+- 커밋: `feat(<영역>): <영어 제목> (#N)` + 본문에 Co-Authored-By 줄.
+- `git push -u origin feat/<N>-...` → `gh pr create --base dev` (본문은 workflow.md 6절 형식, 한국어).
+- "우영이 보면 좋을 곳"에 이 PR에서 배울 만한 개념 2~3개(예: "D1 batch의 0줄 UPDATE 함정 — finishBatch.ts:42").
+
+## 8. 끝
+
+- `docs/progress.md` 맨 위 인계 기록.
+- 우영에게: PR 링크, 한 줄 요약, 확인한 것/못 한 것, 물을 것.

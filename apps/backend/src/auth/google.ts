@@ -51,6 +51,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     // 1. 필수 설정 확인: 없으면 Google로 보내지 않고 로그인 화면에 이유 전달
     if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
       // 값은 남기지 않고 "빠졌다"는 사실만 기록
+      // eslint-disable-next-line no-restricted-syntax -- 학생 글 없음(실패 종류만). logging/log.ts 이슈에서 log()로 바꾼다
       console.error('Google 로그인 설정이 비어 있습니다')
       return c.redirect('/login?error=google_not_configured')
     }
@@ -104,6 +105,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
 
     const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } = c.env
     if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
+      // eslint-disable-next-line no-restricted-syntax -- 학생 글 없음(실패 종류만). logging/log.ts 이슈에서 log()로 바꾼다
       console.error('Google 로그인 설정이 비어 있습니다')
       return c.redirect('/login?error=google_not_configured')
     }
@@ -125,6 +127,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
       googleSub = payload.sub
     } catch (err) {
       // 토큰 내용은 남기지 않고 실패 종류만 기록
+      // eslint-disable-next-line no-restricted-syntax -- 학생 글 없음(실패 종류만). logging/log.ts 이슈에서 log()로 바꾼다
       console.error('Google 로그인 검증 실패', err instanceof Error ? err.name : 'unknown')
       return c.redirect('/login?error=google_verification_failed')
     }

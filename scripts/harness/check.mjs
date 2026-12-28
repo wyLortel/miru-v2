@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// MIRU 하네스 검사 — `pnpm harness:check`
+// 사람이 기억해서 지키던 규칙을 기계가 매번 본다. 실패 메시지는 "왜 + 고치는 법"을 함께 준다.
+//   1. tokens  : 화면 코드에 색·px 값을 직접 쓰지 않는다 (docs/design-system.md 2절)
+//   2. copy    : 압박하는 말을 화면에 쓰지 않는다 (D-039, design-system.md 5절)
+//   3. secrets : 비밀값·설계 원본이 저장소에 들어가지 않는다 (D-070-3, D-048-4)
+// 예외가 꼭 필요하면 그 줄에 `harness-allow: <이유>` 주석을 단다. 이유 없는 예외는 리뷰에서 막는다.
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { extname } from 'node:path'
+
+const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+process.chdir(root)
+
+const only = process.argv.slice(2)
+const run = (name) => only.length === 0 || only.includes(name)
+
+// 추적 중 + 새로 만든(무시되지 않은) 파일
+const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+  encoding: 'utf8',
+})
+  .split('\n')
+  .filter(Boolean)
+
+const problems = []
+const report = (check, file, line, msg) => problems.push({ check, file, line, msg })
+
+function eachLine(file, fn) {
+  let text
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return
+  }
+  text.split('\n').forEach((line, i) => {
+    if (line.includes('harness-allow:')) return
+    fn(line, i + 1)
+  })
+}
+
+// ---------- 1. tokens ----------
+// 토큰을 "정의"하는 파일만 값을 쓸 수 있다.
+const TOKEN_DEFINITION_FILES = new Set([
+  'apps/client/app/globals.css',
+  'apps/client/app/tokens.css',
+])
+const CLIENT_UI = /^apps\/client\/(app|_components|components|lib)\/.*\.(tsx|ts|css)$/
+const HEX = /#[0-9a-fA-F]{3,8}\b/
+const RAW_COLOR_FN = /\b(rgba?|hsla?|oklch)\(/
+const ARBITRARY_PX = /-\[\d+(\.\d+)?px\]/
+
+if (run('tokens')) {
+  for (const file of files) {
+    if (!CLIENT_UI.test(file) || TOKEN_DEFINITION_FILES.has(file)) continue
+    // shadcn/ui가 만든 부품(components/ui)은 CSS 변수로 MIRU 토큰에 연결해 테마를 바꾼다. 우리 코드만 검사한다.
+    if (file.startsWith('apps/client/components/ui/')) continue
+    if (/\.(test|stories)\.tsx?$/.test(file)) continue
+    const isCss = extname(file) === '.css'
+    eachLine(file, (line, n) => {
+      const code = line.replace(/\/\/.*$/, '')
+      if (HEX.test(code) && (isCss || /['"`]/.test(code))) {
+        report(
+          'tokens',
+          file,
+          n,
+          '색 값을 직접 썼다 → var(--c-…) 또는 토큰 클래스(bg-primary 등)를 쓴다',
+        )
+      } else if (RAW_COLOR_FN.test(code)) {
+        report('tokens', file, n, 'rgb()/oklch() 색을 직접 썼다 → 토큰을 쓴다')
+      } else if (ARBITRARY_PX.test(code)) {
+        report(
+          'tokens',
+          file,
+          n,
+          '임의 px 값(-[13px])을 썼다 → --sp-*/--fs-* 토큰 또는 Tailwind 단계를 쓴다(rem이라야 글꼴 120%에서 같이 커진다)',
+        )
+      }
+    })
+  }
+}
+
+// ---------- 2. copy ----------
+const CLIENT_COPY = /^apps\/client\/(app|_components|components)\/.*\.tsx$/
+const PRESSURE = [
+  [/마감/, '마감'],
+  [/연속\s*\d|연속\s*기록|스트릭|streak/i, '연속 기록'],
+  [/순위|랭킹|ranking/i, '순위'],
+  [/\d+\s*개\s*남았|개\s*남았어요|\$\{[^}]+\}\s*개\s*남/, 'N개 남았어요'],
+  [/서둘러|빨리\s*하세요|지금\s*안\s*하면/, '재촉'],
+  [/모범\s*답안|예시\s*답변/, '모범답안(D-001)'],
+]
+if (run('copy')) {
+  for (const file of files) {
+    if (!CLIENT_COPY.test(file) || /\.(test|stories)\.tsx$/.test(file)) continue
+    eachLine(file, (line, n) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return
+      for (const [re, label] of PRESSURE) {
+        if (re.test(line)) {
+          report(
+            'copy',
+            file,
+            n,
+            `압박하는 말 "${label}" → 격려만, 압박 없음(D-039, D-001). 문구는 바꾸기 전/후 표로 우영 확인`,
+          )
+        }
+      }
+    })
+  }
+}
+
+// ---------- 3. secrets ----------
+const SECRET_PATTERNS = [
+  [/GOCSPX-[\w-]{10,}/, 'Google OAuth client secret'],
+  [/\bsk-(proj-)?[A-Za-z0-9_-]{20,}/, 'OpenAI API key'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, '개인 키'],
+  [/\bAKIA[0-9A-Z]{16}\b/, 'AWS 키'],
+  [/hooks\.slack\.com\/services\/[A-Z0-9]+\/[A-Z0-9]+\/[A-Za-z0-9]+/, 'Slack Webhook'],
+]
+const FORBIDDEN_PATHS = [
+  [/^\.design(\/|$)/, '설계 원본 링크(.design)'],
+  [/(^|\/)\.dev\.vars$/, '.dev.vars'],
+  [/(^|\/)\.env(\.(?!example$)[^/]*)?$/, '.env 파일'],
+  [/참고_면접자료|MIRU_설계/, '설계 폴더 파일'],
+]
+if (run('secrets')) {
+  for (const file of files) {
+    for (const [re, label] of FORBIDDEN_PATHS) {
+      if (re.test(file))
+        report('secrets', file, 0, `${label}은(는) 공개 저장소에 올리지 않는다(D-070-3)`)
+    }
+    if (/\.(png|jpe?g|gif|ico|pdf|woff2?|lock|ya?ml)$/.test(file) || file === 'pnpm-lock.yaml')
+      continue
+    eachLine(file, (line, n) => {
+      for (const [re, label] of SECRET_PATTERNS) {
+        if (re.test(line))
+          report(
+            'secrets',
+            file,
+            n,
+            `${label}로 보이는 값 → 비밀값은 .dev.vars/GitHub Secrets에만(D-070)`,
+          )
+      }
+    })
+  }
+}
+
+// ---------- 결과 ----------
+if (problems.length === 0) {
+  console.log(`harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets'})`)
+  process.exit(0)
+}
+for (const p of problems) {
+  console.error(`[${p.check}] ${p.file}${p.line ? `:${p.line}` : ''}  ${p.msg}`)
+}
+console.error(
+  `\nharness:check 실패 ${problems.length}건. 왜·고치는 법은 각 줄과 docs/design-system.md, docs/core-beliefs.md 참고.`,
+)
+process.exit(1)

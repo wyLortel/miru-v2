@@ -24,3 +24,10 @@ out/
 # Test
 coverage/
 .vercel
+
+# 설계 원본 링크 (D-070-3: 공개 저장소에 설계 폴더를 올리지 않는다)
+.design
+.design/
+
+# 하네스 로컬 산출물
+.harness/

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-21 공통점 찾기 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="questions.js"></script>
+<script src="question-flow.js"></script>
+<script src="graph.js"></script>
+<script>
+/* SC-21 공통점 찾기 — 원래 p31~p33 토대. BR-209(공통점은 학생이 직접 씀, AI 안 부름 DC-48) · BR-210(보내기는 글자 그대로) · BR-716(빈 글 422) · BR-810(첫 화면 글 0자)
+   D-054(4칸: 오를 때 / 내릴 때 / 소중히 여기는 것 / 회사를 고르는 기준 → job_hunting_axis) · D-055-11("여러 번 나온 말" 세기 없음)
+   D-056-2: 칸마다 정해진 물음 2~3단을 한 단씩 + [다음 물음], 저장할 때 근거 장면(기본: 그 묶음의 장면, 뺄 수 있음)이 같이 남아 글 옆에 "근거: 장면 이름"
+   물음 문구는 04_AI설계/03 9-1 교수님 방식 파일 `## 그래프`의 공통점 물음 그대로.
+   루프 3회차 R1: 한 번에 한 칸만 펼침 + 단마다 글상자를 비우고 앞 단 글은 위에 남김(화면에만)
+   루프 4회차(가상 테스트 3회차 T1·T2·T6): ③·④ 칸도 마지막 물음이 "한 줄로"(3단) · ④ 첫 물음에서 "그걸" 뺌(어느 칸이든 먼저 열 수 있음)
+     · ③·④ 근거 장면 기본 = 오른 장면 + 내린 장면 모두 체크(D-058-1) · 아래 안내 "저장되는 건 마지막 한 줄" · 쓰던 칸은 접혀도 "쓰는 중"
+     · 같은 페이지 안에서 칸을 바꿔도 쓰던 글을 버리지 않음(화면에만, 저장 규칙 그대로) · 휴대폰에서는 나란히 보기 두 상자를 접힌 채로 시작
+   루프 5회차 R8: ① 셋째 물음 "한 줄로 적어 본다면 ‘…’예요."(물음이 아님) → "‘나는 ○○일 때 힘이 난다’로 한 줄 적어 볼까요?"(③·④와 같은 꼴)
+   마지막 인터뷰 F4·F8(D-062): 안내 첫 줄 "이 화면은 AI를 부르지 않아요"("MIRU가 대신 결론을…" 뺌) · 저장 토스트 "내 말로 저장했어요." · [회사 고르는 기준 질문으로 보내기]를 누르면 토스트 + [그 질문 열기](UC-20 14)
+   상태: default(첫 화면, 글 0자, ① 칸만 펼침 1단) / step(내 글 보이기 켬, ① 칸 3단 "한 줄로" + 앞 단 글 2개 + 근거 장면 고르기) / saved(① 접힘 "저장함", ② 접힘 "쓰는 중", ④ 3단 저장 뒤 근거(오른·내린 장면) 표시 + 회사 기준 보내기) / empty422(② 칸 마지막 단 빈 글) */
+APP.after(()=>{
+const {icon,STATE,esc,toast}=APP;
+const {SCENES:A,LVS}=GR;
+const on=STATE!=='default';
+const mob=matchMedia('(max-width:767px)').matches;
+const segs=GR.segs(A);
+const up=segs.filter(s=>s.dir==='up').map(s=>s.to), down=segs.filter(s=>s.dir==='down').map(s=>s.to);
+const ud=GR.sortP([...up,...down]); /* D-058-1: ③·④ 근거 장면 기본 = 오른 장면 + 내린 장면 모두(학생이 뺌) */
+const Q={
+ rise:['이 장면들에서 그때 곁에 있던 사람, 하던 일, 들은 말 중에 비슷한 게 있어요?','그게 있을 때 왜 마음이 움직였을까요?','‘나는 ○○일 때 힘이 난다’로 한 줄 적어 볼까요?'],
+ fall:['이 장면들에는 비슷한 게 있어요? 무엇이 빠져 있었는지 떠올려 봐요.','그게 없을 때 왜 힘이 빠졌을까요?','‘나는 ○○일 때 힘이 빠진다’로 적어 볼까요?'],
+ values:['오를 때와 내릴 때를 나란히 보면, 내가 지키고 싶은 건 뭐예요?','그게 처음 중요해진 장면이 있어요?','‘나는 ○○를 소중히 여긴다’로 한 줄 적어 볼까요?'],
+ criteria:['내가 소중히 여기는 걸 지킬 수 있는 회사라면 어떤 곳일까요?','반대로, 이런 곳은 힘들 것 같다 하는 게 있어요?','‘나는 ○○한 회사를 고른다’로 한 줄 적어 볼까요?']
+};
+const saved=STATE==='saved', e422=STATE==='empty422';
+/* 루프 3회차 R1(가상 테스트 2회차 Q1): ① 4칸 중 **한 번에 한 칸만 펼침**(나머지는 제목 + "아직 안 씀"/"저장함" 한 줄)
+   ② 단마다 **글상자를 비움** — 앞 단에 쓴 글은 위에 학생 글 그대로 한 줄씩 남는다(화면에만, 저장하지 않음). 저장하는 것은 마지막 단 한 줄 그대로(BR-209 그대로, AI 0번)
+   칸마다: n 지금 단, prev 앞 단에 쓴 글(화면에만), val 글상자, saved 저장된 글, ev 근거 장면('pick' = 고르는 중) */
+const V={
+ rise:{n:STATE==='step'?3:saved?3:1,prev:STATE==='step'?['같이 하는 사람이 있었어요. 축제 페이지도 동아리 친구들이랑, 스터디도 친구 셋이랑 했어요.','내가 만든 걸 누가 써 줄 때 신났어요. 축제 날 친구들이 그 페이지를 보고 다녔어요.']:[],val:saved?'나는 같이 하는 사람이 있고, 내가 만든 걸 누가 써 줄 때 힘이 난다.':'',
+   saved:saved?'나는 같이 하는 사람이 있고, 내가 만든 걸 누가 써 줄 때 힘이 난다.':'',ev:STATE==='step'?'pick':saved?up:null},
+ fall:{n:e422?3:saved?2:1,prev:e422?['누가 뭘 할지 아무도 말을 안 했어요. 학원만 다닐 때도 하고 싶은 게 따로 없었어요.','']:saved?['누가 뭘 할지 아무도 말을 안 했어요. 학원만 다닐 때도 하고 싶은 게 따로 없었어요.']:[],val:'',saved:'',ev:e422?'pick':null}, /* saved: ② 칸은 1단만 쓰고 ④로 옮김 → 접힌 칸 "쓰는 중" */
+ values:{n:1,prev:[],val:'',saved:'',ev:null},
+ criteria:{n:saved?3:1,prev:[],val:saved?'나는 혼자 두지 않고 같이 만들고, 내가 만든 게 누구에게 쓰이는지 보이는 회사를 고른다.':'',saved:saved?'나는 혼자 두지 않고 같이 만들고, 내가 만든 게 누구에게 쓰이는지 보이는 회사를 고른다.':'',ev:saved?ud:null}
+};
+let open=saved?'criteria':e422?'fall':'rise';
+const sceneItem=s=>`<li class="cm-it"><p class="cm-p">${s.p}<span class="cm-lv" aria-hidden="true">${[1,2,3,4,5].map(v=>`<i class="${v<=s.lv?'on':''}"></i>`).join('')}</span><span class="cm-lvt">의욕 ${s.lv} · ${LVS[s.lv-1]}</span></p>${on?`<p class="cm-n">${esc(s.name)}</p><p class="cm-l">${esc(s.l)}</p>${s.s[1]?`<blockquote>“${esc(s.s[1])}”<small>왜 그렇게 느꼈나</small></blockquote>`:''}`:''}</li>`;
+/* 루프 4회차 T6: 휴대폰에서는 나란히 보기 두 상자를 접힌 채로 시작(머리를 누르면 펼침) — 열린 칸까지 엄지로 여러 화면 내리지 않게 */
+const gHd=(k,title,xs)=>`<h2 id="cg${k}">${mob?'':icon(k==='up'?'up':'down')}${title}<small>장면 ${xs.length}개</small>${mob?`<span class="cm-chev">${icon('down')}</span>`:''}</h2>`;
+const group=(k,title,xs)=>mob?`<details class="card cm-col cm-${k}"><summary>${gHd(k,title,xs)}</summary><ul class="cm-list">${xs.map(sceneItem).join('')}</ul></details>`
+ :`<section class="card cm-col cm-${k}" aria-labelledby="cg${k}">${gHd(k,title,xs)}<ul class="cm-list">${xs.map(sceneItem).join('')}</ul></section>`;
+const SL=[['rise','1','의욕이 오를 때 공통점',up],['fall','2','의욕이 내릴 때 공통점',down],['values','3','내가 소중히 여기는 것',ud],['criteria','4','회사를 고르는 기준',ud]];
+/* 루프 4회차 T2: 접힌 칸 상태 한 줄 — 저장함 / 쓰는 중(단을 넘겼거나 글상자에 글이 있음, 저장 전) / 아직 안 씀 */
+const fstat=v=>v.saved?icon('check')+'저장함':(v.n>1||v.val.trim())?'쓰는 중':'아직 안 씀';
+function slot([key,no,title,grp]){
+  const v=V[key], qs=Q[key], last=v.n>=qs.length;
+  /* 접힌 칸: 제목 + 한 줄 상태만(글 0자) */
+  if(key!==open)return `<section class="card cm-slot cm-fold"><button class="cm-fold-b" aria-expanded="false" data-open="${key}"><b>${no}</b><span class="t">${title}</span><span class="help-line">${fstat(v)}</span>${icon('down')}</button></section>`;
+  const evPick=last&&v.ev==='pick'?`<fieldset class="cm-ev"><legend>근거 장면 · 저장할 때 같이 남아요</legend>${grp.map(s=>`<label class="check g-ck"><input type="checkbox" value="${s.scene_id}" ${v.excluded?.has(s.scene_id)?'':'checked'}><span>${esc(s.name)} <small style="display:inline">${s.p}</small></span></label>`).join('')}<p class="help-line">빼고 싶은 장면은 체크를 풀어 주세요.</p></fieldset>`:'';
+  const savedBox=v.saved?`<p class="cm-evline">${icon('check')}<span>근거: ${v.ev.map(s=>esc(s.name)).join(' · ')}</span></p>`:'';
+  const prev=v.prev.length&&!v.saved?(on?`<div class="cm-prev"><p class="cm-prev-h">앞에서 쓴 내 글${last?' · 보면서 한 줄로 적어 보세요':''}</p><ol>${v.prev.map((t,k)=>`<li><small>물음 ${k+1}</small>${t?esc(t):'<span class="help-line">비워 두고 넘어갔어요</span>'}</li>`).join('')}</ol></div>`:'<p class="help-line">앞에서 쓴 글이 있어요 · 내 글 보이기를 켜면 보여요</p>'):'';
+  const hiddenNote=!on&&v.saved?'<p class="help-line">저장한 글이 있어요 · 내 글 보이기를 켜면 보여요</p>':'';
+  const send=key==='criteria'?`<button class="btn btn-tonal btn-sm" data-axis>${icon('right')}회사 고르는 기준 질문으로 보내기</button>`:v.saved?`<button class="btn btn-text btn-sm" data-axis>질문으로 보내기</button>`:'';
+  const act=last?`${on?send:''}<button class="btn btn-secondary btn-sm" data-save="${key}">내 말로 저장</button>`:`<button class="btn btn-secondary btn-sm" data-next="${key}">다음 물음 ${icon('right')}</button>`;
+  return `<section class="card cm-slot is-open" aria-labelledby="cs${key}">
+   <div class="cm-slot-hd"><h3 id="cs${key}"><b>${no}</b>${title}</h3><span class="help-line">물음 ${v.n} / ${qs.length}</span></div>
+   ${hiddenNote}${prev}
+   <div class="msg"><span class="av" aria-hidden="true">M</span><div><span class="sr">교수님:</span><div class="bb">${esc(qs[v.n-1])}</div></div></div>
+   <label class="sr" for="t${key}">${title} · 내 말로 쓰기</label><textarea class="textarea ${e422&&key==='fall'?'is-error':''}" id="t${key}" rows="3" placeholder="${last?'앞에서 쓴 글을 보면서 한 줄로 써 주세요':'물음을 보고 떠오르는 대로 써 주세요'}">${esc(v.val)}</textarea>
+   ${e422&&key==='fall'?`<p class="err-line">${icon('alertc')}비어 있으면 저장할 수 없어요. 한 줄이라도 써 주세요.</p>`:''}
+   ${on?savedBox+evPick:''}
+   <div class="cm-ft"><span class="help-line">${v.saved?'저장했어요 · 언제든 고칠 수 있어요':last?'아직 저장하지 않았어요':'이 글은 마지막 한 줄을 쓸 때 위에 보여요. 저장되는 건 마지막 한 줄이에요.'}</span><span class="cm-ft-b">${act}</span></div>
+  </section>`;
+}
+const slots=()=>SL.map(slot).join('');
+document.getElementById('main').innerHTML=`<div class="page">
+ ${GR.intro('common')}
+ <div class="banner info" style="margin-bottom:16px">${icon('info')}<div class="bd">이 화면은 AI를 부르지 않아요. 같은 방향의 장면을 나란히 보여 주고, 정해진 물음만 하나씩 드려요. <b style="display:inline">공통점은 내가 써요.</b> 몇 번 나왔는지로 중요도를 정하지 않아요.</div></div>
+ <div class="cm-bar"><span class="help-line">${on?'장면 이름과 글, 내 공통점 글이 보이고 있어요':'장면 이름과 글은 보이지 않아요 (공용 PC 대비)'}</span>${GR.mineSwitch(on,`sc21.html${on?'':'?state=step'}`)}</div>
+ <h2 class="cm-h">나란히 보기</h2>
+ <div class="cm-grid">
+  ${group('up','의욕이 오른 장면',up)}
+  ${group('down','의욕이 내린 장면',down)}
+ </div>
+ <h2 class="cm-h">공통점 4칸 <small>한 번에 한 칸씩 열려요. 칸마다 물음이 3개 있어요.</small></h2>
+ <div class="cm-slots" id="cmSlots">${slots()}</div>
+</div>`;
+/* 접힌 칸을 누르면 그 칸만 펼침 — 펼쳐 있던 칸의 글상자 글은 버리지 않고 그 칸에 둠(루프 4회차 T2, 화면에만) / [다음 물음]은 글상자 글을 위로 올리고 비움(프로토타입 동작) */
+document.addEventListener('change',e=>{
+  if(!e.target.matches('.cm-ev input'))return;
+  V[open].excluded=new Set([...document.querySelectorAll('.cm-ev input:not(:checked)')].map(b=>b.value));
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-save]')){
+    const input=document.getElementById('t'+open);
+    if(!input.value.trim()||[...input.value].length>1000){input.focus();toast('한 줄 이상, 1,000자 이내로 적어 주세요.');return}
+    const v=V[open], group=SL.find(([key])=>key===open)[3];
+    v.saved=v.val=input.value;
+    v.ev=group.filter(s=>!v.excluded?.has(s.scene_id));
+    document.getElementById('cmSlots').innerHTML=slots();return;
+  }
+  const o=e.target.closest('[data-open]'), nx=e.target.closest('[data-next]'), ax=e.target.closest('[data-axis]');
+  if(ax){
+    const v=V[open];
+    if(!v.saved||document.getElementById('t'+open).value!==v.saved){toast('먼저 지금 쓴 한 줄을 저장해 주세요.');return}
+    const dlg=APP.modal({label:'질문으로 보내기',html:`<h2 id="mdT">질문으로 보내기</h2><label>어느 질문에<select id="sq" class="input">${QS.LIST.map(q=>`<option value="${q.code}">${esc(q.title)}</option>`).join('')}</select></label><label>어느 칸에<select id="ss" class="input"></select></label><div class="btns end"><button class="btn btn-secondary" data-close>취소</button><button class="btn btn-primary" data-submit>이 칸에 보내기</button></div>`},ax);
+    const q=dlg.s.querySelector('#sq'),slot=dlg.s.querySelector('#ss');
+    q.onchange=()=>slot.replaceChildren(...QS.BY[q.value].slots.map(t=>new Option(t,t)));
+    if(open==='criteria')q.value='job_hunting_axis';
+    q.onchange();
+    if(open==='criteria')slot.selectedIndex=3;
+    dlg.s.querySelector('[data-submit]').onclick=()=>{dlg.close();QuestionFlow.send(q.value,slot.selectedIndex,[v.saved])};
+    return;
+  }
+  if(o){const cur=document.getElementById('t'+open);if(cur)V[open].val=cur.value;open=o.dataset.open;document.getElementById('cmSlots').innerHTML=slots();document.getElementById('t'+open)?.focus();}
+  if(nx){const k=nx.dataset.next,v=V[k];v.prev.push(document.getElementById('t'+k).value.trim());v.val='';v.n++;if(v.n>=Q[k].length&&!v.ev)v.ev='pick';document.getElementById('cmSlots').innerHTML=slots();document.getElementById('t'+k).focus();}
+});
+APP.shell({active:'graph'});
+if(saved)toast('내 말로 저장했어요.');
+});
+</script>
+</body>
+</html>

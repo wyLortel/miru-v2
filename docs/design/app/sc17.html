@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-17 내 답변 모아 보기 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="questions.js"></script>
+<script src="question-flow.js"></script>
+<script>
+/* SC-17 내 답변 모아 보기 (새 화면) — UC-21, BR-811, API-35, D-056-6, D-003
+   - 읽기 전용: 저장한 답변 문장이 1개 이상인 문항만, 문항 파일 순서로, 칸 이름별 문장. 고치기·빼기·면접 연습·작성 완료 버튼 없음(각 문항의 내 답변 SC-08에서만).
+   - 칸 초안·쉬는 대화·관찰은 싣지 않는다. AI 0번.
+   - 입구: 메뉴 [자기분석] 안 — 질문 리스트(SC-04) 오른쪽 위 "내 답변 모아 보기" 카드. 위 메뉴는 D-051 다섯 개 그대로.
+   - 기본은 펼침(학생이 눌러서 연 화면이라 글을 보임). 공용 PC 가림은 1차 그대로(OV-01 13분 흐림, 로그아웃 가림, BR-108).
+   - [가리고 보기]는 UC-08처럼 화면에서만 가림(같은 응답).
+   상태: default / hidden(가리고 보기) / empty(저장한 답변 없음) / locked(503 잠시 열 수 없어요) */
+APP.after(()=>{
+const {icon,STATE,esc,T}=APP;
+const QS=window.QS;
+const ANS=QuestionFlow.answers;
+let hidden=STATE==='hidden';
+const order=a=>{const i=QS.LIST.findIndex(x=>x.code===a.code);return i<0?999:i};
+function drawSummary(){
+const list=ANS.filter(a=>a.s.flat().length).sort((a,b)=>order(a)-order(b));
+const nS=list.reduce((t,a)=>t+a.s.flat().length,0);
+return {list,nS};}
+function block(a,k){
+  const q=QS.BY[a.code]||{title:a.title,slots:a.slots,road:0};
+  const tag=a.retired?'<span class="tag none">지난 질문</span>':a.done?T.clear:T.talk;
+  const rows=q.slots.map((nm,i)=>{
+    const ss=a.s[i]||[];
+    const body=!ss.length?'<p class="help-line">비어 있어요</p>'
+      :hidden?`<div class="hidden-s">${ss.map((_,j)=>`<span class="bar" style="--w:${[82,64,74,58][(i+j+k)%4]}%" aria-hidden="true"></span>`).join('')}<span class="sr">가린 문장 ${ss.length}개</span></div>`
+      :ss.map(t=>`<p class="ov-s">${esc(t)}</p>`).join('');
+    return `<div class="ans-row"><div class="nm">${esc(nm)}</div><div class="ss">${body}</div></div>`;
+  }).join('');
+  return `<section class="card ov-q" aria-labelledby="ov${k}">
+    <div class="ov-q-hd"><div><div class="tags">${tag}<span class="help-line">${a.s.flat().length}문장</span></div><h2 id="ov${k}">${q.road?`<span class="ql-road">${QS.ROAD[q.road-1]}</span>`:''}${esc(q.title)}</h2>${a.retired?'<p class="help-line">더 이상 새로 이야기할 수 없는 질문이에요. 보기·고치기·복사하기는 그 질문에서 돼요.</p>':''}</div>
+    <a class="btn btn-secondary btn-sm" data-question="${a.code}" href="#sc08">이 문항 열기 ${icon('right')}</a></div>
+    <div class="ans">${rows}</div></section>`;
+}
+function redraw(){
+const {list,nS}=drawSummary();
+let body;
+if(STATE==='empty') body=`<div class="card empty-big"><img class="il" src="img/landing/il-writing.png" width="1536" height="1024" alt="" decoding="async"><p style="font-weight:700;color:var(--fg)">아직 저장한 답변이 없어요.</p><p style="margin-top:4px">질문 리스트에서 하나 골라 볼까요?</p><div class="btns center" style="margin-top:14px"><a class="btn btn-primary" href="sc04.html">질문 리스트로</a></div></div>`;
+else if(STATE==='locked') body=`<div class="card empty-big"><div class="ic-wrap gray">${icon('lock')}</div><p style="font-weight:700;color:var(--fg)">잠시 열 수 없어요.</p><p style="margin-top:4px">내 글은 그대로 있어요. 잠시 뒤 다시 열어 주세요.</p><div class="btns center" style="margin-top:14px"><button class="btn btn-secondary">${icon('refresh')}다시 열기</button></div></div>`;
+else body=`${hidden?`<div class="banner info" role="status" style="margin-bottom:12px">${icon('eyeoff')}<div class="bd"><b>답변을 가렸어요. 소리 내어 먼저 말해 보세요.</b>점수를 매기거나 녹음하지 않아요.</div></div>`:''}
+  <div class="ov-list">${list.map(block).join('')}</div>`;
+const bar=STATE==='empty'||STATE==='locked'?'':`<div class="sec-hd ov-bar"><p class="help-line">${list.length}문항 · ${nS}문장 · 질문 순서</p>
+  ${hidden?`<a class="btn btn-primary btn-sm" href="sc17.html">${icon('eye')}다시 펼치기</a>`:`<a class="btn btn-secondary btn-sm" href="sc17.html?state=hidden">${icon('eyeoff')}가리고 보기</a>`}</div>`;
+document.getElementById('main').innerHTML=`<div class="page narrow">
+  ${APP.crumb(0)}
+  <div class="ov-intro"><h1 class="hw-title">${APP.mk.u('내 답변')} 모아 보기</h1><p>저장한 내 답변을 질문 순서로 모았어요. 읽기만 하는 화면이에요. 고치기와 면접 연습은 각 질문에서 해요.</p></div>
+  ${bar}
+  ${body}
+</div>`;
+}
+redraw();
+document.addEventListener('questionchange',redraw);
+document.addEventListener('click',e=>{
+ if(e.target.closest('.ov-bar a')){e.preventDefault();hidden=!hidden;redraw()}
+});
+APP.shell({active:'home'});
+});
+</script>
+</body>
+</html>

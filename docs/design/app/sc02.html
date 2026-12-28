@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-02 로그아웃 완료 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script>
+/* SC-02 로그아웃 완료 — UC-02, BR-108, D-015, D-024 (+OV-03 401 만료)
+   상태: default(직접) / auto(15분 자동) / withdrawn(탈퇴 뒤) / expired(401) */
+APP.after(()=>{
+  const {icon,STATE}=APP;
+  APP.shell({loggedOut:true});
+  const H={
+    default:['로그아웃했어요','화면의 글과 입력 중이던 내용을 모두 가렸어요.'],
+    auto:['자동으로 로그아웃했어요','15분 동안 활동이 없어 자동으로 로그아웃했어요.'],
+    withdrawn:['탈퇴했어요','모든 글과 계정을 지웠어요.'],
+    expired:['로그인이 끝났어요','로그인이 끝나서 화면을 가렸어요.']
+  }[STATE]||[];
+  document.getElementById('main').innerHTML=`<div class="page center"><div class="solo">
+    <div class="ic-wrap" style="margin:0 auto">${icon('lock')}</div>
+    <h1>${H[0]}</h1>
+    <p class="lead">${H[1]}${STATE==='auto'||STATE==='expired'?'<br>화면의 글과 입력 중이던 내용은 모두 가렸어요.':''}</p>
+    <div class="banner warn" style="margin-top:20px">${icon('alert')}<div class="bd"><span class="pc-only"><b>공용 PC라면 Google에서도 로그아웃하고 게스트 창을 닫아 주세요.</b>MIRU에서 나가도 Google 로그인은 브라우저에 남아 있어요.</span><span class="m-only"><b>공용 기기라면 Google에서도 로그아웃해 주세요.</b></span></div></div>
+    <div class="btns">${STATE==='withdrawn'?'':`<a class="btn btn-primary btn-lg btn-block g-btn" href="sc01.html"><span class="g-mark" aria-hidden="true">G</span>Google로 다시 로그인</a>`}<a class="btn btn-secondary btn-lg btn-block" href="https://accounts.google.com/Logout" target="_blank" rel="noopener">Google에서 로그아웃</a></div>
+  </div></div>`;
+});
+</script>
+</body>
+</html>

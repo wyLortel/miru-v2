@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// SessionStart — 새 세션이 지난 일을 기억하지 못하는 문제를 메운다(Anthropic 장기 실행 하네스의 "시작 루틴").
+// 여기서 출력한 글은 Claude의 맥락에 들어간다. 짧게 유지한다.
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, lstatSync } from 'node:fs'
+import { join } from 'node:path'
+
+const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+const sh = (args) => {
+  try {
+    return execFileSync('git', args, { cwd: input.cwd || process.cwd(), encoding: 'utf8' }).trim()
+  } catch {
+    return ''
+  }
+}
+const root = sh(['rev-parse', '--show-toplevel'])
+if (!root) process.exit(0)
+
+const out = []
+out.push(`## MIRU 세션 시작 정보 (하네스)`)
+out.push(`브랜치: ${sh(['branch', '--show-current'])}`)
+const status = sh(['status', '--short'])
+out.push(`바뀐 파일: ${status ? '\n' + status.split('\n').slice(0, 15).join('\n') : '없음'}`)
+out.push(`최근 커밋:\n${sh(['log', '--oneline', '-5'])}`)
+
+const active = join(root, 'docs/exec-plans/active')
+if (existsSync(active)) {
+  const plans = readdirSync(active).filter((f) => f.endsWith('.md'))
+  out.push(`진행 중 계획: ${plans.length ? plans.join(', ') : '없음'}`)
+}
+
+const progress = join(root, 'docs/progress.md')
+if (existsSync(progress)) {
+  const text = readFileSync(progress, 'utf8')
+  const first = text.split(/\n(?=## \d{4}-)/)[1]
+  if (first) out.push(`마지막 인계 기록:\n${first.split('\n').slice(0, 14).join('\n')}`)
+}
+
+const design = join(root, '.design')
+let designOk = false
+try {
+  designOk = lstatSync(design).isSymbolicLink() && existsSync(join(design, '03_결정기록'))
+} catch {
+  designOk = false
+}
+out.push(
+  designOk
+    ? '설계 원본: .design/ 연결됨 (읽기 전용)'
+    : '설계 원본: .design/ 링크가 없음 → `ln -s ~/Desktop/MIRU_설계 .design` (우영에게 확인)',
+)
+out.push('작업 순서는 docs/workflow.md. 이슈를 맡으면 /miru-task <번호>.')
+
+process.stdout.write(out.join('\n') + '\n')

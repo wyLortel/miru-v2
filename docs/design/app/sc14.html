@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-14 탈퇴 확인 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script>
+/* SC-14 탈퇴 확인 — UC-10, BR-510·511·515
+   상태: default / typed(확인 입력 뒤 버튼 켜짐) */
+APP.after(()=>{
+  const {STATE,icon}=APP;
+  const ok=STATE==="typed";
+  document.getElementById("main").innerHTML=`<div class="page narrow">
+   ${APP.crumb(0,"내 계정으로","sc13.html")}
+   <section class="card card-pad" aria-labelledby="wT" style="max-width:600px;margin:0 auto">
+    <div class="ic-wrap gray" style="margin-bottom:12px">${icon("trash")}</div>
+    <h1 id="wT" style="font-size:var(--fs-24)">탈퇴하면 모두 지워요</h1>
+    <p style="color:var(--fg-3);margin-top:6px">지우는 것</p>
+    <ul class="list-dot"><li>모든 문항의 내 답변</li><li>칸에 담긴 말, 이어 하던 대화</li><li>면접 연습 대화, 모티베이션 그래프(점·장면·공통점), AI 이용 동의 기록</li><li>로그인 기록과 계정</li></ul>
+    <div class="banner warn" style="margin-top:16px">${icon("alert")}<div class="bd"><b>되돌릴 수 없어요.</b>MIRU에서는 바로 지워요. 지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일), AI에 보낸 글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.</div></div>
+    <div class="field" style="margin-top:18px"><label class="label" for="cf">확인하려면 <b>탈퇴</b>라고 써 주세요</label><input class="input" id="cf" autocomplete="off" value="${ok?"탈퇴":""}"></div>
+    <div class="btns end" style="margin-top:20px"><a class="btn btn-secondary btn-lg" href="sc13.html">취소</a><a class="btn btn-danger btn-lg" href="sc02.html?state=withdrawn" ${ok?"":"aria-disabled=\"true\" onclick=\"return false\""}>탈퇴하고 모두 지우기</a></div>
+   </section>
+  </div>`;
+  APP.shell({active:"account"});
+});
+</script>
+</body>
+</html>

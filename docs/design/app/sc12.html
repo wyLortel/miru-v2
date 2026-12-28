@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-12 교수님과 면접 연습 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script>
+/* SC-12 교수님과 면접 연습 — UC-11, D-008·D-050(AI는 교수님 한 명, 면접관 꼬리표 없음)·D-053-2(3단 되묻기), BR-314, D-045-3
+   3단: 첫 대답 → "왜요?" → "그래서 뭐가 바뀌었어요?" (한 판 = 3번). 교수님은 문장을 고쳐 쓰지 않는다.
+   루프 2회차: 위에 일본어 한 줄(D-056-4) · 끝 상자는 [문장 고치기]만(D-055-4) · 마무리 한 줄(코드) · 끝내기 버튼은 [연습 그만하기] 하나(09 Q-D3)
+   D-060(각본 질): 되묻기 앞에 학생 낱말 그대로 짧은 되짚기(고쳐 쓰지 않음, 평가·점수 없음)
+   루프 5회차 R6: 2단 "‘…’까지 말했네요" → "‘…’라고 했네요"(‘까지’가 '거기서 그쳤다'로 읽힘) · 한 말풍선에 따옴표 한 종류만(면접 물음은 따옴표 없이 풀어 씀)
+     · 3단은 되짚기 대신 무엇이 들어갔는지 한 마디("이유가 들어갔네요") — 되짚기 두 턴 연달아 없음
+   상태: default(2/3) / first(1/3) / thinking / end(3/3 끝) / prepared(D-075: 정해진 물음 대신 "답이 늦어요 [다시 보내기]") */
+APP.after(()=>{
+const {icon,STATE,esc,DATA}=APP;
+const picked=DATA.answer[1][0];
+const ai=t=>`<div class="msg"><span class="av" aria-hidden="true">M</span><div><span class="sr">교수님:</span><div class="bb">${esc(t)}</div></div></div>`;
+const me=t=>`<div class="msg me"><span class="sr">나:</span><div class="bb">${esc(t)}</div></div>`;
+const step=n=>`<p class="sys plain drill-n">${n} / 3</p>`;
+const Q1=ai('면접에서 "그 에러는 어떻게 찾았어요?" 하고 물어보면, 뭐라고 할래요?');
+const R1=me('에러 메시지의 줄 번호부터 보고, 변수마다 println을 찍어서 비어 있는 목록을 찾았어요.');
+const Q2=ai('‘비어 있는 목록을 찾았어요’라고 했네요. 면접에서 왜 그 방법부터 했냐고 한 번 더 물으면요?');
+const R2=me('디버거는 아직 쓸 줄 몰라서, 결과가 바로 보이는 방법이 확실하다고 생각했어요.');
+const Q3=ai('이유가 들어갔네요. 그래서 그 뒤로 뭐가 바뀌었냐고 물으면요?');
+const R3=me('에러가 나면 줄 번호부터 보는 습관이 생겼고, 디버거 쓰는 법도 그 뒤에 익혔어요.');
+const typing=`<div class="msg" aria-label="교수님이 생각 중이에요"><span class="av" aria-hidden="true">M</span><div class="bb typing"><i></i><i></i><i></i><span class="rm-text">생각 중이에요</span></div></div>`;
+/* 끝(3/3): 코드가 마무리 한 줄을 붙이고 AI를 더 부르지 않는다. 끝 상자에는 [문장 고치기]만(D-055-4: "알게 된 것 한 줄" 1차에서 뺌) */
+const closing=ai('세 번 다 말해 봤어요. 바꾸고 싶은 곳이 생겼으면 문장을 직접 고쳐 보세요.');
+const endBox=`<div class="drill-end" role="group" aria-labelledby="deT"><h3 id="deT">${icon('check')}한 판 끝났어요</h3>
+  <p>고른 문장: “${esc(picked)}”</p>
+  <div class="btns"><a class="btn btn-primary" href="sc09.html">${icon('pencil')}문장 고치기</a></div>
+  <p class="help-line">문장은 내가 직접 고쳐요. 교수님은 고쳐 쓰지 않아요. 한 판 더 하려면 내 답변에서 문장을 눌러 골라요.</p></div>`;
+const M={
+ first:[step(1),Q1].join(''),
+ default:[step(1),Q1,R1,step(2),Q2].join(''),
+ thinking:[step(1),Q1,R1,step(2),Q2,R2,typing].join(''),
+ end:[step(1),Q1,R1,step(2),Q2,R2,step(3),Q3,R3,closing,endBox].join(''),
+ prepared:[step(1),Q1,R1,`<p class="sys delay" role="status">${icon('clock')}답이 늦어요. 내 말은 저장됐어요. <button class="btn btn-secondary btn-sm" type="button">${icon('refresh')}다시 보내기</button></p>`].join('')
+};
+const n={first:1,default:2,thinking:2,end:3,prepared:2}[STATE]||2;
+const lock=STATE==='thinking', stop=STATE==='end';
+const dots=[1,2,3].map(i=>`<li class="${i<n||stop?'done':''}" ${i===n&&!stop?'aria-current="step"':''}><b>${i<n||stop?'✓':i}</b><span>${['첫 대답','왜요?','뭐가 바뀌었어요?'][i-1]}</span></li>`).join('<li class="sep" aria-hidden="true"></li>');
+document.getElementById('main').innerHTML=`<div class="page talkpage">
+ ${APP.crumb(0,'내 답변으로','sc08.html?state=askend')}
+ <div class="q-head"><div class="tags"><span class="tag none">${DATA.q.no} · ${DATA.q.area}</span></div><h1>교수님과 면접 연습</h1><p>교수님이 "면접에서 이거 물어보면 뭐라고 할래요?" 하고 세 번 물어요. 문장은 교수님이 고쳐 주지 않아요. 말해 보고 내가 고쳐요.</p><p class="jp-line">${icon('info')}일본어로 말해 봐도 돼요(교수님은 고치지 않아요).</p></div>
+ <div class="talk-wrap" style="max-width:680px">
+  <div class="picked"><div class="t"><small>고른 문장 · ${DATA.slots[1]}</small>${esc(picked)}</div><a class="btn btn-secondary btn-sm" href="sc09.html">${icon('pencil')}고치기</a></div>
+  <ol class="steps drill-steps" aria-label="면접 연습 ${stop?3:n} / 3">${dots}</ol>
+  <section class="card chat ${stop?"chat-auto":""}" aria-label="면접 연습 대화">
+   <div class="msgs" role="log" aria-live="polite">${M[STATE]||M.default}</div>
+   ${stop?`<div class="composer-wrap"><div class="help-row" role="group" aria-label="끝내기" style="display:flex"><a class="chip" href="sc08.html?state=askend">연습 그만하기</a></div></div>`:`<div class="composer-wrap">
+    <div class="help-row" role="group" aria-label="도움 버튼" style="display:flex"><button class="chip" ${lock?'disabled':''}>넘길게요</button><a class="chip" href="sc08.html?state=askend">연습 그만하기</a></div>
+    <div class="composer"><label class="sr" for="tx">대답</label><textarea id="tx" rows="1" autocomplete="off" placeholder="면접에서 말하듯 대답해 보세요. 일본어도 괜찮아요."></textarea><button class="send" aria-label="보내기" ${lock?'disabled':''}>${icon('send')}</button></div>
+   </div>`}
+  </section>
+ </div>
+</div>`;
+APP.shell({active:'home',talk:true});
+const b=document.querySelector('.msgs');b.scrollTop=b.scrollHeight;
+});
+</script>
+</body>
+</html>

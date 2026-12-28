@@ -69,6 +69,10 @@ jobs:
       - name: Check test types
         run: pnpm test:typecheck
 
+      #하네스 검사: 디자인 토큰·압박하는 말·비밀값 (scripts/harness, docs/design-system.md)
+      - name: Check harness rules
+        run: pnpm harness:check && pnpm harness:test
+
       #테스트 코드 우리가만든거
       - name: Run tests
         run: pnpm test

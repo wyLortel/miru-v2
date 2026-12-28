@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC-16 1:1 문의 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"></main>
+<script src="app.js"></script>
+<script>
+/* SC-16 1:1 문의 (새로 그림, D-051-5) — 원래 프로토타입 위 메뉴에 있던 자리. 문의 기능은 UC에 없어 메일 링크 하나로 둔다(09 Q-S10).
+   학생 글을 받지 않는다(BR-514, D-048-2 "요청 번호만"). */
+APP.after(()=>{
+const {icon}=APP;
+document.getElementById('main').innerHTML=`<div class="page narrow"><article class="prose">
+ <h1 class="hw-title">1:1 문의</h1>
+ <p>궁금한 점이나 고장 난 곳이 있으면 MIRU를 만드는 사람(지금은 같은 학과 학생 우영 1명)에게 메일로 알려 주세요.</p>
+ <section class="card card-pad" style="margin-top:20px">
+  <h2 style="margin:0 0 6px;font-size:var(--fs-18)">메일로 문의하기</h2>
+  <p style="margin:0;color:var(--fg-2)">받는 곳: <span class="help-ph">[문의 메일 — 배포 전 정함]</span></p>
+  <ul class="sup-list">
+   <li>내 답변이나 대화 글은 메일에 붙이지 말아 주세요.</li>
+   <li>오류 화면에 <b>요청 번호</b>가 보이면 그 번호만 적어 주세요. 화면 캡처는 보내지 않아도 돼요.</li>
+  </ul>
+  <div class="btns" style="margin-top:16px"><a class="btn btn-primary" href="#">${icon('msg')}메일 쓰기</a></div>
+ </section>
+ <h2>메일 없이 바로 할 수 있는 것</h2>
+ <p>AI 이용 동의 켜고 끄기, 모든 기기에서 로그아웃, 탈퇴와 전체 삭제는 <a href="sc13.html">내 계정</a>에서 바로 할 수 있어요.</p>
+</article></div>`;
+APP.shell({active:'ask'});
+});
+</script>
+</body>
+</html>

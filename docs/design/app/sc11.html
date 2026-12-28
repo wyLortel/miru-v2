@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-11 AI 검토 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="has-mfixed">
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="answer.js"></script>
+<script>
+/* SC-11 AI 검토 (내 답변 위 오른쪽 서랍, 모바일은 아래 시트) — UC-09, BR-207·313·610, D-009·D-023
+   상태: loading / result / none / fail / noconsent / limit */
+APP.after(()=>{
+  const {STATE,icon,esc,DATA,modal}=APP;
+  document.getElementById("main").innerHTML=ANS.page({mode:"view"});
+  APP.shell({active:"home"});
+  ANS.wire({});
+  const line=(cls,ic,t,act="")=>`<div class="banner ${cls}" role="status">${icon(ic)}<div class="bd">${t}${act?`<div class="act">${act}</div>`:""}</div></div>`;
+  const B={
+   loading:`<p role="status" class="help-line">면접 주의 목록과 견줘 보는 중이에요.</p><div class="review-item"><div class="skel" style="width:40%"></div><div class="skel" style="width:90%;margin-top:10px"></div><div class="skel" style="width:70%;margin-top:8px"></div></div><div class="review-item"><div class="skel" style="width:30%"></div><div class="skel" style="width:80%;margin-top:10px"></div></div>`,
+   result:`<p class="help-line">면접 주의 목록에 있는 말로만 짚어요. AI가 문장을 새로 쓰지 않아요.</p>
+     <article class="review-item"><p class="nm">${DATA.slots[1]}</p><blockquote>“${esc(DATA.answer[1][1])}”</blockquote><p class="why">${icon("alert")}상대를 탓하는 말로 들릴 수 있는 문장이에요.</p><div class="btns"><a class="btn btn-tonal btn-sm" href="sc12.html">이 문장으로 면접 연습</a><a class="btn btn-secondary btn-sm" href="sc09.html">${icon("pencil")}고치기</a></div></article>
+     <article class="review-item"><p class="nm">${DATA.slots[3]}</p><p class="empty" style="margin-top:4px">아직 비어 있어요 <a class="btn btn-tonal btn-sm" href="sc06.html?state=default">이 칸 이야기하기</a></p></article>`,
+   none:line("neutral","check","지금 면접 주의 목록에 걸리는 문장은 없어요."),
+   fail:line("error","alertc","이번에는 검토를 하지 못했어요. 글은 그대로예요.",`<button class="btn btn-secondary btn-sm">${icon("refresh")}다시 받기</button>`),
+   noconsent:line("info","info","AI 이용 동의가 필요해요.",`<a class="btn btn-secondary btn-sm" href="sc13.html">내 계정에서 켜기</a>`),
+   limit:line("warn","clock","오늘은 AI 검토를 더 받을 수 없어요. 내일 다시 해 주세요. 글은 그대로예요.")
+  };
+  modal({drawer:true,label:"AI 검토",html:`<div class="drawer-hd"><h2 id="mdT">AI 검토</h2><button class="icon-btn" data-close aria-label="AI 검토 닫기">${icon("x")}</button></div><div class="drawer-bd" aria-busy="${STATE==="loading"}">${B[STATE]||B.result}</div>`});
+});
+</script>
+</body>
+</html>

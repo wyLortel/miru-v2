@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>SC-08 내 답변 보기 · MIRU</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="has-mfixed">
+<main id="main"></main>
+<script src="app.js"></script>
+<script src="answer.js"></script>
+<script>
+/* SC-08 내 답변 보기 (단계 3) — UC-07, D-003·D-005·D-007·D-013·D-046, BR-111·206·214·801~809
+   상태: default / saved / leftover / done / retired / locked(OV-06) / hover / consentoff / askend / actions(모바일) / sentence(모바일) */
+APP.after(()=>{
+  const {STATE,icon}=APP;
+  const o={mode:"view"};
+  if(STATE==="leftover")o.leftover=true;
+  if(STATE==="done")o.done=true;
+  if(STATE==="retired"){o.retired=true;o.top=`<div class="banner neutral" style="margin-bottom:12px">${icon("info")}<div class="bd">이 문항은 이제 새로 이야기할 수 없어요. 보기·고치기·복사하기는 그대로 돼요.</div></div>`}
+  if(STATE==="locked")o.locked=true;
+  if(STATE==="hover")o.hover=[2,0];
+  if(STATE==="consentoff")o.top=`<div class="banner info" role="status" style="margin-bottom:12px">${icon("info")}<div class="bd">AI 이용 동의가 필요해요.<div class="act"><a class="btn btn-secondary btn-sm" href="sc13.html">내 계정에서 켜기</a></div></div></div>`;
+  document.getElementById("main").innerHTML=ANS.page(o);
+  APP.shell({active:"home"});
+  ANS.wire(o);
+  if(STATE==="saved")APP.toast(`내 답변에 ${ANS.count()}문장을 저장했어요. 교수님과 나눈 대화는 지웠어요.`);
+  if(STATE==="askend")APP.toast("면접 연습 대화는 지웠어요.");
+  if(STATE==="actions")ANS.actsSheet(null,o);
+  if(STATE==="sentence")ANS.sentSheet(null,APP.DATA.answer[2][0]);
+});
+</script>
+</body>
+</html>
