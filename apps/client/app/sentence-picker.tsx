@@ -38,7 +38,7 @@ export function SentencePicker() {
         {sentences.map((sentence) => (
           <li
             key={sentence.id}
-            className="flex items-center gap-3 rounded-lg border border-zinc-200 px-4 py-3"
+            className="flex items-center gap-3 rounded-lg border border-line px-4 py-3"
           >
             <Checkbox
               id={sentence.id}
@@ -51,10 +51,10 @@ export function SentencePicker() {
       </ul>
       {/* 내 답변 미리보기 */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-zinc-500">내 답변 미리보기</h2>
-        <div className="rounded-lg bg-zinc-50 px-4 py-3">
+        <h2 className="text-sm font-medium text-fg-mute">내 답변 미리보기</h2>
+        <div className="rounded-lg bg-surface-faint px-4 py-3">
           {previewSentences.length === 0 ? (
-            <p className="text-zinc-500">남길 문장을 하나 이상 골라주세요</p>
+            <p className="text-fg-mute">남길 문장을 하나 이상 골라주세요</p>
           ) : (
             previewSentences.map((s) => <p key={s.id}>{s.text}</p>)
           )}
@@ -62,8 +62,8 @@ export function SentencePicker() {
       </section>
       {/* 기존답변 */}
       <section className="flex flex-col gap2">
-        <h2 className="text-sm font-medium text-zinc-500">기존답변</h2>
-        <p className="rounded-lg border border-dashed border-zinc-500 px-4 py-3">{savedAnswer}</p>
+        <h2 className="text-sm font-medium text-fg-mute">기존답변</h2>
+        <p className="rounded-lg border border-dashed border-input-line px-4 py-3">{savedAnswer}</p>
       </section>
     </div>
   )

@@ -14,3 +14,6 @@ apps/backend/drizzle/
 
 # 설계 원본 복사본 — 원본 그대로 둔다 (scripts/harness/sync-design.sh)
 docs/design/
+
+# 설계 tokens.css를 그대로 옮긴 파일 — 글자 그대로 비교한다(apps/client/lib/tokens.test.ts)
+apps/client/app/tokens.css

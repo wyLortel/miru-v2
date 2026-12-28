@@ -1,130 +1,200 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './tokens.css';
 
+/* 다크 모드는 1차 범위 밖(키트 DK-02). 부품에 남은 `dark:`가 OS 설정(prefers-color-scheme)으로 켜지지 않게,
+   `.dark` 조상이 있을 때만 켜지도록 묶어 둔다 — 화면 어디에도 `.dark`를 두지 않는다. */
 @custom-variant dark (&:is(.dark *));
 
+/* 손글씨 제목 글꼴 — 나눔손글씨 펜(SIL OFL, app/fonts/OFL.txt)에서 쓰는 글자만 잘라 직접 호스팅(키트 2절 R8).
+   OFL 3조: 잘라 낸 수정본은 예약 이름(Nanum…)을 못 쓴다 → 이름은 "MIRU Hand"(scripts/fonts/subset-hw.py).
+   글자를 더하려면 fonts/hw-text.txt에 쓰고 스크립트를 다시 돌린다.
+   상대 경로라 Next가 _next/static/media/에 해시 이름으로 내보낸다 → 캐시된다(/fonts/면 no-store라 매번 깜빡임).
+   못 불러오면 키트 글꼴로 보인다(swap). 30px 이상 큰 글자에만 쓴다(R1). */
+@font-face {
+  font-family: 'MIRU Hand';
+  src: url('./fonts/miru-hand-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Tailwind 이름 ↔ MIRU 토큰. 화면 코드는 이 이름(bg-primary, text-fg-3, rounded-card …)만 쓴다. */
 @theme inline {
+  --font-sans: var(--font);
+  --font-heading: var(--font);
+  --font-mono: var(--font-mono);
+  --font-hw: var(--font-hw);
+  --font-jp: var(--font-jp);
+
+  /* shadcn 부품이 쓰는 이름 */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* MIRU 역할 이름 (키트 1절) */
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-fg-mute: var(--fg-mute);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-input-line: var(--c-input-line);
+  --color-surface-muted: var(--bg-muted);
+  --color-surface-faint: var(--c-gray-25);
+  --color-primary-50: var(--c-primary-50);
+  --color-primary-100: var(--c-primary-100);
+  --color-primary-200: var(--c-primary-200);
+  --color-primary-600: var(--c-primary-600);
+  --color-primary-700: var(--c-primary-700);
+  --color-primary-800: var(--c-primary-800);
+  --color-success: var(--c-success);
+  --color-success-bg: var(--c-success-bg);
+  --color-warning: var(--c-warning);
+  --color-warning-bg: var(--c-warning-bg);
+  --color-danger: var(--c-danger);
+  --color-danger-bg: var(--c-danger-bg);
+  --color-danger-ink: var(--c-danger-ink);
+  /* 꺼진 버튼·칩: 바탕 gray-100 + 글자 gray-400(키트 app.css .btn:disabled, 대비 예외). gray-50 위 fg-mute는 DK-02 금지 */
+  --color-disabled-bg: var(--c-gray-100);
+  --color-disabled-fg: var(--c-gray-400);
+  --color-info: var(--c-info);
+  --color-info-bg: var(--c-info-bg);
+
+  /* 글자 크기 (키트 2절, rem — 글꼴 120%에서 같이 커짐) */
+  --text-fs-12: var(--fs-12);
+  --text-fs-13: var(--fs-13);
+  --text-fs-14: var(--fs-14);
+  --text-fs-15: var(--fs-15);
+  --text-fs-16: var(--fs-16);
+  --text-fs-17: var(--fs-17);
+  --text-fs-18: var(--fs-18);
+  --text-fs-20: var(--fs-20);
+  --text-fs-24: var(--fs-24);
+  --text-fs-28: var(--fs-28);
+  --text-fs-30: var(--fs-30);
+
+  /* 모서리 (키트 3절): shadcn은 버튼·입력에 lg, 카드에 xl을 쓴다 → 버튼·입력 8, 카드 16 */
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-md);
+  --radius-xl: var(--r-xl);
+  --radius-2xl: var(--r-xl);
+  --radius-3xl: var(--r-pill);
+  --radius-4xl: var(--r-pill);
+  --radius-field: var(--r-md);
+  --radius-banner: var(--r-lg);
+  --radius-card: var(--r-xl);
+
+  --shadow-card: var(--sh-1);
+  --shadow-float: var(--sh-2);
+  --shadow-modal: var(--sh-3);
+
+  --ease-out: var(--ease-out);
+  --ease-in: var(--ease-in);
 }
 
+/* shadcn 변수 → MIRU 토큰 (값을 직접 쓰지 않는다 — lib/tokens.test.ts) */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: var(--bg-page);
+  --foreground: var(--fg);
+  --card: var(--bg-surface);
+  --card-foreground: var(--fg);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--fg);
+  --primary: var(--c-primary-600);
+  --primary-foreground: var(--c-white);
+  --secondary: var(--c-primary-50);
+  --secondary-foreground: var(--c-primary-700);
+  --muted: var(--bg-muted);
+  --muted-foreground: var(--fg-3);
+  --accent: var(--c-primary-50);
+  --accent-foreground: var(--c-primary-700);
+  --destructive: var(--c-danger);
+  --border: var(--line);
+  --input: var(--c-input-line);
+  --ring: var(--focus);
+  --chart-1: var(--c-primary-600);
+  --chart-2: var(--c-primary-700);
+  --chart-3: var(--c-primary-200);
+  --chart-4: var(--c-gray-500);
+  --chart-5: var(--c-gray-300);
+  --radius: var(--r-md);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    /* 키트 2절: 긴 영어·주소도 줄바꿈, 가로 스크롤 없음 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
+  body {
+    @apply bg-background text-foreground;
+    font-size: var(--fs-15);
+    line-height: var(--lh-body);
+  }
+  /* 모바일 본문·입력 16(아이폰 확대 방지) — 키트 2절 */
+  @media (width < 48rem) {
+    body {
+      font-size: var(--fs-16);
+    }
+  }
+  /* 키트 3절: 포커스는 3px 파랑 실선 + 2px 띄움 */
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  /* 움직임 줄이기면 Tailwind·tw-animate 움직임도 끈다(D-039) */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* 0ms면 transitionend가 오지 않아 끝을 기다리는 창이 안 닫힐 수 있다 → 0.01ms */
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* 손글씨 제목·라벨 (키트 2절 크기, R1 30px 이상만) */
+@utility hw-title {
+  font-family: var(--font-hw);
+  font-weight: var(--fw-regular);
+  letter-spacing: 0;
+  line-height: var(--lh-tight);
+  font-size: clamp(2.75rem, 2.2rem + 1.4vw, 3.25rem);
+}
+@utility hw-label {
+  font-family: var(--font-hw);
+  font-weight: var(--fw-regular);
+  letter-spacing: 0;
+  line-height: var(--lh-tight);
+  font-size: 2.125rem;
 }
