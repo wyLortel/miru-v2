@@ -1,0 +1,116 @@
+// pr-risk 분류 시험 — `node scripts/harness/test/pr-risk.test.mjs`
+// 임시 git 저장소에 기준 커밋을 만들고, 경우마다 브랜치에서 한 가지를 바꿔 등급(must/skim/auto)을 본다.
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const script = join(dirname(fileURLToPath(import.meta.url)), '../pr-risk.mjs')
+const repo = mkdtempSync(join(tmpdir(), 'pr-risk-'))
+const git = (...a) =>
+  execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+const put = (p, text) => {
+  mkdirSync(dirname(join(repo, p)), { recursive: true })
+  writeFileSync(join(repo, p), text)
+}
+
+git('init', '-q', '-b', 'main')
+git('config', 'user.email', 't@t')
+git('config', 'user.name', 't')
+put('apps/backend/src/me.ts', "app.get('/me', requireSession, (c) => c.json({ ok: true }))\n")
+put('apps/backend/test/me.test.ts', "it('x', () => {})\n")
+put('apps/client/app/page.tsx', 'export default () => <div>hi</div>\n')
+put('docs/notes.md', '# notes\n')
+git('add', '-A')
+git('commit', '-qm', 'base')
+
+const tierOf = (name, change) => {
+  git('checkout', '-q', '-B', name, 'main')
+  change()
+  git('add', '-A')
+  git('commit', '-qm', name, '--allow-empty')
+  const out = execFileSync('node', [script, '--base', 'main'], { cwd: repo, encoding: 'utf8' })
+  return out.match(/::tier::(\w+)/)[1]
+}
+
+const cases = [
+  [
+    '화면 모양만 바꾸면 auto',
+    () => put('apps/client/app/page.tsx', 'export default () => <p>hi</p>\n'),
+    'auto',
+  ],
+  ['문서만 바꾸면 auto', () => put('docs/notes.md', '# notes 2\n'), 'auto'],
+  ['테스트 추가는 auto', () => put('apps/backend/test/new.test.ts', "it('y', () => {})\n"), 'auto'],
+  [
+    '서버 로직은 skim',
+    () => put('apps/backend/src/talk/talk.service.ts', 'export const a = 1\n'),
+    'skim',
+  ],
+  [
+    '마이그레이션은 must',
+    () => put('apps/backend/drizzle/0002_x.sql', 'CREATE TABLE t(a);\n'),
+    'must',
+  ],
+  [
+    'vitest 설정 변경은 must',
+    () => put('apps/backend/vitest.config.ts', 'export default {}\n'),
+    'must',
+  ],
+  [
+    'talk/repo.ts는 must',
+    () => put('apps/backend/src/talk/repo.ts', 'export const r = 1\n'),
+    'must',
+  ],
+  ['review-policy 변경은 must', () => put('docs/review-policy.md', '# 바꿈\n'), 'must'],
+  [
+    'requireSession 줄 삭제는 must',
+    () => put('apps/backend/src/me.ts', "app.get('/me', (c) => c.json({ ok: true }))\n"),
+    'must',
+  ],
+  [
+    '테스트 파일 이름 바꾸기는 must',
+    () => git('mv', 'apps/backend/test/me.test.ts', 'apps/backend/test/me.test.ts.off'),
+    'must',
+  ],
+  [
+    '화면에서 localStorage 쓰기는 must',
+    () => put('apps/client/app/page.tsx', "localStorage.setItem('d', t)\n"),
+    'must',
+  ],
+  [
+    '화면에서 외부 스크립트는 must',
+    () => put('apps/client/app/page.tsx', '<Script src="https://x.io/a.js" />\n'),
+    'must',
+  ],
+  [
+    '응답 json의 userId는 must 아님',
+    () => put('apps/backend/src/x.ts', 'return c.json({ userId: session.userId })\n'),
+    'skim',
+  ],
+  [
+    '요청에서 userId를 꺼내면 must',
+    () => put('apps/backend/src/x.ts', 'const { userId } = await c.req.json()\n'),
+    'must',
+  ],
+  [
+    '고정 문구 로그는 must 아님',
+    () => put('apps/backend/src/x.ts', "log('message sent')\n"),
+    'skim',
+  ],
+  [
+    '변수 글을 로그에 넣으면 must',
+    () => put('apps/backend/src/x.ts', 'console.log(draft.text)\n'),
+    'must',
+  ],
+]
+
+let fail = 0
+for (const [name, change, want] of cases) {
+  const got = tierOf(`c${cases.findIndex((c) => c[0] === name)}`, change)
+  const ok = got === want
+  if (!ok) fail++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${got}, 기대 ${want})`)
+}
+rmSync(repo, { recursive: true, force: true })
+process.exit(fail ? 1 : 0)

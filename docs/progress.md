@@ -12,6 +12,13 @@
 > - 물을 것:
 > ```
 
+## 2026-12-28 · 하네스 후속 · 다른 컴퓨터에서도 일하기 + 리뷰 반영
+
+- 한 것: 이슈 55개에 "📎 설계 원본 발췌" 댓글(그 이슈가 읽을 원본 절을 그대로). AGENTS.md·miru-task·세션 시작 훅이 `.design/` 대신 발췌 댓글을 먼저 읽게. 독립 리뷰(#158 사후)가 찾은 훅 우회 22가지를 막고 시험으로 고정. pr-risk 빈틈·오탐을 고치고 시험 16개.
+- 상태: PR (chore/harness-followup → dev)
+- 다음: 순서표 #157
+- 물을 것: 노트북 Cloudflare 로그인 유지 여부, AI가 PR을 합쳐도 되는지, repo 파일 이름 `*.repo.ts` 고정, 디자인 시안 속 이름 공개
+
 ## 2026-12-28 · 하네스 구축
 
 - 한 것: AGENTS.md/CLAUDE.md(지도), docs/(핵심 믿음·불변조건·아키텍처·결정·디자인 시스템·작업 흐름), docs/design/(시안 HTML·상태별 캡처 79장·원래 프로토타입·토큰), .claude/(스킬 miru-task·miru-screen, 에이전트 invariant-reviewer·screen-evaluator, 훅 5개), 경계 lint 규칙, harness:check·harness:screen·harness:test.

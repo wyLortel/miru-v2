@@ -19,7 +19,7 @@ description: MIRU GitHub 이슈 하나를 계획 → 테스트 먼저 → 구현
 ## 1. 읽기 (코드 쓰기 전, 순서대로)
 
 1. `gh issue view <N>` — 목표, 왜, 설계 근거, 완료 조건, 범위 밖.
-2. "설계 근거"에 적힌 `.design/...` 원본 **그 절만** 연다. 거기서 가리키는 BR·DC·API·SC도 연다.
+2. `gh issue view <N> --comments`로 댓글 **"📎 설계 원본 발췌"**를 읽는다 — 이 이슈가 읽어야 할 원본 절이 다 들어 있다(다른 컴퓨터에서도 됨). `.design/` 링크가 있는 노트북이면 발췌가 가리키는 BR·DC·API·SC를 원본에서 더 찾아볼 수 있다.
    - 문서끼리 다르면 맨 위 "D-0xx 반영" 블록 중 가장 최신이 이긴다.
 3. `docs/invariants.md`에서 이 이슈가 건드리는 I-번호.
 4. 화면 이슈면 `docs/design-system.md` + 시안 `docs/design/app/scXX.html` + 상태별 캡처(`docs/design/README.md` 표).
