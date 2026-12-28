@@ -50,6 +50,9 @@ const CLIENT_UI = /^apps\/client\/(app|_components|components|lib)\/.*\.(tsx|ts|
 const HEX = /#[0-9a-fA-F]{3,8}\b/
 const RAW_COLOR_FN = /\b(rgba?|hsla?|oklch)\(/
 const ARBITRARY_PX = /-\[\d+(\.\d+)?px\]/
+// Tailwind 기본 팔레트(zinc-500, blue-600 …)는 MIRU 토큰이 아니다 → 대비 계산(키트 1-6) 밖의 색이 들어온다
+const TW_PALETTE =
+  /\b(?:bg|text|border|ring|outline|fill|stroke|from|to|via|divide|placeholder|decoration|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/
 
 if (run('tokens')) {
   for (const file of files) {
@@ -69,6 +72,13 @@ if (run('tokens')) {
         )
       } else if (RAW_COLOR_FN.test(code)) {
         report('tokens', file, n, 'rgb()/oklch() 색을 직접 썼다 → 토큰을 쓴다')
+      } else if (TW_PALETTE.test(code)) {
+        report(
+          'tokens',
+          file,
+          n,
+          'Tailwind 기본 팔레트 색(zinc-500 등)을 썼다 → MIRU 이름(text-fg-3, bg-surface-muted, border-line …, globals.css @theme)을 쓴다',
+        )
       } else if (ARBITRARY_PX.test(code)) {
         report(
           'tokens',

@@ -7,13 +7,14 @@
    `.dark` 조상이 있을 때만 켜지도록 묶어 둔다 — 화면 어디에도 `.dark`를 두지 않는다. */
 @custom-variant dark (&:is(.dark *));
 
-/* 손글씨 제목 글꼴 — 나눔손글씨 펜(SIL OFL, public/fonts/OFL.txt)에서 쓰는 글자만 잘라 직접 호스팅(키트 2절 R8).
+/* 손글씨 제목 글꼴 — 나눔손글씨 펜(SIL OFL, app/fonts/OFL.txt)에서 쓰는 글자만 잘라 직접 호스팅(키트 2절 R8).
    OFL 3조: 잘라 낸 수정본은 예약 이름(Nanum…)을 못 쓴다 → 이름은 "MIRU Hand"(scripts/fonts/subset-hw.py).
    글자를 더하려면 fonts/hw-text.txt에 쓰고 스크립트를 다시 돌린다.
+   상대 경로라 Next가 _next/static/media/에 해시 이름으로 내보낸다 → 캐시된다(/fonts/면 no-store라 매번 깜빡임).
    못 불러오면 키트 글꼴로 보인다(swap). 30px 이상 큰 글자에만 쓴다(R1). */
 @font-face {
   font-family: 'MIRU Hand';
-  src: url('/fonts/miru-hand-subset.woff2') format('woff2');
+  src: url('./fonts/miru-hand-subset.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -74,6 +75,10 @@
   --color-warning-bg: var(--c-warning-bg);
   --color-danger: var(--c-danger);
   --color-danger-bg: var(--c-danger-bg);
+  --color-danger-ink: var(--c-danger-ink);
+  /* 꺼진 버튼·칩: 바탕 gray-100 + 글자 gray-400(키트 app.css .btn:disabled, 대비 예외). gray-50 위 fg-mute는 DK-02 금지 */
+  --color-disabled-bg: var(--c-gray-100);
+  --color-disabled-fg: var(--c-gray-400);
   --color-info: var(--c-info);
   --color-info-bg: var(--c-info-bg);
 
@@ -169,9 +174,10 @@
     *,
     *::before,
     *::after {
-      animation-duration: 0ms !important;
+      /* 0ms면 transitionend가 오지 않아 끝을 기다리는 창이 안 닫힐 수 있다 → 0.01ms */
+      animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0ms !important;
+      transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
   }

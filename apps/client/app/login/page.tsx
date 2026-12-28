@@ -9,9 +9,7 @@ export default function LoginPage() {
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 px-6 py-24">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">MIRU 시작하기</h1>
-        <p className="text-zinc-600">
-          Google 계정으로 로그인하면 내가 쓴 글을 이어서 볼 수 있어요.
-        </p>
+        <p className="text-fg-3">Google 계정으로 로그인하면 내가 쓴 글을 이어서 볼 수 있어요.</p>
       </header>
 
       <Suspense fallback={null}>

@@ -7,7 +7,8 @@
 필요: pip install fonttools brotli
 
 OFL 3조: 수정본(서브셋)은 예약 글꼴 이름(Nanum…)을 쓸 수 없다 → 글꼴 안 이름을 "MIRU Hand"로 바꾼다.
-만드는 것: apps/client/public/fonts/miru-hand-subset.woff2, apps/client/fonts/hw-glyphs.txt(실제로 든 글자)
+만드는 것: apps/client/app/fonts/miru-hand-subset.woff2(Next가 _next/static/media로 내보내 캐시됨),
+         apps/client/fonts/hw-glyphs.txt(1줄: woff2 sha256, 2줄: 실제로 든 글자 — 시험이 둘 다 본다)
 """
 import hashlib
 import sys
@@ -48,13 +49,14 @@ for nid, value in {1: FAMILY, 2: "Regular", 3: f"{FAMILY} Regular subset", 4: f"
     name.setName(value, nid, 3, 1, 0x409)
     name.setName(value, nid, 1, 0, 0)
 
-out = CLIENT / "public/fonts/miru-hand-subset.woff2"
+out = CLIENT / "app/fonts/miru-hand-subset.woff2"
 out.parent.mkdir(parents=True, exist_ok=True)
 font.flavor = "woff2"
 font.save(out)
 
 covered = "".join(sorted(chr(c) for c in font.getBestCmap()))
-(CLIENT / "fonts/hw-glyphs.txt").write_text(covered.strip() + "\n", encoding="utf-8")
+digest = hashlib.sha256(out.read_bytes()).hexdigest()
+(CLIENT / "fonts/hw-glyphs.txt").write_text(f"sha256:{digest}\n{covered.strip()}\n", encoding="utf-8")
 missing = [c for c in chars if c.strip() and c not in covered]
 print(f"{out.relative_to(ROOT)} {out.stat().st_size} bytes, 글자 {len(covered)}개")
 if missing:

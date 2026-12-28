@@ -10,7 +10,7 @@ export function PrivateMemo() {
   const [text, setText] = useState('')
   return (
     <section className="flex flex-col gap-2">
-      <label htmlFor="private-memo" className="text-sm font-medium text-zinc-500">
+      <label htmlFor="private-memo" className="text-sm font-medium text-fg-mute">
         가상 메모 (저장되지 않아요)
       </label>
       <Textarea

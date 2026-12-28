@@ -1,5 +1,6 @@
 // 디자인 토큰 시험 (#103) — 토큰 한 벌(DK-01)이 설계와 어긋나지 않게 고정한다.
-import { readFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -71,14 +72,34 @@ describe('디자인 토큰', () => {
   })
 
   it('손글씨 서브셋에 hw-text.txt의 모든 글자가 들어 있다', () => {
-    const font = join(client, 'public/fonts/miru-hand-subset.woff2')
-    expect(existsSync(font)).toBe(true)
+    // hw-glyphs.txt 1줄은 woff2의 sha256 — 글꼴 파일만 바뀌고 목록이 그대로면 여기서 걸린다
+    const [hashLine, covered] = read('fonts/hw-glyphs.txt').trim().split('\n')
+    const woff2 = readFileSync(join(client, 'app/fonts/miru-hand-subset.woff2'))
+    expect(hashLine).toBe(`sha256:${createHash('sha256').update(woff2).digest('hex')}`)
     const text = read('fonts/hw-text.txt')
       .split('\n')
       .filter((l) => !l.startsWith('#'))
       .join('')
-    const chars = [...new Set(text.replace(/\s/g, ''))].join('')
-    const covered = read('fonts/hw-glyphs.txt').trim()
-    for (const ch of chars) expect(covered, ch).toContain(ch)
+    for (const ch of new Set(text.replace(/\s/g, ''))) expect(covered, ch).toContain(ch)
+  })
+
+  it('손글씨 글꼴은 상대 경로로 불러 _next/static으로 나간다(캐시됨)', () => {
+    expect(globals).toContain("url('./fonts/miru-hand-subset.woff2')")
+    expect(globals).not.toMatch(/url\(['"]?\/fonts\//)
+  })
+
+  it('움직임 줄이기면 전역으로 animation·transition을 끈다', () => {
+    const block =
+      globals.match(/prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n {2}\}/)?.[1] ?? ''
+    expect(block).toMatch(/animation-duration:\s*0\.01ms\s*!important/)
+    expect(block).toMatch(/transition-duration:\s*0\.01ms\s*!important/)
+  })
+
+  it('부품에 흐린 포커스 링·불투명도 글자가 없다', () => {
+    // ring-ring/50은 흰 위 약 2.2(3:1 미달), text-foreground/60은 약 4.49(DK-02 미달)
+    for (const f of readdirSync(join(client, 'components/ui'))) {
+      const code = read(`components/ui/${f}`)
+      expect(code, f).not.toMatch(/ring-ring\/50|text-foreground\/\d+/)
+    }
   })
 })

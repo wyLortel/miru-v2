@@ -48,3 +48,11 @@
 - 2026-12-28 다크 모드: `.dark` 변수를 지우고 `@custom-variant dark (&:is(.dark *))`만 남김 — 부품에 남은 `dark:`가 OS 다크 설정으로 켜지지 않게(Tailwind v4 기본은 prefers-color-scheme).
 - 2026-12-28 손글씨 서브셋은 시안 제목 글자 56자(12KB). 새 손글씨 제목은 `fonts/hw-text.txt`에 더하고 `scripts/fonts/subset-hw.py` 다시 — 빠진 글자는 시험이 잡는다.
 - 2026-12-28 캡처 비교: Storybook `Design/Tokens` ↔ `docs/design/kit.html` (1280·375). 주 버튼 rgb(63,91,216)·8px·40px(모바일 44), 입력 #868b97·8px, 카드 16px, 손글씨 글꼴 로드 확인, 375 가로 넘침 0.
+- 2026-12-28 (화면 평가 [1]) `cn`이 `text-fs-15`를 글자 **색**으로 보고 `text-primary-foreground`를 지움 → 주 버튼 글자 대비 2.96. `lib/cn.ts`(`createCn`)에 크기·모서리·그림자 이름을 알려 주고 모든 부품이 그것을 쓴다. 시험 `lib/cn.test.ts`.
+- 2026-12-28 (화면 평가 [2]) 도움 칩은 Badge가 아니라 Button `variant="chip"`(36, 모바일 44, pill, fg-2, line-strong). Badge는 상태 꼬리표(24·13px·600).
+- 2026-12-28 (화면 평가 [5]·리뷰 [1]) 꺼진 버튼 gray-100 바탕 + gray-400 글자(DK-02 금지 조합 제거). `aria-disabled`면 Enter·Space·클릭 모두 막음(`lib/aria-disabled.ts`).
+- 2026-12-28 (화면 평가 [6]·[7]·[8]·[9]) 버튼 줄바꿈 허용 + min-h, 카드 테두리·그림자·여백 24(모바일 16)·15px, 입력 min-h 44·자리 글자 fg-mute, 위험 hover danger-ink.
+- 2026-12-28 (리뷰 [2]·[4]) checkbox·tabs·badge·scroll-area의 흐린 포커스 링(ring-ring/50, 약 2.2:1)을 빼고 전역 :focus-visible 하나로. 탭 `text-foreground/60`(4.49) → fg-mute. 시험이 다시 들어오는 것을 막음.
+- 2026-12-28 (리뷰 [3]) 손글씨 글꼴을 `app/fonts/`로 옮겨 상대 경로 → `_next/static/media/`(캐시됨). `/fonts/`는 no-store라 매번 깜빡였음.
+- 2026-12-28 (리뷰 [5]·[6]) 움직임 줄이기 전역 0.01ms(0ms면 transitionend가 안 옴), woff2 sha256을 hw-glyphs.txt에 적어 시험이 파일까지 봄.
+- 2026-12-28 Tailwind 기본 팔레트(zinc-500 등)를 harness tokens 검사가 막음 — 데모 화면의 zinc를 토큰으로 바꿈. `lang="ko"`.

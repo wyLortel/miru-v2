@@ -112,10 +112,28 @@ function Sheet() {
           <Button variant="destructive">탈퇴하기</Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">기억이 안 나요</Badge>
-          <Badge variant="outline">다르게 물어봐요</Badge>
-          <Badge variant="outline">넘길게요</Badge>
+          <Button variant="chip" size="chip">
+            기억이 안 나요
+          </Button>
+          <Button variant="chip" size="chip">
+            다르게 물어봐요
+          </Button>
+          <Button variant="chip" size="chip" aria-disabled>
+            넘길게요
+          </Button>
+          <Button variant="chip" size="chip">
+            그만할게요
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">시작 전</Badge>
           <Badge variant="secondary">저장됨</Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button aria-disabled>고른 0문장 저장하기</Button>
+          <Button variant="outline" className="max-w-40">
+            탈퇴하고 모두 지우기 전에 한 번 더 확인하기
+          </Button>
         </div>
         <div className="grid max-w-(--content) gap-3">
           <Input placeholder="한 줄 입력" aria-label="한 줄 입력" />

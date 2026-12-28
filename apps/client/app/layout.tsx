@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // 글꼴: 시스템 글꼴만(키트 2절 — 웹폰트 내려받기 없음). 손글씨 제목 글꼴은 globals.css의 @font-face 하나.
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="ko" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
       </body>

@@ -174,7 +174,7 @@ function GateMessage({ phase, guard: g }: { phase: string; guard: AuthGuard }) {
   return (
     <main
       aria-live="polite"
-      className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 px-6 py-16 text-zinc-600"
+      className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 px-6 py-16 text-fg-3"
     >
       {content}
     </main>
