@@ -28,8 +28,8 @@
     "required": ["MIRU_DEMO_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
   },
   "vars": {
-    //현재 어플리케이션 실행 환경
-    "APP_ENV": "development",
+    // 로컬 dev 명령에서만 개발 모드를 켠다. 이 기본 구성은 운영 DB에 연결하지 않는다.
+    "APP_ENV": "production",
     //실제 ai와 가짜 ai를 구분하기 위한 설정
     "AI_MODE": "mock",
     //로컬 개발용 구글 로그인 복귀 주소 (비밀값 아님)
