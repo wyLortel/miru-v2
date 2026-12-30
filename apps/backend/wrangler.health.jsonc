@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "miru-backend-staging",
+  "main": "src/staging-health.ts",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_ENV": "staging",
+    "AI_MODE": "mock",
+  },
+}

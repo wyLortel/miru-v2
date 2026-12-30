@@ -39,18 +39,36 @@ jobs:
       #체크아웃은 액션 저장소 이름 v6는 그버전
       #이코드는 실행 대상 커밋의 코드를 작업 공간에 가져옴
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           #PR 위험도(pr-risk)가 대상 브랜치와 비교하려면 기록이 필요함
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check commits for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          curl --fail --silent --show-error --location https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          range=HEAD
+          if git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then range="$BASE..HEAD"; fi
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --log-opts="$range" .
+
+      - name: Review new dependencies
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
 
       #ci에도 pnpm설치
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       #노드 설치
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           #안하면 이전거 다시다운받아야하니 귀찮
@@ -58,7 +76,14 @@ jobs:
 
       #라이브러리 설치
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Check deployment settings
+        working-directory: apps/backend
+        run: node check-deploy.mjs
+
+      - name: Build health-only staging Worker without publishing
+        run: pnpm --filter ./apps/backend exec wrangler deploy --config wrangler.health.jsonc --dry-run
 
       #클라우드 워커 타입생성
       - name: Generate Workers types

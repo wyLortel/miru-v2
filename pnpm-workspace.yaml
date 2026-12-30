@@ -8,3 +8,6 @@ allowBuilds:
   workerd: true
   sharp: false
   unrs-resolver: false
+# drizzle-kit의 구형 로더도 수정된 esbuild를 사용한다.
+overrides:
+  '@esbuild-kit/core-utils@3.3.2>esbuild': 0.25.12
