@@ -91,6 +91,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
 
     // 2. 학생이 계정 선택 화면에서 취소한 경우 (?error=access_denied 등)
     if (c.req.query('error')) {
+      c.set('result', 'GOOGLE_CANCELLED')
       return c.redirect('/login?error=google_cancelled')
     }
 
@@ -98,6 +99,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     const code = c.req.query('code')
     const state = c.req.query('state')
     if (!code || !state || !savedState || !codeVerifier || !savedNonce || state !== savedState) {
+      c.set('result', 'GOOGLE_INVALID_STATE')
       return c.redirect('/login?error=google_invalid_state')
     }
 
@@ -141,6 +143,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
       .where(eq(users.googleSub, googleSub))
       .get()
     if (!user) {
+      c.set('result', 'GOOGLE_USER_MISSING')
       return c.redirect('/login?error=google_verification_failed')
     }
 

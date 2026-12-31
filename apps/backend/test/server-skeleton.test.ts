@@ -61,10 +61,15 @@ type ErrorBody = { error: { code: string; message: string; request_id: string; f
 
 // 시험에서만 쓰는 경로를 진짜 미들웨어 아래에 붙인 앱
 const testApp = createApp((api) => {
-  api.get('/test/boom', () => {
-    // 학생 글을 되비춘 AI 답을 JSON으로 읽다 실패한 경우(모듈9 L3)
-    JSON.parse(CANARY)
+  // 학생 글을 되비춘 AI 답을 JSON으로 읽다 실패한 경우(모듈9 L3) — V8 메시지에 받은 글이 들어감
+  api.get('/test/boom', (c) => c.json(JSON.parse(CANARY)))
+  // SQL과 학생 글이 메시지에 든 오류(D1 오류를 그대로 던진 경우)
+  api.get('/test/boom-sql', () => {
     throw new Error(`SELECT * FROM talks WHERE text = '${CANARY}'`)
+  })
+  // 표준이 아닌 오류 이름 — 이름도 보낸 쪽 글일 수 있다
+  api.get('/test/boom-named', () => {
+    throw Object.assign(new Error('x'), { name: CANARY })
   })
   api.post('/test/echo', validateJson(z.object({ text: z.string() }).strict()), (c) =>
     c.json({ ok: true }),
@@ -92,6 +97,9 @@ describe('경로 목록 (BR-113)', () => {
 
     expect(registered.size).toBeGreaterThan(0)
     expect([...registered].filter((r) => !allowed.has(r))).toEqual([])
+
+    // .all()·.use(경로, 처리 함수)도 ALL로 등록된다 → 미들웨어 자리('/*') 말고는 없어야 한다(리뷰 [2])
+    expect(app.routes.filter((r) => r.method === 'ALL' && r.path !== '/*')).toEqual([])
   })
 
   it('[AC-1.2] 목록에 없는 경로는 404이고 본문에 경로 정보가 없다', async () => {
@@ -138,19 +146,34 @@ describe('경로 목록 (BR-113)', () => {
 describe('오류 응답 (5-4, BR-514)', () => {
   it('[AC-2.1] 오류 응답에 요청 번호가 있고 스택·SQL이 없다', async () => {
     captureConsole()
-    const res = await testApp.request('/api/v2/test/boom', {}, env)
-    const text = await res.text()
-    const body = JSON.parse(text) as ErrorBody
+    for (const path of ['/api/v2/test/boom', '/api/v2/test/boom-sql', '/api/v2/test/boom-named']) {
+      const res = await testApp.request(path, {}, env)
+      const text = await res.text()
+      const body = JSON.parse(text) as ErrorBody
 
-    expect(res.status).toBe(500)
-    expect(Object.keys(body)).toEqual(['error'])
-    expect(Object.keys(body.error).sort()).toEqual(['code', 'message', 'request_id'])
-    expect(body.error.code).toBe('INTERNAL')
-    expect(body.error.request_id).toMatch(/^r_[0-9a-f]{16}$/)
-    for (const leak of [CANARY, '카나리', 'SELECT', 'talks', 'SyntaxError', 'JSON']) {
-      expect(text).not.toContain(leak)
+      expect(res.status, path).toBe(500)
+      expect(Object.keys(body)).toEqual(['error'])
+      expect(Object.keys(body.error).sort()).toEqual(['code', 'message', 'request_id'])
+      expect(body.error.code).toBe('INTERNAL')
+      expect(body.error.request_id).toMatch(/^r_[0-9a-f]{16}$/)
+      for (const leak of [CANARY, '카나리', 'SELECT', 'talks', 'SyntaxError', 'JSON']) {
+        expect(text, path).not.toContain(leak)
+      }
+      expect(text).not.toMatch(/\bat\s.+:\d+/) // 스택 줄
     }
-    expect(text).not.toMatch(/\bat\s.+:\d+/) // 스택 줄
+  })
+
+  it('[AC-5.3] 잡히지 않은 오류의 기록에는 결과 코드와 표준 오류 이름만 남는다', async () => {
+    const lines = captureConsole()
+
+    await testApp.request('/api/v2/test/boom', {}, env)
+    await testApp.request('/api/v2/test/boom-named', {}, env)
+
+    expect(lines).toHaveLength(2)
+    const [parsed, named] = lines.map((l) => JSON.parse(l) as Record<string, unknown>)
+    expect(parsed).toMatchObject({ status: 500, result: 'UNCAUGHT', error_name: 'SyntaxError' })
+    expect(named).toMatchObject({ status: 500, result: 'UNCAUGHT', error_name: 'Other' })
+    for (const line of lines) expect(line).not.toContain('카나리')
   })
 
   it('[AC-2.2] 오류 응답에도 Cache-Control: no-store가 있다', async () => {
@@ -252,6 +275,9 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
       expect(res.status, type).toBe(415)
       expect(((await res.json()) as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
     }
+    // 415 요청들은 세션을 읽지 않았다 → 마지막 사용 시각 그대로(리뷰 [1]: 200보다 먼저 본다)
+    expect((await sessionRow(device.token))!.lastUsedAt.getTime()).toBe(before)
+
     const ok = await testApp.request(
       '/api/v2/test/write',
       {
@@ -263,12 +289,12 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
     )
     expect(ok.status).toBe(200) // 매개변수가 붙은 JSON은 통과
 
-    // 415까지의 요청은 세션을 읽지 않았다 → 마지막 200 한 번만 시각을 바꿈
+    // 시험이 시각 변화를 볼 수 있는지: 세션을 읽은 200은 시각을 바꾼다
     expect((await sessionRow(device.token))!.lastUsedAt.getTime()).toBeGreaterThan(before)
   })
 
   it('[AC-3.2] 본문 없는 로그아웃도 JSON 헤더가 없으면 415다', async () => {
-    const { device, before } = await freshDeviceAMinuteLater()
+    const { device } = await freshDeviceAMinuteLater()
     const headers = writeHeaders(device)
     delete headers['content-type']
 
@@ -276,9 +302,8 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
 
     expect(res.status).toBe(415)
     expect(((await res.json()) as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
-    const row = await sessionRow(device.token)
-    expect(row?.revokedAt).toBeNull()
-    expect(row?.lastUsedAt.getTime()).toBe(before)
+    // 로그아웃은 세션을 취소하지 않았다(로그아웃은 원래 마지막 사용 시각을 바꾸지 않아 취소 여부로 본다)
+    expect((await sessionRow(device.token))?.revokedAt).toBeNull()
   })
 
   it('[AC-3.3] 끝난 세션 쿠키를 가져오면 401과 함께 쿠키와 사이트 자료를 지운다', async () => {
@@ -378,6 +403,22 @@ describe('기록 (DC-21, I1)', () => {
       expect(line).not.toContain('u-1')
       expect(line).not.toContain('example.com')
     }
+  })
+
+  it('[AC-5.2] 로그인 실패 리디렉트는 결과 코드가 OK가 아니다', async () => {
+    const lines = captureConsole()
+    const callback = '/api/v2/auth/google/callback'
+
+    const cancelled = await app.request(`${callback}?error=access_denied`, {}, env)
+    const invalid = await app.request(`${callback}?code=c&state=s`, {}, env) // 시작 쿠키 없음
+
+    expect([cancelled.status, invalid.status]).toEqual([302, 302])
+    const results = lines.map((l) => JSON.parse(l) as { result?: string; route?: string })
+    expect(results).toMatchObject([
+      { route: `GET ${callback}`, result: 'GOOGLE_CANCELLED' },
+      { route: `GET ${callback}`, result: 'GOOGLE_INVALID_STATE' },
+    ])
+    for (const line of lines) expect(line).not.toContain('code=') // 쿼리는 남기지 않음
   })
 
   it('[AC-5.2] 요청마다 기록 한 줄이고 경로는 틀 모양만 남는다', async () => {

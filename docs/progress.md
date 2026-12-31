@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2026-12-31 · #105 · 서버 뼈대(요청 번호·같은 404·보안 헤더·쓰기 검사 순서·허락 키 기록)
+
+- 한 것: `createApp` 한 곳에서 requestId → accessLog → securityHeaders → onError → originCheck(403→415) → 라우트. 오류 한 모양 `{error:{code,message,request_id}}`, `notFound()` 하나. `log.ts` 허락 키 + 값 모양 검사, 요청마다 한 줄(경로 틀만). Google `console.error` 3줄 → 결과 코드(eslint-disable 0). Zod strict `validateJson`(422는 칸·규칙 이름만). `/ops/health` 자리(전용 토큰). 경로 목록 시험(34개 + 예외 2). `/`·`/health` 지움. 화면 `apiWrite`는 늘 JSON 헤더. 스펙 `docs/spec/02-server-skeleton.md`.
+- 상태: PR (feat/105-server-skeleton → dev), 🔴. 검증 전부 통과(백엔드 79·화면 35). 독립 리뷰(opus) 지적 6개 고침, 1개 우영 확인.
+- 다음: 순서표 #157.
+- 발견: ① AC 번호가 스펙 파일마다 1부터라 겹친다(스펙 01 AC-3.2 ↔ 02 AC-3.2) — 화면 시험은 `[BR-110]`으로 피함. 스펙 README에 파일 번호를 붙일지(예 `AC-02-3.2`) 정할 것. ② 첫 전체 `pnpm test`에서 시간 초과 2개(다시 돌리면 통과) — 또 나면 원인 보기. ③ `invocation_logs = false`·`redact_query_string`(5-5·모듈9 L-6), 본문 한도 16KB(5-1 7번), 로그아웃 204의 `Clear-Site-Data`(API-03) — 운영·각 이슈에서. ④ 파일 이름 `env.ts`·셸 명령 속 `env`를 비밀값 훅이 막는다(우회 안 함, `app-env.ts`로).
+- 물을 것: PR 꾸러미 2개(쓰기 메서드의 목록 밖 경로가 403·415여도 되나 / I6 같은 404에서 request_id만 달라도 되나).
+
 ## 2026-12-31 · 하네스 · AI 리뷰 강도를 위험도에 맞춤(토큰)
 
 - 한 것: 🔴 opus · 🟡 sonnet 한 번 · 🟢 리뷰어 없음(새 화면만 screen-evaluator). 리뷰어는 받은 검사 결과·캡처를 다시 돌리지 않음(캡처는 마지막 커밋 뒤에 찍은 것만). 이슈 하나 = 세션 하나. CodeRabbit 자동 리뷰 끔. 🟢의 구멍을 pr-risk 규칙으로 메움: 시험 폴더의 기존 파일에서 줄을 지우거나 바꾸면 🟡, 화면에서 주소·이동·동적 링크를 다루면 🟡.
