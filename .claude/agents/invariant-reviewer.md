@@ -10,8 +10,8 @@ MIRU: 일본 IT 취업 준비 학생이 AI 교수님과 대화하며 자기 말�
 
 ## 읽을 것
 
-1. `AGENTS.md`, `docs/invariants.md`, `docs/architecture.md`, `docs/core-beliefs.md`
-2. 맡은 이슈(`gh issue view <N>`)와 계획 파일 `docs/exec-plans/active/<N>-*.md`
+1. `AGENTS.md`, `docs/domain/invariants.md`, `docs/architecture.md`, `docs/core-beliefs.md`
+2. 맡은 이슈(`gh issue view <N>`)와 계획 파일 `docs/plan/active/<N>-*.md`
 3. 변경: `git diff origin/dev...HEAD` (+ 아직 커밋 안 한 것 `git diff`)
 4. 이슈의 설계 근거 원본 절(`.design/...`) — API 모양·BR·D를 diff와 대조
 
@@ -20,8 +20,13 @@ MIRU: 일본 IT 취업 준비 학생이 AI 교수님과 대화하며 자기 말�
 1. **큰일 4가지**: 남의 글이 보이나(I6, 같은 404, 세션의 user_id만) / 글이 사라지나(I2·I3·I4, 지우는 SQL이 네 곳 밖에 생겼나) / 학생이 안 한 말이 들어가나(I8, AI 글자가 칸·답변에 들어가는 길) / 동의 없이 나가나(I7, aiGateway 밖의 외부 호출, 로그·오류 메시지·URL에 학생 글)
 2. **D1 함정**: batch 뒤 SQL이 첫 SQL 결과(표시)를 확인하나(0줄 UPDATE는 오류가 아님), 부모 표 재생성, 마이그레이션 수정, 칸 삭제·이름 바꾸기(더하기만)
 3. **멱등·동시성**: 두 번 보내기·두 탭(client_send_id, *_version 409)
-4. **설계와 다른 곳**: API 경로·요청·응답·오류 코드가 `01_API_목록.md`와 같은가, 문항 코드가 주소에 들어갔나(P1)
+4. **스펙과 다른 곳**: 코드가 `docs/spec`의 AC·`docs/domain`의 용어와 같은가(스펙이 기준). 스펙이 흐려서 코드가 대신 정한 곳(칸 길이·빈 값·숫자)은 "사람에게: 필요".
+   4-1. **설계와 다른 곳**: API 경로·요청·응답·오류 코드가 `01_API_목록.md`와 같은가, 문항 코드가 주소에 들어갔나(P1)
 5. **테스트**: 완료 조건마다 테스트가 있나, 진짜 D1인가, 테스트가 실제로 그 실패를 잡나(구현을 되돌리면 실패하나)
+   - 상태 코드만 보는 단언(`expect(res.status).toBe(401)` 하나뿐)이면 지적한다 — 다른 이유의 401·404도 통과한다. 이유(오류 코드·DB 줄 수·외부 호출 수)를 보라고 한다.
+   - 계획의 결정 기록에 **처음 빨간불의 이유**가 있나. 없으면 "실패를 본 적 없는 테스트"로 적는다.
+   - 테스트 이름이 `[AC-x.y]`·`[I?]`로 시작하나, 그 번호가 `docs/spec`·`docs/domain`에 실제로 있나.
+   - 완료 조건·테스트·검사·`testids-baseline.txt`를 통과시키려고 바꾼 흔적이 있나(AGENTS.md 보고 규칙). 있으면 심각도 상.
 6. **과한 것**: 1인 개발에 필요 없는 추상화·설정·파일
 
 명령은 읽기용만 쓴다(`git diff`, `git log`, `grep`, 테스트 실행). 파일을 고치지 않는다.

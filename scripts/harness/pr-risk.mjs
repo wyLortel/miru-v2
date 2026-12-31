@@ -106,15 +106,11 @@ const PATH_RULES = [
     /^apps\/client\/(lib|_components\/auth|app\/providers)/,
     '화면의 로그인·가리기 로직 — 공용 PC',
   ],
+  ['skim', /^docs\/(design-system\.md|plan\/)/, '디자인 기준·실행 계획 — harness:check의 기준'],
   [
     'skim',
-    /^docs\/(design-system\.md|exec-plans\/)/,
-    '디자인 기준·실행 계획 — harness:check의 기준',
-  ],
-  [
-    'skim',
-    /^docs\/(invariants|core-beliefs|decisions|architecture)\.md$/,
-    '규칙 문서 — 규칙이 바뀌면 모든 PR이 바뀐다',
+    /^docs\/((core-beliefs|architecture|writing-guide)\.md$|(adr|domain|spec)\/)/,
+    '규칙·스펙 문서(adr·domain·spec) — 규칙이 바뀌면 모든 PR이 바뀐다',
   ],
   // 🟢 AI 리뷰 + 자동 검사로 충분
   ['auto', /^apps\/client\//, '화면 모양 — harness:screen·screen-evaluator가 본다'],

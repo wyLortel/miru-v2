@@ -63,6 +63,8 @@ const cases = [
     'must',
   ],
   ['review-policy 변경은 must', () => put('docs/review-policy.md', '# 바꿈\n'), 'must'],
+  ['구현 스펙(docs/spec) 변경은 skim', () => put('docs/spec/01-x.md', '# 스펙\n'), 'skim'],
+  ['불변조건(docs/domain) 변경은 skim', () => put('docs/domain/x.md', '# 규칙\n'), 'skim'],
   [
     'requireSession 줄 삭제는 must',
     () => put('apps/backend/src/me.ts', "app.get('/me', (c) => c.json({ ok: true }))\n"),

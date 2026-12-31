@@ -31,7 +31,7 @@
 ## 큰일 4가지
 
 남의 글이 보인다 / 쓴 글이 사라진다 / 학생이 안 한 말이 들어간다 / 동의 없이 밖으로 나간다.
-→ 막는 방법은 [invariants.md](invariants.md).
+→ 막는 방법은 [domain/invariants.md](domain/invariants.md).
 
 ## 원칙
 

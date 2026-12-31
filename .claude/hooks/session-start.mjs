@@ -23,7 +23,7 @@ const status = sh(['status', '--short'])
 out.push(`바뀐 파일: ${status ? '\n' + status.split('\n').slice(0, 15).join('\n') : '없음'}`)
 out.push(`최근 커밋:\n${sh(['log', '--oneline', '-5'])}`)
 
-const active = join(root, 'docs/exec-plans/active')
+const active = join(root, 'docs/plan/active')
 if (existsSync(active)) {
   const plans = readdirSync(active).filter((f) => f.endsWith('.md'))
   out.push(`진행 중 계획: ${plans.length ? plans.join(', ') : '없음'}`)
