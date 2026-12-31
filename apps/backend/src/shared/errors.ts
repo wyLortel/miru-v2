@@ -1,0 +1,40 @@
+import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+
+// 오류 응답은 여기 한 곳에서만 만든다(01_API_목록 5-4).
+// message는 이 표에서만 고른다 — 오류 메시지·SQL·받은 값은 절대 넣지 않는다(BR-514, I1)
+const ERRORS = {
+  UNAUTHORIZED: [401, '로그인이 끝났어요. 다시 로그인해 주세요.'],
+  FORBIDDEN: [403, '요청을 확인하지 못했어요. 화면을 새로고침해 주세요.'],
+  NOT_FOUND: [404, '찾을 수 없어요.'],
+  UNSUPPORTED_MEDIA_TYPE: [415, '요청을 확인하지 못했어요. 화면을 새로고침해 주세요.'],
+  INVALID_INPUT: [422, '보낸 내용의 모양이 맞지 않아요.'],
+  INTERNAL: [500, '잠시 문제가 생겼어요. 요청 번호를 알려 주세요.'],
+} as const satisfies Record<string, readonly [ContentfulStatusCode, string]>
+
+export type ErrorCode = keyof typeof ERRORS
+
+// 422의 칸 이름 + 규칙 이름(5-4). 받은 값은 넣지 않는다
+export type FieldError = { field: string; rule: string }
+
+// 개인 응답은 브라우저·중간 서버가 저장하지 않게(공용 PC 뒤로 가기)
+// securityHeaders도 붙이지만, createApp 밖에서 쓰여도 빠지지 않게 여기서도 붙인다
+export function noStore(c: Context) {
+  c.header('Cache-Control', 'no-store')
+}
+
+export function errorResponse(c: Context, code: ErrorCode, fields?: FieldError[]) {
+  const [status, message] = ERRORS[code]
+  // 라우트가 먼저 더 자세한 결과 코드를 정했으면 그것을 둔다
+  if (!c.get('result')) c.set('result', code)
+  noStore(c)
+  return c.json(
+    { error: { code, message, request_id: c.get('requestId'), ...(fields && { fields }) } },
+    status,
+  )
+}
+
+// 없는 자료와 남의 자료는 이 한 함수의 같은 404(I6, BR-106, DC-12)
+export function notFound(c: Context) {
+  return errorResponse(c, 'NOT_FOUND')
+}

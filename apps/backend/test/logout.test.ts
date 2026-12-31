@@ -36,8 +36,13 @@ function getMe(cookie: string) {
   return app.request('/api/v2/me', { headers: { cookie } }, env)
 }
 
+// 본문 없는 쓰기도 JSON 헤더를 붙인다(2026-12-28 우영 결정, BR-110 415) — 화면 apiWrite와 같게
 function postLogout(headers: Record<string, string>) {
-  return app.request('/api/v2/logout', { method: 'POST', headers }, env)
+  return app.request(
+    '/api/v2/logout',
+    { method: 'POST', headers: { 'content-type': 'application/json', ...headers } },
+    env,
+  )
 }
 
 async function sessionRow(token: string) {
@@ -238,7 +243,8 @@ describe('가상 저장: 쓰기 요청 보호와 만료', () => {
     const res = await save({ cookie: device.cookie, origin: ORIGIN, [CSRF_HEADER]: device.csrf })
 
     expect(res.status).toBe(401)
-    expect(await res.json()).toEqual({ error: 'unauthorized' })
+    // 5-4 오류 모양(2026-12-31 우영 결정)
+    expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
     expect(hits).toBe(0)
     expect(await currentBody()).toBe(ORIGINAL)
   })
