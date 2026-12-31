@@ -79,7 +79,7 @@ pnpm harness:check    # 토큰·문구·금지 패턴
 자세한 기준: [review-policy.md](review-policy.md).
 
 1. `pnpm harness:pr-risk` → 위험도 🔴 must / 🟡 skim / 🟢 auto (경로·내용 규칙, 기계가 정함, 내리지 않음).
-2. `invariant-reviewer`(모든 PR), 화면이면 `screen-evaluator`. 지적을 고친다.
+2. 등급만큼 리뷰어를 부른다 — 🔴 `invariant-reviewer`(opus) · 🟡 같은 리뷰어(sonnet, 한 번) · 🟢 부르지 않음. 새 화면이면 `screen-evaluator`. 내가 돌린 검사 결과·캡처를 넘겨 다시 돌리지 않게 한다. 지적을 고친다.
 3. **검토 꾸러미**: 리뷰어의 "사람에게 넘길 것" + 고치지 않은 지적 + 확인 못 한 것만, 최대 5개, 예/아니요 질문 + 추천. PR 본문 맨 위.
 4. 🔴는 우영이 바뀐 줄까지, 🟡는 꾸러미만, 🟢는 안 봐도 된다. AI는 어느 등급이든 합치지 않는다(훅이 막음).
 

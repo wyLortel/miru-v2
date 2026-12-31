@@ -37,7 +37,7 @@ pnpm harness:screen --sc SC-XX --url http://localhost:3000/<경로> [--storage .
 - 로그인이 필요한 화면: 한 번 로그인한 브라우저 상태를 `.harness/auth.json`에 저장해 `--storage`로 넘긴다(Playwright `storageState`). `.harness/`는 gitignore.
 - 결과: `✓`가 아니면 고친다. 캡처 `impl-*.png`와 `mock-*.png`를 **Read로 나란히 보고** 다른 점을 목록으로 만든다(배치·간격·글자 크기·색·빠진 요소·문구).
 - 남은 차이는 "일부러 다름(이유)" 또는 "고칠 것"으로 나눠 PR에 적는다.
-- 최종 확인은 `screen-evaluator` 에이전트(만든 쪽과 분리된 눈)에게 맡긴다.
+- **새 화면**(새 `page.tsx`, 또는 시안의 상태를 처음 구현)이면 최종 확인은 `screen-evaluator` 에이전트(만든 쪽과 분리된 눈)에게 맡긴다. 이미 있는 화면의 모양만 고치면 위 검사 ✓로 끝(review-policy "AI 리뷰 강도"). 맡길 때는 마지막 커밋 뒤 찍은 캡처 경로와 커밋 해시를 넘긴다.
 
 ## 4. PR에 붙일 것
 

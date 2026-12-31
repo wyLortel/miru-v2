@@ -4,7 +4,8 @@
 
 - 이슈 하나를 맡으면 `/miru-task <이슈번호>` 스킬로 시작한다.
 - 화면(SC-xx) 작업은 `/miru-screen <SC번호>` 스킬을 함께 쓴다.
-- PR 전에 `invariant-reviewer` 에이전트로 독립 검토를 받는다. 화면이면 `screen-evaluator`도.
+- PR 전에 위험도 등급만큼 독립 검토를 받는다: 🔴 `invariant-reviewer`(opus) · 🟡 `invariant-reviewer`(sonnet 한 번) · 🟢 기계 검사만. 새 화면이면 `screen-evaluator`도. 리뷰어에게 내가 돌린 검사 결과·캡처를 넘겨 다시 돌리지 않게 한다(miru-task 6절).
+- 이슈 하나 = 세션 하나. PR을 올리면 다음 이슈는 새 세션에서(토큰 — 긴 세션은 앞 대화를 매번 다시 읽는다).
 - 설계·결정 자체를 검토할 때는 `miru-review` 스킬(사슬 7칸)을 쓴다.
 - 이슈 10개마다 `/miru-reflect`로 회고한다(두 번 나온 교정 → 검사로, 쓸모없어진 검사 → 빼기 제안).
 - 훅이 막은 명령은 우회하지 않는다. 왜 막혔는지 메시지를 읽고 다른 길을 찾거나 우영에게 묻는다.

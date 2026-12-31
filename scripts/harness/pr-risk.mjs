@@ -3,7 +3,7 @@
 // 왜: 모든 PR을 사람이 줄마다 읽을 수는 없다(1인 개발). 사람의 눈은 "틀리면 비싼 곳"에만 쓴다.
 // 위험도는 LLM이 아니라 이 스크립트가 **결정적으로** 정한다(경로·내용 규칙). AI 리뷰어는 등급을 올릴 수만 있고 내릴 수 없다.
 // 기준과 이유: docs/review-policy.md
-//   must = 🔴 사람이 꼭 본다(그 줄까지)   skim = 🟡 사람은 검토 꾸러미만   auto = 🟢 AI 리뷰 + 자동 검사로 끝
+//   must = 🔴 사람이 꼭 본다(그 줄까지)   skim = 🟡 사람은 검토 꾸러미만   auto = 🟢 자동 검사로 끝(AI 리뷰어 안 부름)
 import { execFileSync } from 'node:child_process'
 
 const argBase = process.argv.indexOf('--base')
@@ -112,7 +112,7 @@ const PATH_RULES = [
     /^docs\/((core-beliefs|architecture|writing-guide)\.md$|(adr|domain|spec)\/)/,
     '규칙·스펙 문서(adr·domain·spec) — 규칙이 바뀌면 모든 PR이 바뀐다',
   ],
-  // 🟢 AI 리뷰 + 자동 검사로 충분
+  // 🟢 자동 검사로 충분(AI 리뷰어 안 부름 — 위험한 내용은 아래 내용 규칙이 등급을 올린다)
   ['auto', /^apps\/client\//, '화면 모양 — harness:screen·screen-evaluator가 본다'],
   ['auto', /^apps\/backend\/test\//, '테스트 추가 — (지우거나 skip하면 아래 내용 규칙이 잡음)'],
   ['auto', /^docs\//, '문서'],
@@ -209,7 +209,27 @@ for (const line of diff.split('\n')) {
         '지키는 장치를 지운 줄(세션·주인·묶음 표시·만료·잠그기·동의) — I2·I6·I7',
         `${cur}: -${line.slice(1).trim().slice(0, 80)}`,
       )
+    // 🟢는 AI 리뷰어를 부르지 않는다(review-policy "AI 리뷰 강도") → 시험 폴더의 기존 파일에서 한 줄이라도 지우거나 바꾸면 눈 하나는 거친다.
+    // 줄 내용으로 고르지 않는다: 여러 줄 단언의 매처 줄, 준비 데이터, 도우미 파일도 시험을 약하게 만든다(새 파일 더하기만 🟢).
+    if (/^apps\/backend\/test\/|^apps\/client\/.*\.test\.tsx?$/.test(cur))
+      bump(
+        'skim',
+        '시험 폴더의 기존 파일에서 줄을 지우거나 바꿈 — 검사가 약해질 수 있다',
+        `${cur}: -${line.slice(1).trim().slice(0, 80)}`,
+      )
   } else if (line.startsWith('+') && !line.startsWith('+++')) {
+    // 화면에서 주소·이동을 다루는 로직: 학생 글이 URL에 실리거나(I1) 공용 PC에서 남을 수 있다
+    if (
+      /^apps\/client\//.test(cur) &&
+      /router\.(push|replace)|useSearchParams|URLSearchParams|location\.(href|search|hash|assign|replace)|history\.(push|replace)State|redirect\(|window\.open|href=\{|href=`[^`]*\$\{/.test(
+        line,
+      )
+    )
+      bump(
+        'skim',
+        '화면에서 주소·이동을 다루는 로직 — 학생 글이 URL에 실리면 안 된다(I1)',
+        `${cur}: ${line.slice(1).trim().slice(0, 80)}`,
+      )
     for (const [t, re, why] of CONTENT_RULES)
       if (re.test(line)) bump(t, why, `${cur}: ${line.slice(1).trim().slice(0, 80)}`)
   }
@@ -219,7 +239,7 @@ const big = changedLines > 400 || files.length > 20
 const icon = {
   must: '🔴 must — 사람이 꼭 본다',
   skim: '🟡 skim — 사람은 검토 꾸러미만',
-  auto: '🟢 auto — AI 리뷰 + 자동 검사로 끝',
+  auto: '🟢 auto — 자동 검사로 끝(AI 리뷰어 안 부름)',
 }
 
 // 같은 이유는 묶어서
