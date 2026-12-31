@@ -2,7 +2,11 @@ import { defineMain } from '@storybook/nextjs-vite/node'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineMain({
-  stories: ['../components/**/*.mdx', '../components/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
+  stories: [
+    '../components/**/*.mdx',
+    '../components/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../_components/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+  ],
   addons: [
     '@chromatic-com/storybook',
     '@storybook/addon-vitest',

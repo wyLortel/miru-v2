@@ -22,6 +22,8 @@
 
 /* Tailwind 이름 ↔ MIRU 토큰. 화면 코드는 이 이름(bg-primary, text-fg-3, rounded-card …)만 쓴다. */
 @theme inline {
+  /* 아주 좁은 폭(310~359, app.css @media max-width:359px) — 로고 네모·단계 사이 줄을 숨긴다 */
+  --breakpoint-xs: 22.5rem;
   --font-sans: var(--font);
   --font-heading: var(--font);
   --font-mono: var(--font-mono);
