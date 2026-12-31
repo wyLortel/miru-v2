@@ -81,7 +81,7 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 
 1. **시작**: `git status`, `git log -5`, `docs/progress.md` 맨 위, 맡은 이슈를 읽는다.
 2. **계획**: 이슈의 "설계 근거" 절을 연다 → `docs/plan/active/<이슈번호>-<이름>.md`에 계획(무엇·왜·테스트 이름)을 쓴다.
-3. **테스트 먼저**: 이슈의 완료 조건을 한국어 테스트 이름으로 먼저 적는다. DB 규칙은 **진짜 D1**(vitest-pool-workers)에서 시험한다(DC-22).
+3. **테스트 먼저**: 이슈의 완료 조건을 `[AC-x.y]`·`[I?]`로 시작하는 한국어 테스트 이름으로 먼저 적고, 구현 전에 돌려 빨간불의 이유를 본다. DB 규칙은 **진짜 D1**(vitest-pool-workers)에서 시험한다(DC-22).
 4. **구현**: 이슈 범위만. 범위 밖에서 발견한 것은 progress.md "발견" 칸에 적고 손대지 않는다.
 5. **검증**: `pnpm check && pnpm test:typecheck && pnpm test && pnpm build`. 화면이면 `/miru-screen` 검사까지.
 6. **리뷰**: `pnpm harness:pr-risk`로 위험도 → `invariant-reviewer`가 모든 PR을 독립 검토 → 고친 뒤, 사람에게는 **검토 꾸러미**(애매하고 중요한 것 최대 5개)만 넘긴다([review-policy](docs/review-policy.md)). PR 본문에 **왜(D/BR/DC 번호)**를 쓴다.
