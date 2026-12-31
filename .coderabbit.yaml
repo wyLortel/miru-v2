@@ -1,0 +1,7 @@
+# CodeRabbit 자동 리뷰를 끈다(2026-12-31 우영 결정, docs/review-policy.md "AI 리뷰 강도").
+# 리뷰는 위험도 등급에 맞춘 Claude 리뷰어와 사람 검토 꾸러미로 한다. 앱을 지우려면 GitHub 설정 → Integrations에서 우영이 지운다.
+reviews:
+  auto_review:
+    enabled: false
+chat:
+  auto_reply: false

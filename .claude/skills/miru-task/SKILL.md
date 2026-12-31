@@ -60,7 +60,9 @@ git fetch origin && git switch -c feat/<N>-<짧은-이름> origin/dev
 - 고칠 때마다 훅이 prettier·eslint를 돌린다. 경계 규칙 메시지가 나오면 "고치는 법"대로 고친다. 규칙을 끄지 않는다.
 - 학생 글 시험 데이터는 **합성**만(D-048-4). 실제 학생 말·이름 금지.
 
-## 5. 검증
+## 5. 검증 (전체는 PR 전에 한 번)
+
+작업 중에는 바뀐 곳의 테스트만 돌린다(`vitest run <파일>`). 아래 전체 검증은 PR 직전에 한 번, 리뷰 지적을 고친 뒤에 한 번.
 
 ```sh
 corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && corepack pnpm build && corepack pnpm harness:check
@@ -73,8 +75,19 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 
 1. 커밋한 뒤 `node scripts/harness/pr-risk.mjs --base origin/dev`로 위험도(🔴/🟡/🟢)를 본다. **기계가 정한 등급을 내리지 않는다.**
 2. 400줄 또는 20파일을 넘으면 나눌 수 있는지 먼저 본다(따로 합쳐도 되는 단위).
-3. Agent 도구로 `invariant-reviewer`를 부른다(모든 PR). 프롬프트에 이슈 번호, 계획 파일 경로, `git diff origin/dev...HEAD`, pr-risk 결과를 준다. 화면 이슈면 `screen-evaluator`도.
-   3-1. 🔴 PR에서 불변조건 테스트가 있으면, 그 테스트가 지키는 구현을 **일부러 한 줄 깨서** 테스트가 빨개지는지 본다(넣어 본 결함). 보고 나면 되돌린다. 결과를 꾸러미 "AI가 확인한 것"에 적는다.
+3. **등급만큼만 리뷰어를 부른다**(토큰은 위험한 곳에 쓴다, review-policy "AI 리뷰 강도"):
+
+| 등급    | invariant-reviewer                                                   | screen-evaluator              | 고친 뒤 다시 보기     |
+| ------- | -------------------------------------------------------------------- | ----------------------------- | --------------------- |
+| 🔴 must | 부른다, `model: "opus"`                                              | 새 화면이면                   | "상" 지적을 고친 곳만 |
+| 🟡 skim | 부른다, 기본 모델(Sonnet) 한 번                                      | 새 화면·배치가 크게 바뀔 때만 | 하지 않는다           |
+| 🟢 auto | 부르지 않는다 — 기계 검사(check·test·build·harness)와 내 자기 점검만 | 새 화면이면                   | —                     |
+
+- 프롬프트에 이슈 번호, 계획 파일 경로, `git diff origin/dev...HEAD`, pr-risk 결과, 그리고 **내가 이미 돌린 검증 결과 줄과 `.harness/screens/SC-XX/` 캡처 경로**를 준다. "이미 돌린 검사는 다시 돌리지 말고 결과와 그림을 보라"고 쓴다.
+- 리뷰어가 볼 파일을 diff와 그 파일이 부르는 곳으로 좁혀 준다.
+- 🟢인데 diff가 `apps/backend/src/`·`auth`·`crypto`·학생 글에 닿으면 등급이 틀린 것 → pr-risk 규칙을 고치자고 progress "발견"에 적고, 이번엔 🟡처럼 부른다.
+  3-1. 🔴 PR에서 불변조건 테스트가 있으면, 그 테스트가 지키는 구현을 **일부러 한 줄 깨서** 테스트가 빨개지는지 본다(넣어 본 결함). 보고 나면 되돌린다. 결과를 꾸러미 "AI가 확인한 것"에 적는다.
+
 4. 지적을 고친다. 상·중 지적은 "고침" 아니면 꾸러미의 "꼭 볼 것"에 반드시 넣는다(빼서 가볍게 만들지 않는다).
 5. **검토 꾸러미**를 만든다 — review-policy.md의 형식. 리뷰어의 "사람에게 넘길 것" + 고치지 않은 지적 + 확인 못 한 것만, 최대 5개, 질문은 예/아니요로 답할 수 있게 + 내 추천. 5개를 넘으면 PR을 나누거나 먼저 묻는다.
 
@@ -96,3 +109,4 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 - `docs/progress.md` 맨 위 인계 기록.
 - 우영이 고쳐 준 것이 `CLAUDE.md` "배운 것"에 **이미 있으면**(두 번째), 글 대신 훅·`harness:check`·린트로 옮기자고 제안한다(`/miru-reflect`).
 - 우영에게: PR 링크, **위험도와 "꼭 볼 것" 개수**, 한 줄 요약, 확인 못 한 것. 🟢면 "확인할 것 없음, 합쳐도 됩니다"라고 분명히 말한다.
+- **이슈 하나 = 세션 하나.** PR을 올리고 인계 기록을 쓴 뒤 "다음 이슈는 새 세션(`/clear`)에서 `/miru-task <번호>`로 시작하면 토큰이 덜 든다"고 말한다. 긴 세션은 앞의 대화를 매번 다시 읽어 같은 일도 비싸진다. 다음 세션은 `progress.md` 맨 위 인계에서 이어 간다.
