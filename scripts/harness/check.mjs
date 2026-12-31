@@ -228,10 +228,50 @@ if (run('static')) {
     )
 }
 
+// ---------- 6. testids ----------
+// 테스트 이름은 지키는 규칙의 번호로 시작한다: [AC-1.2] [I6] [BR-105] [D-075] [DC-22] (docs/spec, docs/domain, D-076).
+// 번호가 있어야 "이 규칙은 어느 테스트가 지키나"를 찾을 수 있다.
+// 번호 없는 옛 테스트는 testids-baseline.txt에만 있다. 목록은 줄어들기만 한다 — 새 테스트를 목록에 넣어 통과시키지 않는다.
+const TEST_FILE = /^apps\/(backend\/test|client)\/.*\.test\.(ts|tsx)$/
+const TEST_TITLE = /^\s*(?:it|test)(?:\.(?:only|skip|todo))?\(\s*(['"`])(.*?)\1/
+const TEST_ID = /^\[(AC-\d+\.\d+|I\d+|BR-\d+|DC-\d+|D-\d+(?:-\d+)?)\]/
+const BASELINE = 'scripts/harness/testids-baseline.txt'
+if (run('testids')) {
+  let baseline = []
+  try {
+    baseline = readFileSync(BASELINE, 'utf8')
+      .split('\n')
+      .filter((l) => l && !l.startsWith('#'))
+  } catch {}
+  const left = new Set(baseline)
+  for (const file of files) {
+    if (!TEST_FILE.test(file)) continue
+    eachLine(file, (line, n) => {
+      const m = TEST_TITLE.exec(line)
+      if (!m || TEST_ID.test(m[2])) return
+      const key = `${file}\t${m[2]}`
+      if (left.delete(key)) return
+      report(
+        'testids',
+        file,
+        n,
+        `테스트 이름이 규칙 번호로 시작하지 않는다: "${m[2]}" → [AC-x.y]·[I?]·[BR-xxx] 중 지키는 규칙을 앞에 붙인다(docs/spec, docs/domain)`,
+      )
+    })
+  }
+  for (const key of left)
+    report(
+      'testids',
+      BASELINE,
+      0,
+      `기준 목록에 있는데 이제 없는 테스트: "${key.replace('\t', ' — ')}" → 번호를 붙였거나 지웠으면 이 줄을 지운다(목록은 줄어들기만)`,
+    )
+}
+
 // ---------- 결과 ----------
 if (problems.length === 0) {
   console.log(
-    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static'})`,
+    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static, testids'})`,
   )
   process.exit(0)
 }

@@ -1,0 +1,68 @@
+# 번호 없는 옛 테스트 (2026-12-31 기준). 줄어들기만 한다 — 새 줄을 더하지 않는다(scripts/harness/check.mjs testids).
+# 형식: 파일<TAB>테스트 이름
+apps/backend/test/auth-callback.test.ts	같은 계정으로 두 번 로그인하면 사용자는 하나, 세션은 매번 새로 생긴다
+apps/backend/test/auth-callback.test.ts	세션 쿠키는 보호 속성을 갖고 세션 번호 외의 정보를 담지 않는다
+apps/backend/test/auth-callback.test.ts	콜백이 끝나면 일회용 로그인 쿠키를 지운다
+apps/backend/test/auth-callback.test.ts	로그인만으로 AI 전송 동의를 켜지 않는다
+apps/backend/test/auth-callback.test.ts	학생이 계정 선택을 취소하면 Google에 코드를 제출하지 않는다
+apps/backend/test/auth-callback.test.ts	state가 다르면 중단한다
+apps/backend/test/auth-callback.test.ts	이미 쓴 로그인 시도(쿠키가 지워진 상태)로 다시 돌아오면 중단한다
+apps/backend/test/auth-callback.test.ts	인증 코드 교환이 실패하면 중단한다
+apps/backend/test/auth-google.test.ts	Google 계정 선택 화면으로 302 이동한다
+apps/backend/test/auth-google.test.ts	state, code verifier, nonce를 HttpOnly 쿠키로 저장하고 주소의 값과 맞춘다
+apps/backend/test/auth-google.test.ts	로그인을 두 번 시작하면 일회용 값이 매번 다르다
+apps/backend/test/auth-schema.test.ts	같은 Google 계정 번호로 두 번 등록하면 사용자는 한 명만 남는다
+apps/backend/test/auth-schema.test.ts	세션 두 개 중 하나만 취소하면 나머지는 유효하다
+apps/backend/test/auth-schema.test.ts	없는 사용자 번호로는 세션을 만들 수 없다
+apps/backend/test/auth-schema.test.ts	DB에는 원본 토큰 없이 해시만 저장된다
+apps/backend/test/db.test.ts	drizzle을 통해 d1에 접근 가능
+apps/backend/test/health.test.ts	정상 요청에는 200을 반환한다
+apps/backend/test/health.test.ts	존재하지 않는 api는 404를 반환한다
+apps/backend/test/logout.test.ts	현재 기기 세션만 취소하고 쿠키를 지운다. 이전 쿠키로는 /me가 401
+apps/backend/test/logout.test.ts	/me가 주는 위조 방지 값으로 로그아웃할 수 있다
+apps/backend/test/logout.test.ts	이미 만료된 세션도 로그아웃(취소 기록 + 쿠키 삭제)은 된다
+apps/backend/test/logout.test.ts	쿠키가 없으면 401
+apps/backend/test/logout.test.ts	마지막 사용 후 한도를 넘기면 거절 (총시간 한도 전이어도)
+apps/backend/test/logout.test.ts	계속 사용해도 로그인 후 총시간 한도를 넘기면 거절
+apps/backend/test/logout.test.ts	위조 방지 값이 없거나 출처가 다르면 403, 글은 그대로
+apps/backend/test/logout.test.ts	저장 직전 만료되면 401 한 번으로 끝나고 글은 그대로
+apps/backend/test/me.test.ts	정상 쿠키면 로그인 상태와 동의 여부만 돌려준다
+apps/backend/test/me.test.ts	쿠키 없음
+apps/backend/test/me.test.ts	모르는 세션 번호
+apps/backend/test/me.test.ts	만료된 세션
+apps/backend/test/me.test.ts	취소된 세션
+apps/backend/test/me.test.ts	개발용 쿠키 이름(miru_session)은 HTTPS 환경에서 받지 않는다
+apps/backend/test/me.test.ts	A는 자기 자료를 연다
+apps/backend/test/me.test.ts	B가 A의 자료와 없는 자료를 요청하면 상태와 본문이 똑같다
+apps/backend/test/me.test.ts	B가 A의 자료를 고치려 하면 거절되고 A의 원문이 유지된다
+apps/backend/test/me.test.ts	로그인하지 않으면 자료 경로도 401
+apps/backend/test/security.test.ts	테스트 환경에서는 점검 API를 공개하지 않는다
+apps/backend/test/security.test.ts	개발 모드에서는 로컬 DB 연결을 확인할 수 있다
+apps/client/lib/aria-disabled.test.ts	aria-disabled 버튼은 Enter·Space·클릭 모두 onClick을 부르지 않는다
+apps/client/lib/aria-disabled.test.ts	켜진 버튼은 onClick을 그대로 부른다
+apps/client/lib/auth-guard.test.ts	본인 확인 전에는 가리고, 확인되면 연다
+apps/client/lib/auth-guard.test.ts	숨겨지면 바로 가리고, 돌아와 확인되면 같은 접속의 입력은 유지한 채 연다
+apps/client/lib/auth-guard.test.ts	A 로그아웃 후 B가 로그인한 상태로 복원되면 A의 화면은 버리고 B로 새로 시작한다
+apps/client/lib/auth-guard.test.ts	복귀 때 /me가 실패하거나 네트워크가 끊기면 계속 가리고 다시 확인할 수 있다
+apps/client/lib/auth-guard.test.ts	복귀 때 접속이 끊겼으면(401) 화면을 내리고 만료로 안내한다
+apps/client/lib/auth-guard.test.ts	먼저 보낸 확인(A)이 나중에 도착해도 버린다
+apps/client/lib/auth-guard.test.ts	가린 뒤 도착한 응답으로는 화면을 열지 않는다
+apps/client/lib/auth-guard.test.ts	A의 개인 자료 요청이 B 로그인 뒤에 끝나도 B의 자료 자리에 들어가지 않는다
+apps/client/lib/auth-guard.test.ts	다른 탭에서 로그아웃하면 이 탭도 즉시 가리고 이전 입력을 버린다
+apps/client/lib/auth-guard.test.ts	다른 탭에서 접속이 바뀌었다는 알림을 받으면 가리고 다시 확인한다
+apps/client/lib/auth-guard.test.ts	같은 접속이면 다시 알리지 않는다 (탭끼리 알림이 반복되지 않음)
+apps/client/lib/auth-guard.test.ts	누르는 즉시 가리고, 성공하면 화면과 데이터를 지우고 다른 탭에 알린다
+apps/client/lib/auth-guard.test.ts	실패하면 완료로 표시하지 않고 가린 채 다시 시도할 수 있다
+apps/client/lib/cn.test.ts	글자 크기 토큰은 글자색을 지우지 않는다
+apps/client/lib/cn.test.ts	글자 크기 토큰끼리는 뒤의 것이 이긴다
+apps/client/lib/cn.test.ts	모서리 토큰은 Tailwind 모서리를 덮는다
+apps/client/lib/cn.test.ts	그림자 토큰끼리는 뒤의 것이 이긴다
+apps/client/lib/cn.test.ts	MIRU 색 이름은 글자 크기를 지우지 않는다
+apps/client/lib/tokens.test.ts	앱 토큰은 설계 토큰(docs/design/tokens.css)의 모든 값을 그대로 가진다
+apps/client/lib/tokens.test.ts	움직임 줄이기면 움직임 시간 토큰이 모두 0이다
+apps/client/lib/tokens.test.ts	shadcn 색 변수는 모두 MIRU 토큰을 가리킨다(oklch·hex 직접 값 없음)
+apps/client/lib/tokens.test.ts	주 버튼 글자와 바탕 대비가 4.5 이상이다
+apps/client/lib/tokens.test.ts	손글씨 서브셋에 hw-text.txt의 모든 글자가 들어 있다
+apps/client/lib/tokens.test.ts	손글씨 글꼴은 상대 경로로 불러 _next/static으로 나간다(캐시됨)
+apps/client/lib/tokens.test.ts	움직임 줄이기면 전역으로 animation·transition을 끈다
+apps/client/lib/tokens.test.ts	부품에 흐린 포커스 링·불투명도 글자가 없다
