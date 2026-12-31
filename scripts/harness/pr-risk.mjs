@@ -209,18 +209,19 @@ for (const line of diff.split('\n')) {
         '지키는 장치를 지운 줄(세션·주인·묶음 표시·만료·잠그기·동의) — I2·I6·I7',
         `${cur}: -${line.slice(1).trim().slice(0, 80)}`,
       )
-    // 🟢는 AI 리뷰어를 부르지 않는다(review-policy "AI 리뷰 강도") → 기존 시험의 확인 줄을 지우거나 바꾸면 눈 하나는 거친다
-    if (/\.test\.tsx?$/.test(cur) && /\bexpect\(|\bassert/.test(line))
+    // 🟢는 AI 리뷰어를 부르지 않는다(review-policy "AI 리뷰 강도") → 시험 폴더의 기존 파일에서 한 줄이라도 지우거나 바꾸면 눈 하나는 거친다.
+    // 줄 내용으로 고르지 않는다: 여러 줄 단언의 매처 줄, 준비 데이터, 도우미 파일도 시험을 약하게 만든다(새 파일 더하기만 🟢).
+    if (/^apps\/backend\/test\/|^apps\/client\/.*\.test\.tsx?$/.test(cur))
       bump(
         'skim',
-        '기존 시험의 확인 줄을 지우거나 바꿈 — 검사가 약해질 수 있다',
+        '시험 폴더의 기존 파일에서 줄을 지우거나 바꿈 — 검사가 약해질 수 있다',
         `${cur}: -${line.slice(1).trim().slice(0, 80)}`,
       )
   } else if (line.startsWith('+') && !line.startsWith('+++')) {
     // 화면에서 주소·이동을 다루는 로직: 학생 글이 URL에 실리거나(I1) 공용 PC에서 남을 수 있다
     if (
       /^apps\/client\//.test(cur) &&
-      /router\.(push|replace)|useSearchParams|URLSearchParams|location\.(href|search|hash)|history\.(push|replace)State/.test(
+      /router\.(push|replace)|useSearchParams|URLSearchParams|location\.(href|search|hash|assign|replace)|history\.(push|replace)State|redirect\(|window\.open|href=\{|href=`[^`]*\$\{/.test(
         line,
       )
     )

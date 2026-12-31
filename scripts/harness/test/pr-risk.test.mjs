@@ -19,8 +19,9 @@ git('init', '-q', '-b', 'main')
 git('config', 'user.email', 't@t')
 git('config', 'user.name', 't')
 put('apps/backend/src/me.ts', "app.get('/me', requireSession, (c) => c.json({ ok: true }))\n")
-put('apps/backend/test/me.test.ts', "it('x', () => {\n  expect(rows).toHaveLength(0)\n})\n")
+put('apps/backend/test/me.test.ts', "it('x', () => {\n  expect(rows)\n    .toHaveLength(0)\n})\n")
 put('apps/client/app/page.tsx', 'export default () => <div>hi</div>\n')
+put('apps/backend/test/helpers.ts', 'export const seed = async () => { await insertOther() }\n')
 put('docs/notes.md', '# notes\n')
 git('add', '-A')
 git('commit', '-qm', 'base')
@@ -47,6 +48,25 @@ const cases = [
       put(
         'apps/backend/test/me.test.ts',
         "it('x', () => {\n  expect(rows.length).toBeGreaterThanOrEqual(0)\n})\n",
+      ),
+    'skim',
+  ],
+  [
+    '여러 줄 단언의 매처 줄만 바꿔도 auto가 아니다',
+    () => put('apps/backend/test/me.test.ts', "it('x', () => {\n  expect(rows)\n})\n"),
+    'skim',
+  ],
+  [
+    'test 폴더 도우미 파일에서 줄을 지우면 auto가 아니다',
+    () => put('apps/backend/test/helpers.ts', 'export const seed = async () => {}\n'),
+    'skim',
+  ],
+  [
+    '화면에서 Link href에 값을 끼우면 auto가 아니다',
+    () =>
+      put(
+        'apps/client/app/page.tsx',
+        'export default () => <Link href={`/x?d=${text}`}>a</Link>\n',
       ),
     'skim',
   ],
