@@ -4,7 +4,7 @@ import { LogOut, Menu, UserRound } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Dialog } from 'radix-ui'
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
@@ -107,15 +107,21 @@ export function AppHeaderView({ onLogout }: { onLogout: () => void }) {
   )
 }
 
-// AC-1.6·1.7: 768 미만의 메뉴 창. Radix Dialog가 포커스 가두기 · Esc · 연 버튼으로 돌아가기를 맡는다(09 4-7 2번)
+// AC-1.6·1.7: 768 미만의 메뉴 창. Radix Dialog가 포커스 가두기 · Esc · 연 버튼으로 돌아가기를 맡는다(09 4-7 2번).
+// 열림을 직접 쥔다: next/link가 클릭을 먼저 가로채 Radix의 닫기가 건너뛰어지고, 같은 화면 메뉴를 누르면 창이 남았다.
+// 창은 body에 따로 그려져 AuthGate의 가리기(hidden·inert)를 받지 않는다 → 로그아웃은 창을 먼저 닫고 부른다.
 function MobileMenu({ active, onLogout }: { active: string | null; onLogout: () => void }) {
+  const [open, setOpen] = useState(false)
+  const firstLink = useRef<HTMLAnchorElement>(null)
+  const close = () => setOpen(false)
+
   return (
-    <Dialog.Root>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <button
           type="button"
           aria-label="메뉴 열기"
-          className="hidden size-11 place-items-center rounded-md text-fg-2 hover:bg-muted max-md:grid"
+          className="hidden size-11 place-items-center rounded-md text-fg-3 hover:bg-muted max-md:grid"
         >
           <Menu aria-hidden="true" className="size-5" />
         </button>
@@ -124,29 +130,44 @@ function MobileMenu({ active, onLogout }: { active: string | null; onLogout: () 
         <Dialog.Overlay className="fixed inset-0 z-50 bg-(--scrim)" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-auto rounded-t-2xl bg-background px-4 pt-5 pb-[calc(var(--sp-5)+env(safe-area-inset-bottom))] shadow-lg"
+          // Radix는 처음 포커스에서 링크를 건너뛰어 [로그아웃]에 둔다 → 열자마자 Enter로 로그아웃되지 않게 첫 메뉴로
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            firstLink.current?.focus()
+          }}
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-auto rounded-t-2xl bg-background px-4 pt-5 pb-[calc(var(--sp-5)+env(safe-area-inset-bottom))] shadow-modal"
         >
           <div
             aria-hidden="true"
             className="mx-auto -mt-1.5 mb-3 h-1 w-10 rounded-full bg-(--c-gray-300)"
           />
-          <Dialog.Title className="mb-4 text-fs-18 font-bold text-fg">메뉴</Dialog.Title>
+          <Dialog.Title className="mb-4 text-fs-20 font-bold text-fg">메뉴</Dialog.Title>
           <div className="flex flex-col gap-2">
-            {NAV.map((n) => (
-              <Dialog.Close asChild key={n.href}>
-                <Button asChild variant="secondary" className="w-full">
-                  <Link href={n.href} aria-current={active === n.href ? 'page' : undefined}>
-                    {n.label}
-                  </Link>
-                </Button>
-              </Dialog.Close>
-            ))}
-            <Dialog.Close asChild>
-              <Button asChild variant="secondary" className="w-full">
-                <Link href={ACCOUNT_HREF}>내 계정</Link>
+            {NAV.map((n, i) => (
+              <Button asChild variant="outline" className="w-full" key={n.href}>
+                <Link
+                  ref={i === 0 ? firstLink : undefined}
+                  href={n.href}
+                  onClick={close}
+                  aria-current={active === n.href ? 'page' : undefined}
+                >
+                  {n.label}
+                </Link>
               </Button>
-            </Dialog.Close>
-            <Button variant="secondary" className="w-full" onClick={onLogout}>
+            ))}
+            <Button asChild variant="outline" className="w-full">
+              <Link href={ACCOUNT_HREF} onClick={close}>
+                내 계정
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                close()
+                onLogout()
+              }}
+            >
               <LogOut aria-hidden="true" />
               로그아웃
             </Button>

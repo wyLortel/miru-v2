@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2026-12-31 · #104 · 공통 껍데기(헤더·메뉴 창·푸터·본문 폭·단계 표시)
+
+- 한 것: D-076 이후 첫 구현 스펙 `docs/spec/01-app-shell.md`(AC 18개). `lib/nav.ts`(메뉴·푸터·단계 순서 한 곳), `AppShell`/`AppShellView`/`GuestShell`/`Page`/`Steps`/`ComingSoon`, 모바일 메뉴 창(Radix Dialog), 빈 자리 페이지 7개, `/`·`/login`을 껍데기에. 화면 주소·푸터 링크·PC 40px는 우영 결정.
+- 상태: PR (feat/104-app-shell → dev), 🟡. 검증 통과. 스토리 테스트 6개는 `pnpm test`에 안 들어 있어 따로 돌림(`vitest --project storybook`).
+- 다음: 순서표 #157.
+- 발견: `screen-check`의 44px 검사가 폭을 구분하지 않아 PC 40px(키트)도 걸림 — 시안도 15개 걸림. 768 미만만 44를 보게 고치는 하네스 이슈 필요. / `pnpm test`가 스토리북 테스트(play)를 돌리지 않음 — CI에 넣을지. / 이슈 #103은 PR #161로 합쳐졌지만 base가 dev라 자동으로 닫히지 않음. / 로그인 상태 저장(`.harness/auth.json`)을 만드는 길이 없어 로그인 화면은 스토리북으로만 찍을 수 있음.
+- 물을 것: 꾸러미 3개(/about 껍데기, PC 44 범위, 로그인 전 [문의 메일]).
+
 ## 2026-12-31 · 하네스 v2 · 토비 방식(spec·adr·plan·domain)으로 맞추기
 
 - 한 것: 문서 폴더를 `docs/spec · domain · adr · plan · review` + `writing-guide.md`로. D-076 초안(구현 스펙만 저장소로). `harness:check testids`(새 테스트 이름은 규칙 번호로 시작, 옛 72개는 줄어들기만 하는 목록). `miru-task`에 스펙 먼저·빨간불 이유·한 단계씩·넣어 본 결함·이해 확인 3문제. AGENTS 보고 규칙 4줄. 불변조건 13줄을 반드시/절대 말투로. `/miru-reflect` 회고 스킬. 작업 일지(journal)는 우영 결정으로 뺌.

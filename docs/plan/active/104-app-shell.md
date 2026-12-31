@@ -36,7 +36,7 @@
 2. [x] 부품: `AppHeader`(로그인/로그인 전), 메뉴 창, `AppFooter`, `AppShell`(본문 폭 wide/narrow), `Steps`. 검증: typecheck·lint·harness:check(토큰).
 3. [x] 페이지: `/`·`/login`을 껍데기에, 빈 자리 페이지 7개. 검증: build가 `out/graph.html` 등을 만든다.
 4. [x] 화면 검사: harness:screen SC-04, 시안과 나란히 캡처 비교. 검증: ✓ 4개.
-5. [ ] 독립 리뷰(invariant-reviewer, screen-evaluator) → 꾸러미 → PR.
+5. [x] 독립 리뷰(invariant-reviewer, screen-evaluator) → 꾸러미 → PR.
 
 ## 물을 것
 
@@ -52,3 +52,10 @@
 - 2026-12-31 로그인 상태 저장(`.harness/auth.json`)이 없고 Google 로그인은 비밀값이 필요 → 헤더를 그리기(`AppShellView`, 로그아웃을 받아 씀)와 연결(`AppShell`, `useAuth().logout`)로 나누고, 화면 검사는 스토리북 iframe으로. 동작은 같다.
 - 2026-12-31 화면 검사: 310·375·120% ✓. 모바일 로고 링크 29px → 44px로 고침(AC-3.3). 1280은 헤더 40px 버튼·메뉴 링크가 44 미만 7개 — **시안도 같은 검사에서 15개** 걸림. 우영 결정: **설계대로 PC 40px**(키트 PC 40·모바일 44, 09 4-8 "터치 대상"). 이슈 완료 조건의 1280 줄은 이 이유로 제외. 검사 도구가 폭을 구분하게 고치는 것은 하네스 변경이라 따로(progress "발견").
 - 2026-12-31 360px 미만에서 로고 네모·단계 사이 줄 숨김(app.css max-width:359px) → 테마에 `--breakpoint-xs: 22.5rem`(px 직접 쓰기는 harness:check가 막아서 이름을 붙임).
+- 2026-12-31 독립 리뷰 반영(invariant-reviewer · screen-evaluator):
+  - [상] 메뉴 창을 열면 포커스가 [로그아웃]에 — Radix가 처음 포커스에서 링크를 건너뜀 → `onOpenAutoFocus`로 첫 메뉴에.
+  - [중] 메뉴 창 링크·로그아웃을 눌러도 창이 남음(next/link가 클릭을 먼저 가로챔, 창은 body에 따로 그려져 AuthGate 가리기를 안 받음) → 열림을 직접 쥐고 누르면 닫은 뒤 이동·로그아웃.
+  - [중] 메뉴 창 버튼이 옅은 파랑(`secondary`) → 시안 `.btn-secondary`에 해당하는 `outline`. 그림자 `shadow-modal`, 제목 20px, 아이콘 fg-3.
+  - [중] 로그인한 학생이 `/about`을 누르면 로그인 전 껍데기로 떨어짐 → SC-15 전까지 로그인한 껍데기(꾸러미에서 확인).
+  - [중] 스토리에 확인이 없던 AC → `[AC-1.2]` `[AC-1.4]` `[AC-1.6]` `[AC-1.3]` play 추가. **처음 빨간불**: 메뉴 창 세 개(첫 포커스·링크로 닫힘·로그아웃 전에 닫힘)가 고치기 전에 실패 → 고친 뒤 통과.
+  - 일부러 다름: 메뉴 창 위 모서리 16px(시안 20px, 20px 토큰 없음), 로고 글자 20/18px(시안 21/19, 토큰에 없음).
