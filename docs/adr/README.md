@@ -77,4 +77,6 @@
 - **운영 배포 승인** — GitHub `production` 환경에 우영 승인 1회 필수. Cloudflare 토큰은 Workers 배포·D1 마이그레이션 권한만. (#153)
 - **RPO·RTO는 1차에 정하지 않는다** — 복구 훈련 기록이 쌓이면 정한다. (#153)
 - **PR 합치기는 우영만** — 등급과 상관없이. 훅 + 브랜치 보호(main·dev). (docs/review-policy.md)
+- **I5는 "성공한 AI 답이 있으면 다시 부르지 않는다"** — D-075 [다시 보내기]는 실패한 턴을 같은 `client_send_id`로 보내 AI를 다시 부른다. 학생 말은 하나, `ai_usage`는 부를 때마다 +1. (2026-12-31, docs/domain/invariants.md)
+- **이해 확인 3문제** — 🔴 PR은 우영이 답한 뒤 합친다. 이슈 5개 뒤 `/miru-reflect`에서 계속할지 다시 본다. (2026-12-31)
 - **저장소 파일 이름은 `<기능>.repo.ts`** — 경계 lint·pr-risk가 이름으로 알아본다. (docs/architecture.md)

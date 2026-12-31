@@ -228,10 +228,153 @@ if (run('static')) {
     )
 }
 
+// ---------- 6. testids ----------
+// 테스트 이름은 지키는 규칙의 번호로 시작한다: [AC-1.2] [I6] [BR-105] [D-075] [DC-22] (docs/spec, docs/domain, D-076).
+// 번호가 있어야 "이 규칙은 어느 테스트가 지키나"를 찾을 수 있다.
+// 번호 없는 옛 테스트는 testids-baseline.txt에만 있다. 목록은 줄어들기만 한다 — dev보다 줄이 늘면 실패한다.
+// 이름을 못 읽는 테스트(변수 이름 등)는 통과가 아니라 실패다 — 모르면 실패.
+const TEST_FILE = /^apps\/(backend\/test|client)\/.*\.test\.(ts|tsx)$/
+// it( · test( · it.each(…)( · it.skipIf(…)( · it.concurrent( · test.fails( … — 앞에 . 이 붙은 /x/.test( 는 뺀다
+const TEST_CALL =
+  /(?<![\w$.])(?:it|test)((?:\s*\.\s*(?:each|skipIf|runIf|concurrent|sequential|fails|only|skip|todo))*)\s*(?=[(<])/g
+const TEST_ID = /^\[(AC-\d+\.\d+|I\d+|BR-\d+|DC-\d+|D-\d+(?:-\d+)?)\]/
+const BASELINE = 'scripts/harness/testids-baseline.txt'
+
+// 여는 괄호 위치에서 짝이 맞는 닫는 괄호 다음 위치를 돌려준다(문자열 안은 건너뛴다).
+// <…>(타입 인자)는 <> 만 세고 화살표 => 의 > 는 세지 않는다. 그 밖은 ( [ { 만 센다.
+function skipGroup(text, at) {
+  const angle = text[at] === '<'
+  let depth = 0
+  for (let k = at; k < text.length; k++) {
+    const c = text[k]
+    if (c === "'" || c === '"' || c === '`') {
+      k++
+      while (k < text.length && text[k] !== c) k += text[k] === '\\' ? 2 : 1
+      continue
+    }
+    const open = angle ? c === '<' : c === '(' || c === '[' || c === '{'
+    const close = angle ? c === '>' && text[k - 1] !== '=' : c === ')' || c === ']' || c === '}'
+    if (open) depth++
+    else if (close && --depth === 0) return k + 1
+  }
+  return -1
+}
+// 주석 속 it( 는 테스트가 아니다. 줄 수가 그대로 남게 주석 글자만 지운다(https:// 같은 문자열 속 // 는 남긴다).
+const stripComments = (text) =>
+  text
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:'"`\w])\/\/[^\n]*/gm, '$1')
+function testTitles(source) {
+  const text = stripComments(source)
+  const out = []
+  for (const m of text.matchAll(TEST_CALL)) {
+    let k = m.index + m[0].length
+    // 타입 인자 it.each<[…]>
+    if (text[k] === '<') k = skipGroup(text, k)
+    if (k < 0) continue
+    // .each(…) · .skipIf(…) 처럼 인자를 받는 꾸밈은 그 괄호를 먼저 지난다
+    if (/each|skipIf|runIf/.test(m[1])) {
+      k = skipGroup(text, text.indexOf('(', k))
+      if (k < 0) continue
+    }
+    const rest = text.slice(k).match(/^\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/)
+    const line = text.slice(0, m.index).split('\n').length
+    out.push({ line, title: rest ? rest[2] : null })
+  }
+  return out
+}
+
+if (run('testids')) {
+  const readBaseline = (text) => text.split('\n').filter((l) => l && !l.startsWith('#'))
+  let baseline = []
+  try {
+    baseline = readBaseline(readFileSync(BASELINE, 'utf8'))
+  } catch {}
+  // dev의 목록보다 늘었으면 실패(목록은 줄어들기만). dev에 파일이 없으면(처음 만든 PR) 건너뛴다.
+  try {
+    const base = new Set(
+      readBaseline(
+        // TESTIDS_BASE_FILE: 시험에서 비교 대상을 바꿀 때만 쓴다
+        process.env.TESTIDS_BASE_FILE
+          ? readFileSync(process.env.TESTIDS_BASE_FILE, 'utf8')
+          : execFileSync('git', ['show', `origin/dev:${BASELINE}`], {
+              encoding: 'utf8',
+              stdio: ['ignore', 'pipe', 'ignore'],
+            }),
+      ),
+    )
+    for (const key of baseline)
+      if (!base.has(key))
+        report(
+          'testids',
+          BASELINE,
+          0,
+          `기준 목록에 새 줄이 생겼다: "${key.replace('\t', ' — ')}" → 목록은 줄어들기만 한다. 새 테스트에는 규칙 번호를 붙인다`,
+        )
+  } catch {}
+  const invariantIds = new Set(
+    (() => {
+      try {
+        return [
+          ...readFileSync('docs/domain/invariants.md', 'utf8').matchAll(/^\| (I\d+)\s*\|/gm),
+        ].map((m) => m[1])
+      } catch {
+        return []
+      }
+    })(),
+  )
+  const left = new Set(baseline)
+  for (const file of files) {
+    if (!TEST_FILE.test(file)) continue
+    let text = ''
+    try {
+      text = readFileSync(file, 'utf8')
+    } catch {
+      continue
+    }
+    for (const { line, title } of testTitles(text)) {
+      if (title === null) {
+        report(
+          'testids',
+          file,
+          line,
+          '테스트 이름을 읽을 수 없다 → 이름은 글자 그대로 쓰고 규칙 번호로 시작한다(모르면 실패)',
+        )
+        continue
+      }
+      const id = TEST_ID.exec(title)
+      if (id) {
+        if (/^I\d+$/.test(id[1]) && invariantIds.size && !invariantIds.has(id[1]))
+          report(
+            'testids',
+            file,
+            line,
+            `없는 불변조건 번호 [${id[1]}] → docs/domain/invariants.md의 I-번호를 쓴다`,
+          )
+        continue
+      }
+      if (left.delete(`${file}\t${title}`)) continue
+      report(
+        'testids',
+        file,
+        line,
+        `테스트 이름이 규칙 번호로 시작하지 않는다: "${title}" → [AC-x.y]·[I?]·[BR-xxx] 중 지키는 규칙을 앞에 붙인다(docs/spec, docs/domain)`,
+      )
+    }
+  }
+  for (const key of left)
+    report(
+      'testids',
+      BASELINE,
+      0,
+      `기준 목록에 있는데 이제 없는 테스트: "${key.replace('\t', ' — ')}" → 번호를 붙였거나 지웠으면 이 줄을 지운다(목록은 줄어들기만)`,
+    )
+}
+
 // ---------- 결과 ----------
 if (problems.length === 0) {
   console.log(
-    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static'})`,
+    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static, testids'})`,
   )
   process.exit(0)
 }
