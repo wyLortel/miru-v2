@@ -16,7 +16,7 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 4. **동의 없이 밖으로 나간다** — 외부 AI 전송, 로그
 
 코드 한 줄을 바꿀 때마다 "이게 4가지 중 하나를 깰 수 있나?"를 먼저 묻는다.
-어떤 층에서 막는지는 → [docs/invariants.md](docs/invariants.md) (I1~I13)
+어떤 층에서 막는지는 → [docs/domain/invariants.md](docs/domain/invariants.md) (I1~I13)
 
 ## 판단 기준 4개 (모든 선택은 이것에 비춰 말한다)
 
@@ -26,13 +26,13 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 
 ## 저장소 구조
 
-| 위치               | 내용                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| `apps/backend`     | Hono on Cloudflare Workers + D1(Drizzle). **학생 글을 다루는 코드는 여기 한 곳뿐** |
-| `apps/client`      | Next.js(정적 내보내기 예정, D-070). 서버 코드·비밀값 0개                           |
-| `docs/`            | 하네스 문서(설계 요약). 설계 **원본**은 `.design/`(로컬 전용 링크)                 |
-| `.claude/`         | 스킬·에이전트·훅(자동 검사)                                                        |
-| `scripts/harness/` | 하네스 검사 스크립트(디자인 토큰·문구·경계)                                        |
+| 위치               | 내용                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `apps/backend`     | Hono on Cloudflare Workers + D1(Drizzle). **학생 글을 다루는 코드는 여기 한 곳뿐**             |
+| `apps/client`      | Next.js(정적 내보내기 예정, D-070). 서버 코드·비밀값 0개                                       |
+| `docs/`            | 구현 스펙(spec·domain·adr·plan)과 하네스 문서. 설계 **원본** 전체는 `.design/`(로컬 전용 링크) |
+| `.claude/`         | 스킬·에이전트·훅(자동 검사)                                                                    |
+| `scripts/harness/` | 하네스 검사 스크립트(디자인 토큰·문구·경계)                                                    |
 
 ## 설계 원본 읽는 법 — 이슈 댓글 먼저, `.design/`은 있으면
 
@@ -59,20 +59,28 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 
 ## 하네스 문서
 
+스펙은 세 가지 뼈대(무엇 · 왜 · 어떻게)에 낱말과 규칙(domain)을 더한다. 원본 전체는 `.design/`(밖), 구현에 필요한 것만 저장소에 옮긴다(D-076 초안).
+
+| 폴더·파일                                      | 묻는 것                 | 내용                                                         |
+| ---------------------------------------------- | ----------------------- | ------------------------------------------------------------ |
+| [docs/spec/](docs/spec/README.md)              | **무엇을** 만드나       | 기능마다 수용 기준(AC-번호). 이슈를 맡을 때 필요한 절만 옮김 |
+| [docs/domain/](docs/domain/README.md)          | 무엇이 **늘 참**인가    | 용어·금지어, 불변조건 I1~I13과 지키는 곳                     |
+| [docs/adr/](docs/adr/README.md)                | **왜** 이렇게 정했나    | D-번호 결정 요약 + 새 결정은 파일 하나씩(버린 대안 포함)     |
+| [docs/plan/](docs/plan/README.md)              | **어떤 순서로** 만드나  | 이슈 하나 = 파일 하나. `active/` → 합쳐지면 `completed/`     |
+| [docs/review/](docs/review/README.md)          | 다른 모델은 어떻게 봤나 | 스펙·설계 교차 검토와 동의/안 동의 이유                      |
+| [docs/writing-guide.md](docs/writing-guide.md) | 어떻게 쓰나             | "반드시 / 절대 ~해서는 안 된다", 한 개념에 한 용어           |
+
 - [docs/core-beliefs.md](docs/core-beliefs.md) — 북극성, 원칙, 하지 않는 것
-- [docs/invariants.md](docs/invariants.md) — 절대 깨지면 안 되는 13가지와 막는 테스트
 - [docs/architecture.md](docs/architecture.md) — 층·의존 방향·폴더, 코드가 정하는 것 vs AI가 정하는 것
 - [docs/design-system.md](docs/design-system.md) — 토큰, 화면 규칙, 문구 규칙, 화면 목록과 시안 경로
-- [docs/decisions.md](docs/decisions.md) — 구현에 걸리는 결정 요약(D-번호 → 한 줄 이유)
 - [docs/workflow.md](docs/workflow.md) — 이슈 하나를 처리하는 순서, 검증, PR, 금지 명령
 - [docs/review-policy.md](docs/review-policy.md) — 어떤 PR을 사람이 보나(🔴/🟡/🟢), 검토 꾸러미로 애매하고 중요한 것만 넘기는 법
 - [docs/progress.md](docs/progress.md) — 세션 인계 기록(끝날 때 꼭 적는다)
-- `docs/exec-plans/active/` — 진행 중 실행 계획, 끝나면 `completed/`로
 
 ## 작업 순서 (요약 — 자세히는 workflow.md)
 
 1. **시작**: `git status`, `git log -5`, `docs/progress.md` 맨 위, 맡은 이슈를 읽는다.
-2. **계획**: 이슈의 "설계 근거" 절을 연다 → `docs/exec-plans/active/<이슈번호>-<이름>.md`에 계획(무엇·왜·테스트 이름)을 쓴다.
+2. **계획**: 이슈의 "설계 근거" 절을 연다 → `docs/plan/active/<이슈번호>-<이름>.md`에 계획(무엇·왜·테스트 이름)을 쓴다.
 3. **테스트 먼저**: 이슈의 완료 조건을 한국어 테스트 이름으로 먼저 적는다. DB 규칙은 **진짜 D1**(vitest-pool-workers)에서 시험한다(DC-22).
 4. **구현**: 이슈 범위만. 범위 밖에서 발견한 것은 progress.md "발견" 칸에 적고 손대지 않는다.
 5. **검증**: `pnpm check && pnpm test:typecheck && pnpm test && pnpm build`. 화면이면 `/miru-screen` 검사까지.

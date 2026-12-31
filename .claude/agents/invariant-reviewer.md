@@ -10,8 +10,8 @@ MIRU: 일본 IT 취업 준비 학생이 AI 교수님과 대화하며 자기 말�
 
 ## 읽을 것
 
-1. `AGENTS.md`, `docs/invariants.md`, `docs/architecture.md`, `docs/core-beliefs.md`
-2. 맡은 이슈(`gh issue view <N>`)와 계획 파일 `docs/exec-plans/active/<N>-*.md`
+1. `AGENTS.md`, `docs/domain/invariants.md`, `docs/architecture.md`, `docs/core-beliefs.md`
+2. 맡은 이슈(`gh issue view <N>`)와 계획 파일 `docs/plan/active/<N>-*.md`
 3. 변경: `git diff origin/dev...HEAD` (+ 아직 커밋 안 한 것 `git diff`)
 4. 이슈의 설계 근거 원본 절(`.design/...`) — API 모양·BR·D를 diff와 대조
 

@@ -21,13 +21,13 @@ description: MIRU GitHub 이슈 하나를 계획 → 테스트 먼저 → 구현
 1. `gh issue view <N>` — 목표, 왜, 설계 근거, 완료 조건, 범위 밖.
 2. `gh issue view <N> --comments`로 댓글 **"📎 설계 원본 발췌"**를 읽는다 — 이 이슈가 읽어야 할 원본 절이 다 들어 있다(다른 컴퓨터에서도 됨). `.design/` 링크가 있는 노트북이면 발췌가 가리키는 BR·DC·API·SC를 원본에서 더 찾아볼 수 있다.
    - 문서끼리 다르면 맨 위 "D-0xx 반영" 블록 중 가장 최신이 이긴다.
-3. `docs/invariants.md`에서 이 이슈가 건드리는 I-번호.
+3. `docs/domain/invariants.md`에서 이 이슈가 건드리는 I-번호.
 4. 화면 이슈면 `docs/design-system.md` + 시안 `docs/design/app/scXX.html` + 상태별 캡처(`docs/design/README.md` 표).
 5. 관련 기존 코드(`apps/...`). 이미 있는 것을 다시 만들지 않는다.
 
 ## 2. 계획 파일
 
-`docs/exec-plans/active/<N>-<짧은이름>.md` (형식: workflow.md 1절). 특히:
+`docs/plan/active/<N>-<짧은이름>.md` (형식: workflow.md 1절). 특히:
 
 - **왜** 칸: 이슈의 D/BR/DC 번호마다 "그래서 코드에서 무엇을 하나" 한 줄.
 - **테스트 이름**: 한국어 문장, 완료 조건과 1:1.

@@ -16,13 +16,13 @@ sed -n 1,40p docs/progress.md
 gh issue view <번호>
 ```
 
-- 진행 중 계획이 `docs/exec-plans/active/`에 있으면 그것부터 이어 간다.
+- 진행 중 계획이 `docs/plan/active/`에 있으면 그것부터 이어 간다.
 - `pnpm dev`가 뜨고 `/api/v2/health`가 `ok`인지 먼저 본다. 깨져 있으면 새 일보다 그걸 먼저 고친다.
 
 ## 1. 계획 (코드 쓰기 전)
 
 1. 이슈의 **설계 근거** 절에 나온 원본 절을 `.design/`에서 읽는다. 그 절이 가리키는 BR·DC도 읽는다.
-2. `docs/exec-plans/active/<이슈번호>-<짧은이름>.md`를 만든다:
+2. `docs/plan/active/<이슈번호>-<짧은이름>.md`를 만든다:
 
 ```md
 # #<번호> <제목>
@@ -112,7 +112,7 @@ Closes #<번호>
 ## 7. 세션 끝
 
 - `docs/progress.md` 맨 위에 인계 기록을 더한다(아래 형식).
-- 계획 파일을 `docs/exec-plans/completed/`로 옮긴다(합쳐진 뒤).
+- 계획 파일을 `docs/plan/completed/`로 옮긴다(합쳐진 뒤).
 - 우영이 고쳐 준 실수가 있으면 `CLAUDE.md` "배운 것"에 한 줄.
 
 ## 금지 명령 (훅이 막는다 — 06 A11, D-070-1)
