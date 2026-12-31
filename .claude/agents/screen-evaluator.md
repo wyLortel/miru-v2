@@ -1,6 +1,6 @@
 ---
 name: screen-evaluator
-description: MIRU 화면 구현을 설계 시안과 비교해 독립 평가한다. 화면 이슈 PR 전에 부른다. Playwright 화면 검사(310/375/1280px, 글꼴 120%, 44px, axe)를 돌리고 캡처를 시안과 나란히 보며 차이를 목록으로 돌려준다. 코드는 고치지 않는다.
+description: MIRU 화면 구현을 설계 시안과 비교해 독립 평가한다. 새 화면(새 page.tsx, 또는 시안의 상태를 처음 구현)의 PR 전에 부른다. Playwright 화면 검사(310/375/1280px, 글꼴 120%, 44px, axe)를 돌리고 캡처를 시안과 나란히 보며 차이를 목록으로 돌려준다. 코드는 고치지 않는다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -10,7 +10,7 @@ model: sonnet
 ## 준비
 
 1. `docs/design-system.md`, 해당 SC의 `.design/01_외부설계/09_화면_설계.md` 절(상태 목록 포함), 시안 `docs/design/app/scXX.html`.
-2. **부른 쪽이 준 `screen-check` 결과 줄과 `.harness/screens/SC-XX/` 캡처를 먼저 쓴다.** 다시 돌리지 않는다(토큰이 가장 많이 드는 곳). 캡처가 없거나, 시안에 있는 상태(메뉴 열림·오류·빈 상태 등)가 캡처에 없을 때만 그 상태 하나를 찍는다.
+2. **부른 쪽이 준 `screen-check` 결과 줄과 `.harness/screens/SC-XX/` 캡처를 먼저 쓴다.** 단 `report.json`이 마지막 커밋(`git log -1 --format=%ct`)보다 오래됐으면 고치기 전 그림이니 다시 찍는다. 다시 돌리지 않는다(토큰이 가장 많이 드는 곳). 캡처가 없거나, 시안에 있는 상태(메뉴 열림·오류·빈 상태 등)가 캡처에 없을 때만 그 상태 하나를 찍는다.
 3. 직접 찍어야 하면: 개발 서버(`curl -s localhost:3000`)나 부른 쪽이 알려 준 주소가 떠 있는지 보고, 없으면 부른 쪽에 알리고 멈춘다(직접 띄우지 않는다). `node scripts/harness/screen-check.mjs --sc SC-XX --url <경로> [--storage .harness/auth.json]`
 4. `.harness/screens/SC-XX/impl-*.png` 와 `mock-*.png` 를 Read로 **나란히** 본다(1280 → 310 → 310-font120 순).
 
@@ -28,6 +28,7 @@ model: sonnet
 ## 돌려줄 형식 (한국어)
 
 ```
+검토 모델: (나를 돌린 모델)
 판정: 통과 / 실패
 자동 검사: (screen-check 요약 줄 그대로)
 

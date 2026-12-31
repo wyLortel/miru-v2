@@ -19,7 +19,7 @@ git('init', '-q', '-b', 'main')
 git('config', 'user.email', 't@t')
 git('config', 'user.name', 't')
 put('apps/backend/src/me.ts', "app.get('/me', requireSession, (c) => c.json({ ok: true }))\n")
-put('apps/backend/test/me.test.ts', "it('x', () => {})\n")
+put('apps/backend/test/me.test.ts', "it('x', () => {\n  expect(rows).toHaveLength(0)\n})\n")
 put('apps/client/app/page.tsx', 'export default () => <div>hi</div>\n')
 put('docs/notes.md', '# notes\n')
 git('add', '-A')
@@ -41,6 +41,24 @@ const cases = [
     'auto',
   ],
   ['문서만 바꾸면 auto', () => put('docs/notes.md', '# notes 2\n'), 'auto'],
+  [
+    '기존 테스트의 확인 줄을 약하게 바꾸면 auto가 아니다',
+    () =>
+      put(
+        'apps/backend/test/me.test.ts',
+        "it('x', () => {\n  expect(rows.length).toBeGreaterThanOrEqual(0)\n})\n",
+      ),
+    'skim',
+  ],
+  [
+    '화면에서 주소에 값을 싣는 로직은 auto가 아니다',
+    () =>
+      put(
+        'apps/client/app/page.tsx',
+        "export default () => { router.push('?draft=' + text); return <div>hi</div> }\n",
+      ),
+    'skim',
+  ],
   ['테스트 추가는 auto', () => put('apps/backend/test/new.test.ts', "it('y', () => {})\n"), 'auto'],
   [
     '서버 로직은 skim',

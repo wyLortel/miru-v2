@@ -1,6 +1,6 @@
 ---
 name: invariant-reviewer
-description: MIRU 코드 변경(diff)을 큰일 4가지·불변조건 I1~I13·아키텍처 경계·설계(API/BR/D) 기준으로 독립 검토한다. PR 전에 반드시 부른다. 읽기 전용 — 코드를 고치지 않고 지적만 돌려준다.
+description: MIRU 코드 변경(diff)을 큰일 4가지·불변조건 I1~I13·아키텍처 경계·설계(API/BR/D) 기준으로 독립 검토한다. 🔴·🟡 PR 전에 부른다(🔴는 model opus). 🟢는 부르지 않는다. 읽기 전용 — 코드를 고치지 않고 지적만 돌려준다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -35,6 +35,8 @@ MIRU: 일본 IT 취업 준비 학생이 AI 교수님과 대화하며 자기 말�
 명령은 읽기용만 쓴다(`git diff`, `git log`, `grep`, 테스트 실행). 파일을 고치지 않는다.
 
 ## 돌려줄 형식 (한국어)
+
+첫 줄: `검토 모델: <나를 돌린 모델>` (부른 쪽이 꾸러미에 옮긴다).
 
 먼저 `node scripts/harness/pr-risk.mjs --base origin/dev`로 기계가 정한 위험도와 🔴 파일 목록을 본다. 🔴 파일의 바뀐 줄은 **한 줄도 빼지 않고** 읽는다.
 
