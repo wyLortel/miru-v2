@@ -11,6 +11,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   session_expired: '오랫동안 사용하지 않아 로그아웃됐어요. 다시 로그인해 주세요.',
   google_verification_failed: 'Google 계정을 확인하지 못했어요. 다시 시도해 주세요.',
   // 처음 온 계정: 가입 동의 화면(#109) 전까지 새 계정을 만들지 않는다(D-074). 다시 눌러도 같으니 재시도를 권하지 않는다
+  // SC-03에서 가입 대기 10분이 지나 동의가 401(docs/spec/06 AC-2.2·4.2). 문구는 AI 제안(원본에 없음)
+  signup_expired: '가입 확인 시간이 지났어요. 처음부터 다시 로그인해 주세요.',
   signup_not_ready: '아직 새 계정을 만들 수 없어요. 이미 쓰던 Google 계정으로 로그인해 주세요.',
 }
 

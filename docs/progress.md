@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #110 · SC-03 가입 동의 화면 — 처음 · 새 판
+
+- 한 것: `/consent`(AuthGate 밖, 로고만 껍데기, 손그림 없음). `/me` 401 → 처음 가입 [동의하고 시작하기]/[동의하지 않고 나가기], outdated → 새 판 안내 + [동의하고 계속하기]/[로그아웃]/[탈퇴하기 → /account/delete], current → `/`. 흐름은 `lib/consent.ts`(나가기 실패면 나간 척 안 함 — 공용 PC에 가입 대기 쿠키가 남지 않게). `apiWrite` csrfToken `string | null`(가입 대기만 null). AuthGuard `needs-consent`(me 비움) + `redirectTarget`. 로그인 오류 `signup_expired`. 화면 판 상수를 서버 파일과 글자로 비교하는 시험. 스펙 `docs/spec/06-consent-screen.md`.
+- 상태: PR (feat/110-consent-screen → dev), 🔴. 검증 전부 통과(백엔드 132·화면 50·스토리 5). 넣어 본 결함 4개 모두 빨강. invariant-reviewer(opus) 중 1 고침·중 1 꾸러미·하 5(1 고침, 4 이유 계획에), screen-evaluator 지적 반영.
+- 다음: 우영 확인(꾸러미). 합쳐지면 #157에서 #110 체크. 이 PR 뒤 `SIGNUP_COOKIE_SECRET`을 넣을 조건 중 "SC-03 화면"이 채워진다(허용 목록 D-048은 남음).
+- 발견: ① 서버가 AI 호출·쓰기 때 동의 판을 보지 않는다(판 확인은 /me·동의 경로뿐) — aiGateway 이슈 완료 조건에 "판이 옛것이면 외부 호출 0번". ② #116: `/account/delete`는 outdated 학생도 들어가야 한다(AuthGate 돌려보내기 밖). ③ 판을 올리는 배포 때 Workers·Vercel 사이 422 — 판을 처음 올리는 이슈에서 순서. ④ 만료 세션 쿠키 + 가입 대기에서 logout이 403(보통 콜백이 지움). ⑤ 공통 껍데기 1280에서 로고·푸터 링크가 44px 미만(harness:screen ✗, #104 것). ⑥ 스토리북은 `components`·`_components`만 읽어 `app/` 옆에 스토리를 둘 수 없다.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #108 · README를 지금 설계로 다시 씀
 
 - 한 것: README를 36문항(D-055-3)·버튼 네 개(D-001)·정리 확인·내 답변·면접 연습·모티베이션 그래프(D-052)·D-074·D-075 기준으로 다시 씀. 화면 흐름 캡처 6장(docs/design), 큰일 4가지 표, 일부러 만들지 않는 것, 하네스 안내, 순서표 #157 링크. 옛 "40→35문항", "외부 전송을 거절해도 끝까지"(D-074와 어긋남), v1 학과 사용 이야기·측정 계획(근거 문서 없음)은 뺌.

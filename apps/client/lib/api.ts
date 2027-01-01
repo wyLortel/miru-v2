@@ -12,7 +12,13 @@ export async function apiWrite(
     method,
     csrfToken,
     body,
-  }: { method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; csrfToken: string; body?: unknown },
+  }: {
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+    // null은 세션이 없는 가입 대기(SC-03)뿐 — 위조 방지 값을 받을 세션이 없다(docs/spec/04 "정하지 않은 것").
+    // 세션이 있는 쓰기는 늘 값을 넘긴다. 서버는 세션이 있으면 값이 없을 때 403이다
+    csrfToken: string | null
+    body?: unknown
+  },
 ): Promise<WriteResult> {
   let res: Response
   try {
@@ -20,7 +26,7 @@ export async function apiWrite(
       method,
       cache: 'no-store',
       headers: {
-        [CSRF_HEADER]: csrfToken,
+        ...(csrfToken === null ? {} : { [CSRF_HEADER]: csrfToken }),
         // 본문이 없어도(로그아웃·탈퇴) 늘 붙인다 — 서버는 JSON이 아닌 쓰기를 415로 막는다(BR-110, 2026-12-28 우영 결정)
         'content-type': 'application/json',
       },

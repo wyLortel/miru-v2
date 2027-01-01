@@ -13,6 +13,7 @@ import {
   type AuthMessage,
   type Me,
   type MeResult,
+  redirectTarget,
 } from '@/lib/auth-guard'
 
 const CHANNEL_NAME = 'miru-auth'
@@ -50,6 +51,15 @@ function getGuard(queryClient: QueryClient) {
   channel?.addEventListener('message', (e: MessageEvent<AuthMessage>) => g.receive(e.data))
   guard = g
   return g
+}
+
+// AuthGate 밖(SC-03 새 판 [로그아웃])에서 로그아웃했을 때 다른 탭의 개인 화면도 내리게 알린다.
+// 이 탭의 가드(있으면)도 같은 이름의 채널로 받아 자료를 지우고 다시 확인한다
+export function broadcastLogout() {
+  if (typeof BroadcastChannel === 'undefined') return
+  const ch = new BroadcastChannel(CHANNEL_NAME)
+  ch.postMessage({ type: 'logout' } satisfies AuthMessage)
+  ch.close()
 }
 
 type AuthContextValue = { me: Me; logout: () => void }
@@ -112,10 +122,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [g])
 
   // 로그인 필요 → 로그인 화면으로. 쓰던 중 만료됐으면 안내 문구와 함께
+  // 로그인 필요 → 로그인 화면, 동의서 판이 옛것 → SC-03 새 판 동의(D-074-6, docs/spec/06 AC-4.1).
+  // 위 effect의 verify()가 먼저 상태를 바꿨을 수 있어 g.getState()로 다시 읽는다(리뷰 [1])
   useEffect(() => {
-    if (state.phase !== 'signed-out') return
-    router.replace(state.reason === 'expired' ? '/login?error=session_expired' : '/login')
-  }, [state.phase, state.reason, router])
+    const to = redirectTarget(g.getState())
+    if (to) router.replace(to)
+  }, [state.phase, state.reason, router, g])
 
   const { phase, me } = state
   const visible = phase === 'ready' && me !== null
@@ -166,6 +178,9 @@ function GateMessage({ phase, guard: g }: { phase: string; guard: AuthGuard }) {
       break
     case 'signed-out':
       content = '로그인이 필요해요. 로그인 화면으로 이동할게요.'
+      break
+    case 'needs-consent':
+      content = '동의 내용이 바뀌었어요. 동의 화면으로 이동할게요.'
       break
     default:
       content = '로그인 상태를 확인하고 있어요…'
