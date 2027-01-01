@@ -45,6 +45,7 @@ apps/backend/src/
   consent/        가입 동의 · 새 판 동의 (끄기 없음, D-074)
   catalog/        문항 파일 questions.v{n}.ts · 주의 항목 cautions.v{n}.ts
   progress/       상태 계산(순수) + 재료 읽기
+  questions/      질문 리스트·문항 첫 판단 조립 (progress는 순수 층이라 repo를 부르는 서비스를 밖에 둔다)
   talk/           턴 진행 순서 · talk.repo.ts · 조각 나누기(순수) · 이어 하기 첫 문장(순수) · AI 재료(순수)
   turnPolicy/     prefilter · 칸 닫기 · 단계 · 턴 종류 · 진행 신호  (모두 순수)
   aiGateway/      gateway(유일한 출구) · openai(HTTP 4초) · schemas(Zod 엄격)
