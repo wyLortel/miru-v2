@@ -110,6 +110,12 @@
   --ease-out:cubic-bezier(.2,.8,.2,1);
   --ease-in:cubic-bezier(.4,0,1,1);
 }
+/* ---- 로드맵(SC-05) 계절 4종 (D-033, 키트 1-4). 시안 sc05.html의 값. 이 화면의 .rm-page에만 걸린다(DK-01) ---- */
+[data-season=spring]{--rm-deck:#241a3d;--rm-card1:#3b2c5f;--rm-card2:#2f2351;--rm-tx:#fbf6ff;--rm-tx2:#dccfee;--rm-on1:#9c4677;--rm-on2:#86386a;--rm-on3:#6f2d5a;--rm-ontx2:#fff0f6;--rm-accent:#ffb8d1;--rm-talk:#ffd27a;--rm-go1:#ffd6e5;--rm-go2:#f7afca;--rm-gotx:#3a1430;--rm-by:#f7afca;--rm-bytx:#3a1430;--rm-bb:#5c4396;--rm-hilla:#f6b3c6;--rm-hillb:#9a7fd0;--rm-edit:#c7d2ff;--rm-fall1:#fff1f5;--rm-fall2:#f7aec4;--rm-tint:rgba(255,184,209,.12)}
+[data-season=summer]{--rm-deck:#072a3a;--rm-card1:#0e3f54;--rm-card2:#0a3346;--rm-tx:#f2fbff;--rm-tx2:#bfe0ea;--rm-on1:#16649f;--rm-on2:#125a92;--rm-on3:#0e4c7e;--rm-ontx2:#eef8ff;--rm-accent:#ffd84a;--rm-talk:#7fe6d6;--rm-go1:#ffe680;--rm-go2:#ffd23f;--rm-gotx:#1d2a33;--rm-by:#ffd23f;--rm-bytx:#2a2300;--rm-bb:#1564a3;--rm-hilla:#5fd0c8;--rm-hillb:#2f86c9;--rm-edit:#ffffff;--rm-fall1:#ffffff;--rm-fall2:#ffffff;--rm-tint:rgba(127,230,214,.10)}
+[data-season=autumn]{--rm-deck:#2a1512;--rm-card1:#46251e;--rm-card2:#381c17;--rm-tx:#fff6ee;--rm-tx2:#ebd2c4;--rm-on1:#a8491c;--rm-on2:#9a421a;--rm-on3:#7e3516;--rm-ontx2:#fff0e4;--rm-accent:#ffa552;--rm-talk:#ffe39a;--rm-go1:#ffd58a;--rm-go2:#f2ab3e;--rm-gotx:#2d1608;--rm-by:#f2ab3e;--rm-bytx:#2d1608;--rm-bb:#7e3a24;--rm-hilla:#ef8f4f;--rm-hillb:#a84a3a;--rm-edit:#f3dcff;--rm-fall1:#f2a14a;--rm-fall2:#d6532f;--rm-tint:rgba(255,165,82,.12)}
+[data-season=winter]{--rm-deck:#0b1530;--rm-card1:#18274f;--rm-card2:#121e41;--rm-tx:#f4f8ff;--rm-tx2:#bfcdea;--rm-on1:#3f5fb8;--rm-on2:#3654a8;--rm-on3:#2b4592;--rm-ontx2:#f0f4ff;--rm-accent:#ffd98a;--rm-talk:#9fdcff;--rm-go1:#fff0c2;--rm-go2:#ffd98a;--rm-gotx:#1b2340;--rm-by:#ffd98a;--rm-bytx:#2a2100;--rm-bb:#2f4ca0;--rm-hilla:#dfe8fa;--rm-hillb:#7f93d6;--rm-edit:#ffffff;--rm-fall1:#ffffff;--rm-fall2:#ffffff;--rm-tint:rgba(210,225,255,.10)}
+[data-season]{--rm-lamp:#ff4a3a;--rm-door:#ffd690;--rm-check:#2c2100}
 /* 브레이크포인트(참고용, CSS 변수는 미디어 쿼리에 못 쓴다)
    --bp-min:310px  (최소 지원, D-039)
    --bp-md:768px   (태블릿·좁은 창: PC 배치를 줄임)
