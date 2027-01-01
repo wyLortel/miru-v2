@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
+
+- 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.
+- 상태: PR (feat/121-about-ask → dev). 결과는 PR 본문.
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #121 체크. 문의 메일을 정하면 `CONTACT_EMAIL` 한 줄 + 스펙 01 AC-2.2(푸터 링크)·`/ask` 공개 여부를 함께.
+- 발견: ① 손글씨 서브셋(`miru-hand-subset.woff2`·`hw-glyphs.txt`)은 병렬 PR이 함께 고치면 충돌한다 — `hw-text.txt`를 합친 뒤 스크립트를 다시 돌릴 것. ② 이 컴퓨터의 python3는 fonttools가 x86이라 안 돌아 venv로 만들었다. ③ `harness:screen`은 전체 캡처라 `loading="lazy"` 그림이 빈 자리로 찍힌다. 또 움직임 줄이기로만 찍어 그려지는 선의 결함을 못 본다. ④ 1280 껍데기 44px 미만 7개(#104, 다섯 번째). ⑤ 가짜 fetch로 가드 배선을 보는 법은 `about.stories.tsx` Wired…를 본뜨면 된다(#113·#114·#116 발견의 답).
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
 
 - 한 것: `src/catalog/` — `types.ts`(모양), `questions.v1.ts`(07 2장 표 36문항 + 유형별 기본 칸·공통 물음, 판 1), `catalog.ts`(`buildCatalog`·`getQuestion(code, version?)`·`listQuestions`·`canStartNew`·`preparedQuestions`). 칸 키 과거형 `trigger·action·reason·meaning` / 미래형 `future_scene·now_doing·criteria·ahead`(우영). 준비된 물음 = 유형별 공통(과거형은 원본 문장, 미래형 8문장 Claude 초안) + 앞일·다른 뜻 칸 13곳 전용(Claude 초안, 우영). 첫 물음은 시안 `questions.js`의 `first`. v1 전체 스냅샷. 스펙 13.

@@ -214,6 +214,17 @@ export const WiredIdleWarning = meta.story({
   },
 })
 
+const outdatedServer = server(() => ok({ ...ME, consent: 'outdated', csrfToken: 'test-old' }))
+export const WiredOutdated = meta.story({
+  name: '[AC-15.3] 동의서 판이 옛것인 학생도 여기서 로그아웃할 수 있고, 동의 화면으로 보내지지 않는다',
+  render: screen,
+  beforeEach: () => outdatedServer.start(Date.now())(),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('button', { name: '로그아웃' })
+    await expect(getRouter().replace).not.toHaveBeenCalled()
+  },
+})
+
 let logoutStatus = 500
 const memberServer = server((path) =>
   path.endsWith('/logout') ? new Response(null, { status: logoutStatus }) : ok(ME),
