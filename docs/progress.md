@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #122 · 대화 시작·이어 열기와 7일 만료 (API-09·10)
+
+- 한 것: `POST/GET /question/talk` — `talk/talk.service.ts`·`talk.repo.ts`·`resumeLine.ts`(순수), `cleanup/expiry.ts`에 `cutoffFor`, `cleanup/cleanup.repo.ts`(끝난 대화 지우기 + 조각 번호 뒷정리, #129가 같이 쓸 자리). 끝난 대화 지우기·새 대화·칸 상태·첫 말이 한 묶음, 두 탭은 `uk_talks_q`가 가른다. 읽기 503 `TEXT_UNAVAILABLE`(스펙 05의 빈칸). 스펙 20.
+- 상태: PR (feat/122-open-talk → dev), 🔴.
+- 다음: 우영 확인(이해 확인 3문제). 합쳐지면 #157에서 #122 체크. #123은 `loadTalk`의 만료 조건과 `cutoffFor`를 그대로 쓴다. #140이 `resume` 첫 물음을 AI로 바꾸고 `PROMPT_VERSION`을 지침 파일 판으로 바꾼다.
+- 발견: ① 로컬·시험 환경 DB에 열쇠 확인값 줄(`key_canaries`)을 만드는 도구가 없다 → 줄이 없으면 `pnpm dev`에서 대화 시작이 503이다(#107 "다음"). #130 화면 전에 필요. ② 이어 하기 첫마디는 위험한 낱말이 든 학생 원문도 그대로 되읽는다("마지막에 '…'라고 했어요"). `prefilter`가 생기는 #139에서 그때는 칸 이름만 말할지 정할 것. ③ 이슈의 `limits/kst.ts`는 만들지 않았다 — 같은 계산이 `shared/clock.ts`(#138)·`cleanup/expiry.ts`(#118)에 있다.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
 - 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
@@ -19,6 +27,7 @@
 - 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가르고, 옛 판 동의는 409가 아니라 **403** `CONSENT_NEEDED`로 준다. #128은 월 한도(`total_month`)면 "다음 달 1일"로 안내한다. #139는 `callAI`에 `assertEligible`을 더한다.
 - 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다. ⑦ `server-skeleton.test.ts` `[AC-5.2]`가 가끔 우연히 실패한다: 로그에 `abc`(주소의 쿼리)가 없는지 보는데 무작위 16진수 요청 번호에 `abc`가 나올 수 있다(약 140번에 한 번, PR #188 CI에서 실제로 남). 16진수에 없는 글자(예 `zzq`)로 바꾸면 된다 — #105의 시험이라 손대지 않음.
 - 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+
 ## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
 
 - 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.
