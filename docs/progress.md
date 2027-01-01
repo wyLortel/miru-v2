@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #115 · 탈퇴 API-25 — 한 줄 DELETE, FK가 모든 학생 표를 지움
+
+- 한 것: `src/account/account.ts`(`deleteAccount` = `DELETE FROM users` 한 줄, 나머지는 ON DELETE CASCADE — 5-9) + `DELETE /api/v2/me`(requireSession → requireCsrf, 204 + Clear-Site-Data + 쿠키 지우기, 판 검사 없음 — D-074). 시험은 학생 표를 D1에서 읽고(`pragma_table_list`), 학생 번호 없는 표는 목록으로 못 박아 분류 안 된 새 표·주인 칸만 비우는 표를 잡는다. 합성 줄 도우미를 `schema.test.ts` → `test/rows.ts`로 옮김(글자 그대로). 스펙 10.
+- 상태: PR (feat/115-account-delete → dev), 🔴. 검증 전부 통과(백엔드 150·화면 84). 넣어 본 결함 9개 모두 빨강. invariant-reviewer(opus) 중 2·하 3 — 4개 고침, [2](Clear-Site-Data 출처)는 같은 출처 rewrite라 해당 없음(이유 계획에).
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #115 체크 → #116(SC-14 화면)이 이 API를 부른다: 본문 없는 DELETE에도 JSON 헤더(415), 401은 성공으로 본다, 끝나면 `/logged-out?state=withdrawn`.
+- 발견: ① D1은 `sqlite_master`와 `pragma_table_info(name)`를 묶은 질의를 `SQLITE_AUTH`로 막는다 — 표마다 `pragma_table_info(?)`로. ② `/tmp/pnpm-shim` 또 씀(다섯 번째).
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #114 · 15분 무활동 자동 로그아웃과 13분 경고(OV-01)
 
 - 한 것: `lib/idle.ts`(시계 `miru.lastActive` 숫자 하나, 13분 경고·15분 끝, 끝난 시계는 활동으로 안 살아남, 탭마다 1초마다 같은 숫자를 읽어 공유). `AuthGuard`에 `autoLogout`(지우기→알리기→서버 요청, 기다리지 않음)과 열 때·뒤로 가기·탭 복귀의 시계 검사(`/me`만 부르고 개인 화면은 안 만듦), `reason: 'auto'` → `/logged-out?state=auto`. AuthGate에 활동 감지(`_components/idle-activity.ts`)와 경고 창(`idle-warning.tsx`, 뒤는 흐림 + `inert`). 시계 거는 곳: SC-01·SC-02 로그인 버튼, SC-03 처음 가입 동의 성공. SC-03 새 판은 활동만 셈. 스펙 09(+ 08 한 줄).
