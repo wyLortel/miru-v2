@@ -48,11 +48,14 @@ jobs:
       #문서만 바뀌었나(docs) 아니면 코드가 섞였나(full) — scripts/harness/ci-scope.mjs
       #docs면 설치·린트·타입·테스트·빌드를 건너뛴다. 비밀값·하네스 검사·위험도는 늘 돈다
       #잡 이름(validate)은 그대로 두어, 필수 검사로 걸려 있어도 문서 PR이 "기다림"에 걸리지 않게 한다
+      #push(합친 뒤 dev·main)는 늘 full — 연달아 합치면 앞 실행이 취소되어 코드 트리가 검사 없이 남는다
       - name: Decide CI scope
         id: scope
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/harness/ci-scope.mjs "$BASE"
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "scope=full" >> "$GITHUB_OUTPUT"; echo "CI 범위: full (push)"; exit 0; fi
+          node scripts/harness/ci-scope.mjs "$BASE"
 
       - name: Check commits for secrets
         env:
@@ -73,7 +76,7 @@ jobs:
 
       #ci에도 pnpm설치
       - name: Setup pnpm
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       #노드 설치
@@ -83,35 +86,37 @@ jobs:
           node-version: '24'
           #안하면 이전거 다시다운받아야하니 귀찮
           #문서만이면 pnpm을 깔지 않으니 캐시도 쓰지 않는다(없는 저장소를 저장하려다 경고가 나지 않게)
-          cache: ${{ steps.scope.outputs.scope == 'full' && 'pnpm' || '' }}
+          cache: ${{ steps.scope.outputs.scope != 'docs' && 'pnpm' || '' }}
+          #package.json을 보고 캐시를 스스로 켜지 않게 — 캐시는 위 식 하나로만 정한다(리뷰 [6])
+          package-manager-cache: false
 
       #라이브러리 설치
       - name: Install dependencies
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Check deployment settings
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         working-directory: apps/backend
         run: node check-deploy.mjs
 
       - name: Build health-only staging Worker without publishing
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm --filter ./apps/backend exec wrangler deploy --config wrangler.health.jsonc --dry-run
 
       #클라우드 워커 타입생성
       - name: Generate Workers types
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm --filter ./apps/backend cf-typegen
 
       #코드 품질 우리가만든거
       - name: Check code quality
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm check
 
       #타입체크 우리가 만든거
       - name: Check test types
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm test:typecheck
 
       #하네스 검사: 디자인 토큰·압박하는 말·비밀값 (scripts/harness, docs/design-system.md)
@@ -123,7 +128,7 @@ jobs:
 
       #하네스 검사 스크립트 자체의 시험(훅·위험도·정적·testids·마이그레이션·CI 범위)
       - name: Test harness scripts
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm harness:test
 
       #PR 위험도: 사람이 이 PR을 볼지(🔴/🟡/🟢)를 기계가 정해 Actions 요약에 남김 (docs/review-policy.md)
@@ -137,9 +142,9 @@ jobs:
 
       #테스트 코드 우리가만든거
       - name: Run tests
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm test
 
       - name: Build applications
-        if: steps.scope.outputs.scope == 'full'
+        if: steps.scope.outputs.scope != 'docs'
         run: pnpm build
