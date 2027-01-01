@@ -1,5 +1,6 @@
 import { ChevronLeft, CircleAlert, Trash2, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
+import { useEffect, useRef } from 'react'
 
 import { Page } from '@/_components/app-shell'
 import { Alert } from '@/components/ui/alert'
@@ -35,6 +36,12 @@ export function DeleteView({
 }) {
   // "탈퇴"를 쓰기 전·보내는 중에는 꺼짐. aria-disabled라 포커스는 남고 눌러도 onClick이 돌지 않는다(AC-12.8)
   const off = busy || !canWithdraw(text)
+
+  // 휴대폰: 버튼이 아래에 붙어 있어 오류 띠가 그 뒤에 가려질 수 있다 → 띠가 생기면 화면 가운데로(AC-12.12, #116 화면 평가 [2])
+  const errorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'center' })
+  }, [error])
 
   return (
     <Page width="narrow">
@@ -93,7 +100,7 @@ export function DeleteView({
         </div>
 
         {error && (
-          <Alert variant="error" className="mt-4">
+          <Alert ref={errorRef} variant="error" className="mt-4">
             <CircleAlert aria-hidden="true" />
             <div>{error}</div>
           </Alert>

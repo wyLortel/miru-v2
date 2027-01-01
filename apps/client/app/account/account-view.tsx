@@ -15,7 +15,7 @@ export function AccountView({ onLogoutAll }: { onLogoutAll: () => void }) {
 
       <section
         aria-labelledby="account-settings"
-        className="rounded-card border border-line bg-background px-6 py-2 shadow-card max-md:px-4"
+        className="rounded-card border border-line bg-background p-6 shadow-card max-md:p-4"
       >
         <h2 id="account-settings" className="sr-only">
           설정

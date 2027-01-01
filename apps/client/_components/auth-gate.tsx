@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { apiWrite } from '@/lib/api'
 import {
   AuthGuard,
+  canShow,
   INITIAL_STATE,
   type AuthMessage,
   type Me,
@@ -193,14 +194,15 @@ export function AuthGate({
   }, [state.phase, state.reason, router, g])
 
   const { phase, me } = state
-  const visible = phase === 'ready' && me !== null
+  // 판까지 그리기 때 본다 — effect 순서에 기대지 않는다(canShow, #116 리뷰 [1])
+  const visible = canShow(state, allowOutdatedConsent)
   // 13분 경고: 뒤의 개인 화면은 흐리게 가리고 누를 수 없게(SC-DC3, 스펙 09 AC-2.2)
   const warning = visible && idle.status.phase === 'warning'
 
   return (
     <>
       {!visible && <GateMessage phase={phase} guard={g} />}
-      {me && (
+      {me && (me.consent === 'current' || allowOutdatedConsent) && (
         // 같은 접속이면 숨겨도 입력 유지, 접속이 바뀌면 key가 달라져 화면을 새로 만듦(이전 입력 버림)
         <div key={me.csrfToken} hidden={!visible} inert={!visible || warning}>
           <AuthContext.Provider

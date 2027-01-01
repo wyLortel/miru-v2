@@ -19,6 +19,41 @@ export type AccountDeps = {
   write: (path: string, opts: { method: 'DELETE'; csrfToken: string }) => Promise<WriteResult>
 }
 
+export type SubmitDeps = AccountDeps & {
+  // 204 뒤: 가드가 개인 화면을 내리고 알린다(AC-12.10)
+  withdrawn: () => void
+  // 401 뒤: 다시 확인 → 401이면 만료로(AC-12.11)
+  recheck: () => void
+}
+
+export type SubmitResult =
+  { kind: 'ignored' } | { kind: 'left' } | { kind: 'stay'; message: string }
+
+// [탈퇴하고 모두 지우기] 한 번 누름. lock: 같은 틱에 두 번 눌러도 한 번만(상태는 다음 그리기에서야 바뀐다, AC-12.9).
+// 확인 글자는 버튼의 aria-disabled와 여기서 두 번 본다(AC-12.8). onStart: 보내기 직전(화면이 버튼을 잠그고 오류 띠를 거둠)
+export async function submitWithdraw(
+  text: string,
+  csrfToken: string,
+  lock: { current: boolean },
+  deps: SubmitDeps,
+  onStart: () => void,
+): Promise<SubmitResult> {
+  if (lock.current || !canWithdraw(text)) return { kind: 'ignored' }
+  lock.current = true
+  onStart()
+  const outcome = await withdraw(csrfToken, deps)
+  if (outcome.kind === 'withdrawn') {
+    deps.withdrawn()
+    return { kind: 'left' }
+  }
+  if (outcome.kind === 'expired') {
+    deps.recheck()
+    return { kind: 'left' }
+  }
+  lock.current = false // 머문다 — 다시 누를 수 있다(AC-12.12)
+  return { kind: 'stay', message: outcome.message }
+}
+
 export async function withdraw(csrfToken: string, deps: AccountDeps): Promise<WithdrawOutcome> {
   // 본문 없음 — 누구를 지울지는 서버가 세션으로 정한다(BR-105)
   const result = await deps.write('/api/v2/me', { method: 'DELETE', csrfToken })

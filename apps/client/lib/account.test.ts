@@ -1,8 +1,15 @@
 // SC-14 탈퇴 확인 흐름 시험 — docs/spec/12-account-screens.md
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { WriteResult } from './api'
-import { canWithdraw, withdraw, WITHDRAW_FAILED, type AccountDeps } from './account'
+import {
+  canWithdraw,
+  submitWithdraw,
+  withdraw,
+  WITHDRAW_FAILED,
+  type AccountDeps,
+  type SubmitDeps,
+} from './account'
 
 function fakeWrite(result: WriteResult) {
   const calls: { path: string; method: string; csrfToken: string | null; body?: unknown }[] = []
@@ -44,5 +51,57 @@ describe('탈퇴 확인 (SC-14)', () => {
       expect(await withdraw('csrf-1', t.deps)).toEqual({ kind: 'failed', message: WITHDRAW_FAILED })
     }
     expect(WITHDRAW_FAILED).toBe('탈퇴하지 못했어요. 글은 그대로 있어요. 다시 눌러 주세요.')
+  })
+})
+
+describe('누르기 → 보내기 → 갈래 (#116 리뷰 [2])', () => {
+  function harness(results: WriteResult[]) {
+    const calls: string[] = []
+    const lock = { current: false }
+    const withdrawn = vi.fn()
+    const recheck = vi.fn()
+    const started = vi.fn()
+    const deps: SubmitDeps = {
+      write: async (path) => {
+        calls.push(path)
+        return results.shift() ?? ok
+      },
+      withdrawn,
+      recheck,
+    }
+    const press = (text = '탈퇴') => submitWithdraw(text, 'csrf-1', lock, deps, started)
+    return { calls, withdrawn, recheck, started, press }
+  }
+
+  it('[AC-12.8] 확인 글자가 없으면 눌러도 보내지 않는다', async () => {
+    const t = harness([])
+    expect(await t.press('탈')).toEqual({ kind: 'ignored' })
+    expect(t.calls).toEqual([])
+    expect(t.started).not.toHaveBeenCalled()
+  })
+
+  it('[AC-12.9] 같은 틱에 두 번 눌러도 DELETE는 한 번이다', async () => {
+    const t = harness([ok])
+    const [first, second] = await Promise.all([t.press(), t.press()])
+    expect(t.calls).toEqual(['/api/v2/me'])
+    expect(first).toEqual({ kind: 'left' })
+    expect(second).toEqual({ kind: 'ignored' })
+    expect(t.withdrawn).toHaveBeenCalledOnce()
+  })
+
+  it('[AC-12.11] 탈퇴 401이면 withdrawn을 부르지 않고 다시 확인만 한다', async () => {
+    const t = harness([{ ok: false, reason: 'expired' }])
+    expect(await t.press()).toEqual({ kind: 'left' })
+    expect(t.recheck).toHaveBeenCalledOnce()
+    expect(t.withdrawn).not.toHaveBeenCalled()
+  })
+
+  it('[AC-12.12] 실패 뒤 다시 누르면 한 번 더 보낸다', async () => {
+    const t = harness([{ ok: false, reason: 'failed' }, ok])
+    expect(await t.press()).toEqual({ kind: 'stay', message: WITHDRAW_FAILED })
+    expect(t.withdrawn).not.toHaveBeenCalled()
+    expect(await t.press()).toEqual({ kind: 'left' })
+    expect(t.calls).toEqual(['/api/v2/me', '/api/v2/me'])
+    expect(t.withdrawn).toHaveBeenCalledOnce()
   })
 })

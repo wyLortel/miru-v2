@@ -66,6 +66,17 @@ export function redirectTarget(state: GuardState): string | null {
   return null
 }
 
+// 개인 화면을 지금 그려도 되나 — 그리기 때 판도 함께 본다(#116 리뷰 [1]).
+// 가드는 탭마다 하나라, SC-14(옛 판 허용)에서 확인을 마친 ready·outdated가 남은 채 다른 화면으로 가면
+// 그 화면의 첫 그림은 effect(허용 끄기 → verify)보다 먼저 온다. 그때도 옛 판이면 그리지 않는다(D-074-6)
+export function canShow(state: GuardState, allowOutdatedConsent: boolean) {
+  return (
+    state.phase === 'ready' &&
+    state.me !== null &&
+    (state.me.consent === 'current' || allowOutdatedConsent)
+  )
+}
+
 export const INITIAL_STATE: GuardState = { phase: 'checking', me: null, reason: 'none' }
 
 export class AuthGuard {

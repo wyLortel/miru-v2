@@ -106,6 +106,7 @@ export const SignupExpired = meta.story({
 export const ReadOnly = meta.story({
   name: '[AC-12.4] 동의서 보기는 같은 본문에 돌아가기 버튼 하나뿐이다',
   args: { mode: 'view' },
+  parameters: { nextjs: { appDirectory: true, navigation: { pathname: '/account/consent' } } },
   render: (args) => (
     <AppShellView onLogout={fn()}>
       <Page width="narrow">

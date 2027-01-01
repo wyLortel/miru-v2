@@ -7,6 +7,7 @@ import {
   type LogoutResult,
   type Me,
   type MeResult,
+  canShow,
   redirectTarget,
 } from './auth-guard'
 
@@ -624,5 +625,21 @@ describe('내 계정·탈퇴 (docs/spec/12-account-screens.md)', () => {
     await p
 
     expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=expired')
+  })
+})
+
+describe('옛 판 허용이 새지 않게 (스펙 12 AC-12.6, #116 리뷰 [1])', () => {
+  it('[AC-12.6] 옛 판 학생은 허용 화면이 아니면 확인 전 첫 그림에서도 개인 화면을 그리지 않는다', () => {
+    const ready = {
+      phase: 'ready' as const,
+      me: { ...A, consent: 'outdated' as const },
+      reason: 'none' as const,
+    }
+    // SC-14에서 확인을 마친 상태가 남은 채 다른 화면의 AuthGate가 첫 그림을 그릴 때
+    expect(canShow(ready, false)).toBe(false)
+    expect(canShow(ready, true)).toBe(true)
+    expect(canShow({ ...ready, me: A }, false)).toBe(true)
+    expect(canShow({ ...ready, phase: 'checking' }, true)).toBe(false)
+    expect(canShow({ ...ready, me: null }, true)).toBe(false)
   })
 })
