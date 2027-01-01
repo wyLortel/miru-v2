@@ -184,7 +184,7 @@ export function ConsentView({
         <p className="mt-6 text-fs-14 text-fg-3">{REFUSE_LINE[mode]}</p>
 
         {/* 모바일: 위아래로 쌓아 화면 아래에 붙는다(AC-5.1). 순서는 시안 app.css(column-reverse)대로 주 버튼이 맨 위 —
-            09 SC-03 📱의 "주 버튼이 아래(엄지 쪽)"와 다르다. 우영 확인 대기(PR 꾸러미) */}
+            09 SC-03 📱의 "주 버튼이 아래"보다 시안·캡처를 따른다(스펙 06 정한 것 6) */}
         <div className="mt-3 flex flex-wrap justify-end gap-2.5 max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:flex-col-reverse max-md:border-t max-md:border-line max-md:bg-background max-md:px-4 max-md:pt-2.5 max-md:pb-[calc(var(--sp-2)+env(safe-area-inset-bottom))] max-md:[&>*]:w-full">
           {renew ? (
             <>
