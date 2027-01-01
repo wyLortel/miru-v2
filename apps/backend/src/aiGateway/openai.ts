@@ -3,6 +3,7 @@ import { OUTPUTS, type CallKind } from './schemas'
 
 // OpenAI를 실제로 부르는 곳. gateway.ts만 쓴다(eslint가 막음) — 바로 부르면 동의·한도를 건너뛴다
 const URL = 'https://api.openai.com/v1/responses'
+// 모델은 루나 하나뿐이다(2027-01-01 우영). 환경 변수·요청·kind로 바꾸는 길을 만들지 않는다(AC-17.17)
 const MODEL = {
   model: 'gpt-6-luna',
   // 빠뜨리면 기본값 medium이라 추론이 출력 상한을 먹어 답이 잘린다(DC-42)

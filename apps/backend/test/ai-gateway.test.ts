@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { callAI, type GatewayCtx } from '../src/aiGateway/gateway'
+import { OUTPUTS, type CallKind } from '../src/aiGateway/schemas'
 import { createApp } from '../src/app/create-app'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { LIMITS } from '../src/limits/usage'
@@ -276,6 +277,23 @@ describe('부르기', () => {
     expect(schema.required.sort()).toEqual(Object.keys(TURN).sort())
     const item = schema.properties.slot_assignments.items
     expect([item.additionalProperties, item.required]).toEqual([false, ['part', 'slot']])
+  })
+
+  it('[AC-17.17] 모든 호출 종류의 요청 본문 model은 늘 루나다', async () => {
+    const kinds = Object.keys(OUTPUTS) as CallKind[]
+    expect(kinds.length).toBeGreaterThan(0)
+    // 환경 변수나 요청에 다른 모델을 끼워 넣어도 바뀌지 않는다
+    const otherModel = { OPENAI_MODEL: 'other-model', AI_MODEL: 'other-model' } as never
+    for (const kind of kinds) {
+      fetchMock.mockClear()
+      await callAI(ctx(await student(), otherModel), {
+        ...REQ,
+        kind,
+        model: 'other-model',
+      } as never)
+      expect(sent().body.model).toBe('gpt-6-luna')
+      expect(sent().init.body).not.toContain('other-model')
+    }
   })
 
   it(
