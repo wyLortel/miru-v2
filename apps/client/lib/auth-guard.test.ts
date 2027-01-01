@@ -31,6 +31,12 @@ function setup() {
   const sent: AuthMessage[] = []
   const resetData = vi.fn()
   let logoutResult: LogoutResult = 'ok'
+  // 로그아웃 요청마다 넘긴 위조 방지 값(스펙 09 — 자동 로그아웃이 서버에 알렸는지 본다)
+  const logoutCalls: string[] = []
+  // 서버 응답을 붙잡아 둘 때(스펙 09 AC-3.2). null이면 바로 logoutResult
+  let logoutHold: Promise<LogoutResult> | null = null
+  // 15분 시계가 끝났나(스펙 09). 기본은 안 끝남 — 옛 시험은 시계와 무관하다
+  let idleExpired = false
 
   const guard = new AuthGuard({
     fetchMe(signal) {
@@ -38,9 +44,13 @@ function setup() {
       calls.push({ result, signal })
       return result.promise
     },
-    postLogout: async () => logoutResult,
+    postLogout: async (csrfToken) => {
+      logoutCalls.push(csrfToken)
+      return logoutHold ?? logoutResult
+    },
     broadcast: (m) => sent.push(m),
     resetData,
+    idleExpired: () => idleExpired,
   })
 
   // n번째 /me 요청에 응답하고 처리될 때까지 기다림
@@ -67,6 +77,9 @@ function setup() {
     signIn,
     visible,
     setLogout: (r: LogoutResult) => (logoutResult = r),
+    logoutCalls,
+    holdLogout: (p: Promise<LogoutResult>) => (logoutHold = p),
+    setIdleExpired: (v: boolean) => (idleExpired = v),
   }
 }
 
@@ -359,5 +372,113 @@ describe('다른 탭의 로그아웃 (docs/spec/08-login-logout-screens.md)', ()
     expect(redirectTarget(t.guard.getState())).toBeNull()
     await t.answer(1, signedOut)
     expect(redirectTarget(t.guard.getState())).toBe('/logged-out')
+  })
+})
+
+describe('15분 자동 로그아웃 (docs/spec/09-idle-logout.md)', () => {
+  it('[AC-3.1] 15분이 되면 개인 화면을 지우고 알리고 로그아웃 요청 후 SC-02 자동 로그아웃 상태로 보낸다', async () => {
+    const t = setup()
+    await t.signIn(A)
+
+    t.guard.autoLogout()
+
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+    expect(t.visible()).toBe(false)
+    expect(t.resetData).toHaveBeenCalled()
+    expect(t.sent).toContainEqual({ type: 'logout', reason: 'auto' })
+    expect(t.logoutCalls).toEqual([A.csrfToken])
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+  })
+
+  it('[AC-3.2] 자동 로그아웃은 서버 응답을 기다리지 않는다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    const server = deferred<LogoutResult>()
+    t.holdLogout(server.promise) // 서버가 답하지 않음
+
+    t.guard.autoLogout()
+    // 응답 전인데 이미 지우고 보낼 곳이 정해졌다
+    expect(t.guard.getState().me).toBeNull()
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+
+    // 늦게 실패가 와도 "로그아웃하지 못했어요"로 되돌리지 않는다(자리를 뜬 사람은 못 본다)
+    server.resolve('failed')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+  })
+
+  it('[AC-3.3] 로그아웃 뒤 늦게 온 응답은 화면에 그리지 않는다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    t.guard.hide()
+    void t.guard.verify() // 탭에 돌아와 확인 중(응답 지연)
+
+    t.guard.autoLogout()
+    expect(t.calls[1].signal.aborted).toBe(true)
+    await t.answer(1, authed(A)) // 로그아웃 뒤 도착
+
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+    expect(t.visible()).toBe(false)
+  })
+
+  it('[AC-3.4] 다른 탭의 자동 로그아웃 알림을 받으면 가리고 401이면 SC-02 자동 로그아웃 상태로 보낸다', async () => {
+    const t = setup()
+    await t.signIn(A)
+
+    t.guard.receive({ type: 'logout', reason: 'auto' })
+    expect(t.visible()).toBe(false)
+    expect(t.guard.getState().me).toBeNull()
+    expect(t.resetData).toHaveBeenCalled()
+
+    await t.answer(1, signedOut)
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+  })
+
+  it('[AC-4.1] 열 때 마지막 활동이 15분을 넘었으면 글을 요청하지 않고 로그아웃한다', async () => {
+    const t = setup()
+    t.setIdleExpired(true)
+
+    const p = t.guard.verify()
+    // 위조 방지 값을 받으려고 /me만 부른다(학생 글 없음)
+    expect(t.calls).toHaveLength(1)
+    await t.answer(0, authed(A))
+    await p
+
+    // 개인 화면을 한 번도 만들지 않았다 → 안쪽 화면의 개인 자료 요청이 0번
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+    expect(t.visible()).toBe(false)
+    expect(t.logoutCalls).toEqual([A.csrfToken])
+    expect(t.sent).toContainEqual({ type: 'logout', reason: 'auto' })
+    expect(t.sent).not.toContainEqual({ type: 'session-changed' })
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+  })
+
+  it('[AC-4.2] 열 때 시계가 끝났고 로그인도 안 돼 있으면 /login으로 보낸다', async () => {
+    const t = setup()
+    t.setIdleExpired(true)
+
+    const p = t.guard.verify()
+    await t.answer(0, signedOut)
+    await p
+
+    expect(t.logoutCalls).toEqual([])
+    expect(redirectTarget(t.guard.getState())).toBe('/login')
+  })
+
+  it('[AC-4.3] 뒤로 가기로 돌아오면 다시 확인하고 15분이 지났으면 로그아웃한다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    t.guard.hide() // pagehide — 뒤로 가기 캐시에 넣기 전에 가림
+    t.setIdleExpired(true) // 16분 뒤 뒤로 가기로 돌아옴
+
+    const p = t.guard.verify() // pageshow(persisted)
+    expect(t.visible()).toBe(false)
+    await t.answer(1, authed(A))
+    await p
+
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+    expect(t.resetData).toHaveBeenCalled()
+    expect(t.logoutCalls).toEqual([A.csrfToken])
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
   })
 })

@@ -2,7 +2,15 @@
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
@@ -15,6 +23,9 @@ import {
   type MeResult,
   redirectTarget,
 } from '@/lib/auth-guard'
+import { isIdleExpired, IdleWatcher, type IdleStatus } from '@/lib/idle'
+
+import { IdleWarningView } from './idle-warning'
 
 const CHANNEL_NAME = 'miru-auth'
 // 개인 자료는 모두 이 키 아래에 두고, 접속이 바뀌면 통째로 지움
@@ -47,6 +58,9 @@ function getGuard(queryClient: QueryClient) {
       void queryClient.cancelQueries({ queryKey: [PRIVATE_KEY] })
       queryClient.removeQueries({ queryKey: [PRIVATE_KEY] })
     },
+    // 15분 시계(스펙 09). localStorage를 못 쓰는 곳은 lib/idle이 끝난 시계로 본다
+    idleExpired: () =>
+      typeof localStorage === 'undefined' ? true : isIdleExpired(localStorage, Date.now()),
   })
   channel?.addEventListener('message', (e: MessageEvent<AuthMessage>) => g.receive(e.data))
   guard = g
@@ -85,6 +99,43 @@ export function usePrivateQuery<T>(
   })
 }
 
+// OV-01 15분 무활동(스펙 09). 활동을 감시자에 넘기고, 15분이면 가드가 자동 로그아웃한다.
+// 키·클릭·터치 = strong(경고도 닫음), 마우스 움직임·스크롤 = weak(경고 전에만, "정한 것" 3)
+function useIdleWatch(g: AuthGuard) {
+  const [status, setStatus] = useState<IdleStatus>({ phase: 'active' })
+  const watcher = useRef<IdleWatcher | null>(null)
+
+  useEffect(() => {
+    const w = new IdleWatcher({
+      storage: localStorage,
+      now: Date.now,
+      onStatus: setStatus,
+      onExpire: () => g.autoLogout(),
+    })
+    watcher.current = w
+    const strong = () => w.activity('strong')
+    const weak = () => w.activity('weak')
+    // capture: 안쪽 화면이 이벤트 전파를 막아도 센다. scroll은 버블링하지 않아 capture로만 window에 온다
+    const opts = { capture: true, passive: true }
+    const events: [string, () => void][] = [
+      ['keydown', strong],
+      ['pointerdown', strong],
+      ['pointermove', weak],
+      ['wheel', weak],
+      ['scroll', weak],
+    ]
+    events.forEach(([name, fn]) => window.addEventListener(name, fn, opts))
+    w.start()
+    return () => {
+      w.stop()
+      events.forEach(([name, fn]) => window.removeEventListener(name, fn, opts))
+      watcher.current = null
+    }
+  }, [g])
+
+  return { status, keepGoing: () => watcher.current?.activity('strong') }
+}
+
 // 로그인이 확인될 때까지 개인 화면을 가림
 // 탭이 숨겨지거나 페이지를 떠날 때도 가리고, 돌아오면 가린 채로 다시 확인
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -92,6 +143,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const g = getGuard(queryClient)
   const state = useSyncExternalStore(g.subscribe, g.getState, () => INITIAL_STATE)
+  const idle = useIdleWatch(g)
 
   useEffect(() => {
     // 처음 열 때, 뒤로 가기로 다시 그려질 때 모두 확인부터
@@ -131,16 +183,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const { phase, me } = state
   const visible = phase === 'ready' && me !== null
+  // 13분 경고: 뒤의 개인 화면은 흐리게 가리고 누를 수 없게(SC-DC3, 스펙 09 AC-2.2)
+  const warning = visible && idle.status.phase === 'warning'
 
   return (
     <>
       {!visible && <GateMessage phase={phase} guard={g} />}
       {me && (
         // 같은 접속이면 숨겨도 입력 유지, 접속이 바뀌면 key가 달라져 화면을 새로 만듦(이전 입력 버림)
-        <div key={me.csrfToken} hidden={!visible} inert={!visible}>
+        <div key={me.csrfToken} hidden={!visible} inert={!visible || warning}>
           <AuthContext.Provider value={{ me, logout: g.logout }}>{children}</AuthContext.Provider>
         </div>
       )}
+      <IdleWarningView
+        open={warning}
+        remainingMs={idle.status.phase === 'warning' ? idle.status.remainingMs : 0}
+        onContinue={idle.keepGoing}
+      />
     </>
   )
 }

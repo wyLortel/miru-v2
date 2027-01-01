@@ -14,6 +14,7 @@ import {
   type ConsentDeps,
   type ConsentScreen as Screen,
 } from '@/lib/consent'
+import { startIdleClockNow } from '@/lib/idle'
 
 import { ConsentView } from './consent-view'
 
@@ -89,6 +90,8 @@ export function ConsentScreen() {
     setError(null)
     const outcome = await action(form, deps)
     if (outcome.kind === 'go') {
+      // 동의 성공('/'로)이면 15분 시계를 새로 건다 — 약관을 15분 넘게 읽었어도 동의하자마자 로그아웃되지 않게(스펙 09 "정한 것" 1)
+      if (action === agree && outcome.to === '/') startIdleClockNow()
       router.replace(outcome.to)
       return // 떠나는 중에는 버튼을 다시 열지 않는다
     }
