@@ -389,7 +389,7 @@ describe('동의 상태 (API-05)', () => {
 describe('거절하고 나가기 (API-03)', () => {
   function postLogout(headers: Record<string, string>) {
     return app.request(
-      '/api/v2/logout',
+      '/api/v2/auth/logout',
       { method: 'POST', headers: { ...writeHeaders(), ...headers } },
       env,
     )
@@ -416,5 +416,27 @@ describe('거절하고 나가기 (API-03)', () => {
     expect(res.status).toBe(204)
     expect(setCookieOf(res, SIGNUP_COOKIE)).toMatch(/Max-Age=0/i)
     expect((await sessionRow(device.token))?.revokedAt).toBeTruthy()
+  })
+})
+
+// 스펙 11 AC-11.8(D-041): 세션 쿠키를 주는 곳 둘 — 가입 동의(API-06)와 가입한 학생의 콜백(API-02)
+describe('로그인 쿠키는 브라우저를 닫으면 사라진다 (D-041)', () => {
+  it('[AC-11.8] 로그인 쿠키에 Max-Age·Expires가 없다 (콜백·가입 동의 둘 다)', async () => {
+    const consent = await putConsent(
+      { version: CONSENT_VERSION },
+      { cookie: await pendingSignup(newSub()) },
+    )
+    const sub = newSub()
+    await createStudent(sub)
+    const callback = await googleReturn(sub)
+
+    for (const res of [consent, callback]) {
+      const raw = setCookieOf(res, SESSION_COOKIE)!
+      expect(cookieValue(res, SESSION_COOKIE)).toBeTruthy() // 지우는 쿠키가 아니라 새 세션
+      expect(raw).toMatch(/;\s*HttpOnly/i)
+      expect(raw).toMatch(/;\s*Secure/i)
+      expect(raw).toMatch(/;\s*SameSite=Lax/i)
+      expect(raw).not.toMatch(/Max-Age=|Expires=/i)
+    }
   })
 })

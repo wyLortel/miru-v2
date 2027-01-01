@@ -83,7 +83,8 @@ export function setSessionCookie<E extends { Bindings: Env }>(c: Context<E>, tok
     httpOnly: true,
     secure: !isDev,
     sameSite: 'Lax',
-    maxAge: sessionLimits(c.env).absoluteSeconds,
+    // Max-Age·Expires 없음: 브라우저를 닫으면 사라지는 세션 쿠키(D-041, 공용 PC).
+    // 유휴 2시간·절대 7일은 DB 만료(findActiveSession)가 본다
   })
 }
 
@@ -132,6 +133,15 @@ export async function revokeSession(db: Db, token: string) {
         isNull(loginSessions.revokedAt),
       ),
     )
+}
+
+// 이 학생의 모든 기기 세션을 취소 (API-04 모든 기기 로그아웃, D-039-4)
+// 줄을 지우지 않고 끊은 시각만 찍는다(DC-04, revokeSession과 같은 방법). 남의 세션은 user_id 조건으로 못 건드린다
+export async function revokeAllSessions(db: Db, userId: string) {
+  await db
+    .update(loginSessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(loginSessions.userId, userId), isNull(loginSessions.revokedAt)))
 }
 
 // 위조 방지 값: 세션 번호에서 만든 값이라 세션마다 다르고, 쿠키를 못 읽는 다른 사이트는 알 수 없음
