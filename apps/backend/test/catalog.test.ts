@@ -157,6 +157,19 @@ describe('문항 파일 v1 (스펙 13)', () => {
     expect(catalog.getQuestion('engineer_vision')?.difficulty).toBe('hard')
   })
 
+  it('[AC-13.1] 배포한 v1은 문구·칸·물음이 고정된 기록과 글자까지 같다', () => {
+    // 한 번 배포한 판은 고치지 않는다(DC-19). 바꾸려면 v2를 새로 만든다 — 이 기록을 고쳐 통과시키지 않는다.
+    expect(
+      v1.map((q) => ({
+        code: q.code,
+        title: q.title,
+        difficulty: q.difficulty,
+        first: q.first,
+        slots: q.slots.map((s) => [s.key, s.label, s.role, ...s.prepared]),
+      })),
+    ).toMatchSnapshot()
+  })
+
   it('[AC-13.2] 모든 문항은 칸이 1개 이상이고 칸마다 대체 물음이 있다', () => {
     expect(v1).toHaveLength(36) // 빈 자료면 아래 반복이 아무것도 안 본다
     const roles = ['scene', 'action', 'thought', 'meaning']
@@ -181,6 +194,7 @@ describe('문항 파일 v1 (스펙 13)', () => {
 
     // 합성 v2: 문항 하나를 은퇴시킨다. 파일에서 지우지 않았으니 찾을 수 있어야 한다(BR-417).
     const v2: QuestionFile = {
+      ...questionsV1,
       version: 2,
       questions: questionsV1.questions.map((e) =>
         e.code === 'why_built_it' ? { ...e, retired: true } : e,
@@ -203,7 +217,7 @@ describe('문항 파일 v1 (스펙 13)', () => {
     expect(two.listQuestions(3)).toEqual([])
     // 같은 판 안 코드가 겹치면 만들 때 실패한다
     const dup: QuestionFile = {
-      version: 1,
+      ...questionsV1,
       questions: [questionsV1.questions[0], questionsV1.questions[0]],
     }
     expect(() => buildCatalog([dup])).toThrow()
@@ -281,5 +295,55 @@ describe('문항 파일 v1 (스펙 13)', () => {
     expect(preparedQuestions(vision, 'ahead')).not.toEqual(preparedQuestions(industry, 'meaning'))
     // 그 문항에 없는 칸은 빈 목록
     expect(preparedQuestions(industry, 'ahead')).toEqual([])
+  })
+
+  it('[AC-13.10] 새 판에서 기본 칸을 바꿔도 옛 판의 칸은 그대로다', () => {
+    const before = JSON.stringify(catalog.listQuestions(1))
+    const v2: QuestionFile = {
+      ...questionsV1,
+      version: 2,
+      baseSlots: {
+        ...questionsV1.baseSlots,
+        single_experience: questionsV1.baseSlots.single_experience.map((s) =>
+          s.key === 'meaning' ? { ...s, label: '돌아보니', prepared: ['합성 물음'] } : s,
+        ),
+      },
+    }
+    const two = buildCatalog([questionsV1, v2])
+    expect(two.getQuestion('why_it_industry', 2)?.slots[3]).toMatchObject({
+      label: '돌아보니',
+      prepared: ['합성 물음'],
+    })
+    expect(two.getQuestion('why_it_industry', 1)?.slots[3]).toMatchObject({ label: '의미' })
+    expect(JSON.stringify(two.listQuestions(1))).toBe(before)
+  })
+
+  it('[AC-13.11] 앞일이나 다른 뜻을 묻는 칸은 과거형 공통 물음을 쓰지 않는다', () => {
+    const common = catalog.getQuestion('why_it_industry')!
+    const futureCommon = catalog.getQuestion('after_joining_wish')!
+    const own: [string, 'reason' | 'meaning' | 'ahead'][] = [
+      ['why_japan', 'reason'],
+      ['why_japan', 'meaning'],
+      ['why_engineer', 'meaning'],
+      ['japanese_work_worry', 'meaning'],
+      ['why_japanese_company', 'meaning'],
+      ['cross_culture', 'meaning'],
+      ['changed_view', 'reason'],
+      ['strength', 'reason'],
+      ['strength', 'meaning'],
+      ['proud_moment', 'reason'],
+      ['self_intro', 'reason'],
+      ['self_intro', 'meaning'],
+    ]
+    for (const [code, slot] of own) {
+      const q = catalog.getQuestion(code)!
+      expect([code, slot, preparedQuestions(q, slot)]).not.toEqual([
+        code,
+        slot,
+        preparedQuestions(common, slot),
+      ])
+    }
+    const axis = catalog.getQuestion('job_hunting_axis')!
+    expect(preparedQuestions(axis, 'ahead')).not.toEqual(preparedQuestions(futureCommon, 'ahead'))
   })
 })

@@ -36,16 +36,24 @@ export interface QuestionEntry {
   retired?: boolean // 은퇴 — 지우지 않고 새 대화만 막는다(BR-417)
 }
 
-export interface QuestionFile {
-  version: number
-  questions: readonly QuestionEntry[]
-}
-
 export interface SlotDefinition {
   key: SlotKey
   label: string
   role: SlotRole
   prepared: readonly string[]
+}
+
+// 유형마다 기본 칸(키·이름·역할·공통 물음). 판 파일마다 따로 가진다 — 새 판을 만들어도 옛 판의 칸은 그대로다(DC-19).
+export interface BaseSlots {
+  single_experience: readonly SlotDefinition[]
+  multiple_experiences: readonly SlotDefinition[]
+  future_hope: readonly SlotDefinition[]
+}
+
+export interface QuestionFile {
+  version: number
+  baseSlots: BaseSlots
+  questions: readonly QuestionEntry[]
 }
 
 export interface Question {
