@@ -25,6 +25,9 @@ const ALLOWED: Record<string, (v: unknown) => boolean> = {
   prompt_version: matches(TOKEN),
   tokens_in: isCount,
   tokens_out: isCount,
+  // 풀기 실패 기록(BR-514 ④): 표 이름·열쇠 판만. 줄 id는 남기지 않는다
+  table: matches(/^[a-z_]{1,40}$/),
+  key_version: matches(/^v[1-9][0-9]{0,3}$/),
 }
 
 export type LogEntry = Partial<{
@@ -38,6 +41,8 @@ export type LogEntry = Partial<{
   prompt_version: string
   tokens_in: number
   tokens_out: number
+  table: string
+  key_version: string
 }>
 
 export function log(entry: LogEntry) {

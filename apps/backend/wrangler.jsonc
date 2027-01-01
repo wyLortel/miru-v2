@@ -30,6 +30,8 @@
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "SIGNUP_COOKIE_SECRET",
+      // 학생 글 열쇠(base64 32바이트). 환경마다 다른 값, 이름은 하나(스펙 05 정한 것 3)
+      "TEXT_KEY_V1",
     ],
   },
   "vars": {
@@ -63,6 +65,7 @@
           "GOOGLE_CLIENT_ID",
           "GOOGLE_CLIENT_SECRET",
           "SIGNUP_COOKIE_SECRET",
+          "TEXT_KEY_V1",
         ],
       },
       "vars": {

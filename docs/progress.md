@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #107 · 학생 글 잠그기 — sealText·openText·열쇠 확인값
+
+- 한 것: `src/crypto/` 셋. `sealText`(AES-256-GCM, 새 12바이트 IV, `v1:`+base64url) / `openText` / `aadOf`(주인|표|줄 UUID|열 이름, 길이 접두). 잠글 열쇠(`SealKey`)는 `sealKeyFor`가 `key_canaries` v1을 풀어 본 뒤에만 줌 → 실패면 `KeyError` → 503 `KEY_UNAVAILABLE`(학생 글 쓰기만). `Sealed<'표.열'>`이라 다른 칸용 암호문·평문은 저장소 자리에 못 들어감. CryptoKey·확인 통과는 isolate마다 한 번(실패는 기억 안 함). 풀기 실패 기록은 `{result, table, key_version}`만(`log.ts` 허락 키 2개 더함). 비밀값 이름 `TEXT_KEY_V1`(base64 32바이트, 모든 환경 같은 이름). 스펙 `docs/spec/05-text-crypto.md`.
+- 상태: PR (feat/107-text-crypto → dev), 🔴. 검증 전부 통과(백엔드 132·화면 35). 넣어 본 결함 14개 + 타입 1개 모두 빨강. 독립 리뷰(opus) 중 3·하 4 중 5개 고침.
+- 다음: **운영·staging·로컬에 `TEXT_KEY_V1`을 넣는 것은 우영** — 로컬에서 만들고 사본 두 곳 확인 뒤(D-073-4) 넣는다. `secrets.required`에 이름을 더해서, 값 없이 `wrangler.jsonc`로 배포하면 wrangler가 멈춘다(리뷰 [1], 지금 CI는 health Worker dry-run만). **확인값 줄을 만드는 도구가 없다**(`makeCanary`만 있음) — 학생 글 쓰기 API를 운영에 내기 전에 필요(06 G1). 합쳐지면 #157에서 #107 체크.
+- 발견: ① 읽기 길의 열쇠 오류(`KeyringError`)·풀기 오류(`TextOpenError`)는 지금 500 — 읽기 API 이슈에서 503 "잠시 열 수 없어요"로(API-21). ② 결함 넣기 스크립트가 `git checkout`으로 되돌려 커밋 안 한 수정까지 지움(다시 적용함) — 결함 넣기는 커밋 뒤에. ③ gitleaks 로컬 없음.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #109 · 가입 동의 흐름 — 동의 전에는 학생 줄 0, 서명한 가입 대기 쿠키
 
 - 한 것: 콜백은 처음 온 계정에 학생 줄·세션 없이 `__Host-miru_signup`(HMAC 서명 Google 번호 + 만료, Max-Age 없음, SameSite=Strict) + 302 `/consent`. 이 브라우저에 남은 앞 학생 세션은 끊고 지움. `PUT /me/consent {version}`: 가입 대기면 D1 batch 한 번(학생 줄 `ON CONFLICT(google_sub)` + 세션), 세션이면 판·시각만(CSRF), 둘이 함께 오면 401. `/me` = `{loggedIn, consent: current|outdated, csrfToken}`. 로그아웃이 가입 대기 쿠키도 지움. `CONSENT_VERSION='2026-12-28'`. 스펙 `docs/spec/04-signup-consent.md`.
