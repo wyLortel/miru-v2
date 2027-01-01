@@ -1,0 +1,1320 @@
+/* =========================================================
+   MIRU 안내 페이지(SC-15) 전용 스타일 — docs/spec/15-about-ask.md, 시안 docs/design/app/landing.css
+   Tailwind 대신 CSS 파일로 둔다: 손그림·칠판 띠·한 번 그려지는 선은 이 화면에만 있는 예외라(D-066-4·D-068)
+   이름을 모두 lp- 로 묶어 앱 화면에 섞이지 않게 한다. 색은 tokens.css의 토큰만 쓴다.
+   시안과 다른 곳: 목차 알약 높이(PC 36 → 44px, design-system 3절), 손그림 색을 토큰에서 받으려고 물결·화살표를 마스크로.
+   ========================================================= */
+.lp {
+  --lp-bg: var(--bg-page);
+  --lp-ink: var(--c-primary-600); /* 손그림 선 */
+  --lp-line: var(--line); /* 가는 선 */
+  --lp-fs-h2: clamp(1.625rem, 1.05rem + 1.9vw, 2.5rem); /* 26 → 40px */
+  --lp-fs-h3: 1.1875rem;
+  --lp-sec-y: 6rem;
+  --lp-pad-x: 1.5rem;
+}
+.lp {
+  color: var(--fg);
+}
+.lp-wrap {
+  max-width: var(--content-wide);
+  margin: 0 auto;
+  padding: 0 var(--lp-pad-x);
+}
+.lp-sec {
+  padding: var(--lp-sec-y) 0;
+  scroll-margin-top: var(--hd-h);
+}
+.lp h1,
+.lp h2,
+.lp h3 {
+  letter-spacing: -0.03em;
+}
+
+/* ---------- 작은 라벨 · 제목 · 리드 ---------- */
+.lp-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.14em;
+  color: var(--c-primary-700);
+  text-transform: uppercase;
+}
+.lp-label::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--lp-ink);
+}
+.lp-label .en {
+  line-height: 1;
+}
+.lp-label .hw {
+  font-family: var(--font-hw);
+  font-size: 1.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--c-primary-700);
+  line-height: 1;
+  margin-left: 2px;
+  transform: translateY(1px);
+}
+.lp-h2 {
+  font-size: var(--lp-fs-h2);
+  font-weight: var(--fw-heavy);
+  line-height: 1.28;
+  margin-top: var(--sp-4);
+}
+.lp-lead {
+  font-size: var(--fs-17);
+  color: var(--fg-2);
+  line-height: 1.75;
+  margin-top: var(--sp-4);
+  max-width: 38em;
+}
+.lp-h3 {
+  font-size: var(--lp-fs-h3);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+}
+.lp p {
+  color: var(--fg-3);
+  line-height: 1.7;
+}
+.lp-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: var(--fs-14);
+  color: var(--fg-3);
+  margin-top: var(--sp-8);
+}
+.lp-note svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--c-primary-600);
+  margin-top: 3px;
+}
+.lp-head {
+  margin-bottom: var(--sp-12);
+}
+
+/* ---------- 손그림 표시: 동그라미 · 밑줄 (낱말을 감쌈, 글자는 그대로 읽힘) ---------- */
+.lp-mk {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  z-index: 0;
+}
+.lp-mk > svg {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  overflow: visible;
+  z-index: -1;
+  fill: none;
+  stroke: var(--lp-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lp-mk--circle > svg:not(.lp-star) {
+  left: -10%;
+  top: -18%;
+  width: 120%;
+  height: 140%;
+  stroke-width: 2.4;
+}
+.lp-hw .lp-mk--circle > svg:not(.lp-star) {
+  left: -8%;
+  top: -8%;
+  width: 122%;
+  height: 122%;
+  stroke-width: 2.8;
+}
+.lp-mk--under > svg:not(.lp-star) {
+  left: -3%;
+  bottom: -0.22em;
+  width: 106%;
+  height: 0.42em;
+  stroke-width: 2.6;
+}
+.lp-hw .lp-mk--under > svg:not(.lp-star) {
+  bottom: -0.06em;
+  height: 0.3em;
+  stroke-width: 3;
+}
+.lp-mk--strike > svg {
+  left: -3%;
+  top: 53%;
+  width: 106%;
+  height: 0.24em;
+  stroke-width: 3;
+} /* D-068: 글자 높이 60~65% 쯤, 마커로 쓱 그은 느낌(낱말은 더 잘 읽힘) */
+.lp-mk > svg path {
+  vector-effect: non-scaling-stroke;
+}
+.lp-punch .lp-mk--circle > svg:not(.lp-star) {
+  left: -8%;
+  width: 116%;
+}
+/* 손그림 선이 화면에 들어올 때 한 번만 그려짐 — JS가 .lp.lp-anim을 붙인 때만(움직임 줄이기·JS 없음이면 처음부터 다 그려짐) */
+.lp.lp-anim .lp-draw > svg:not(.lp-star) path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.lp.lp-anim .lp-draw > .lp-star {
+  opacity: 0;
+}
+.lp.lp-anim .lp-draw.is-in > svg:not(.lp-star) path {
+  animation: lp-draw 0.8s var(--ease-out) 0.1s forwards;
+}
+.lp.lp-anim .lp-draw.is-in > .lp-star {
+  animation: lp-pop 0.3s var(--ease-out) 0.75s forwards;
+}
+@keyframes lp-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes lp-pop {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- 물결 선 구분 ---------- */
+.lp-wave {
+  height: 12px;
+  background-color: var(--lp-ink);
+  opacity: 0.55;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='12' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M0 6 C 10 0.5, 17 1, 25 6 S 40 11.5, 49 6 C 58 1.5, 65 1, 73 6 S 88 10.5, 96 6'/%3E%3C/svg%3E")
+    0 0/96px 12px repeat-x;
+}
+
+/* ---------- 칠판 띠 (첫 화면 · 深掘り · 마지막 시작) — D-066 보완: 노랑 대신 MIRU 파랑 계열 ----------
+   색 값과 대비는 tokens.css --lp-board·--lp-chalk·--lp-board-fg·--lp-board-label */
+.lp-board {
+  --lp-ink: var(--lp-chalk);
+  position: relative;
+  color: var(--c-white);
+  background-color: var(--lp-board);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(
+      60% 50% at 18% 30%,
+      color-mix(in srgb, var(--c-white) 5%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 60% at 85% 75%,
+      color-mix(in srgb, var(--lp-chalk) 7%, transparent),
+      transparent 70%
+    );
+  box-shadow:
+    inset 0 10px 24px -14px color-mix(in srgb, black 55%, transparent),
+    inset 0 -10px 24px -14px color-mix(in srgb, black 55%, transparent);
+}
+.lp-board p {
+  color: var(--lp-board-fg);
+}
+.lp-board strong {
+  color: var(--c-white);
+}
+.lp-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+  color: var(--lp-board-label) !important;
+  letter-spacing: 0.04em;
+}
+.lp-eyebrow::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--lp-ink);
+}
+.lp-eyebrow [lang='ja'] {
+  font-family: var(--font-jp);
+}
+/* 손글씨: 나눔손글씨 펜. 글자가 작게 그려지는 글꼴이라 30px 아래로는 쓰지 않는다(읽기 어려움) */
+.lp-hw {
+  font-family: var(--font-hw);
+  font-weight: 400;
+  letter-spacing: 0 !important;
+  line-height: 1.12;
+}
+.lp-board .lp-hw {
+  color: var(--c-white);
+  text-shadow:
+    0 0 1px color-mix(in srgb, var(--c-white) 45%, transparent),
+    0 0 10px color-mix(in srgb, var(--c-white) 6%, transparent);
+}
+.lp-board .lp-mk--strike > svg {
+  stroke: color-mix(in srgb, var(--c-white) 78%, transparent);
+}
+.lp-board .lp-start {
+  background: var(--c-white);
+  color: var(--c-primary-700);
+}
+.lp-board .lp-start:hover {
+  background: var(--c-primary-50);
+}
+.lp-board .lp-start:active {
+  background: var(--c-primary-100);
+}
+.lp-board .lp-link {
+  color: var(--c-white);
+}
+.lp-board :focus-visible {
+  outline-color: var(--c-white);
+}
+/* 별 ("99" 따옴표는 D-068 보완으로 뺌) */
+.lp-star {
+  position: absolute;
+  max-width: none;
+  width: 0.34em;
+  height: 0.34em;
+  fill: none;
+  stroke: var(--lp-ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.lp-star path {
+  vector-effect: non-scaling-stroke;
+}
+.lp-star.s1 {
+  right: -0.52em;
+  top: -0.02em;
+}
+.lp-star.s2 {
+  right: -0.74em;
+  top: 0.36em;
+  width: 0.22em;
+  height: 0.22em;
+}
+.lp-star.s3 {
+  right: -0.42em;
+  top: -0.34em;
+}
+.lp-hero .lp-mk--circle {
+  margin-right: 0.62em !important;
+}
+.m-br {
+  display: none;
+}
+
+/* ---------- 1. 첫 화면 ---------- */
+.lp-hero {
+  padding: var(--sp-16) 0 calc(var(--sp-16) + var(--sp-4));
+}
+.lp-hero .lp-eyebrow {
+  margin-bottom: var(--sp-6);
+}
+.lp-hero-h {
+  position: relative;
+}
+.lp-hero h1 {
+  font-size: clamp(2.75rem, 1.2rem + 5.6vw, 6rem);
+  max-width: 13em;
+}
+.lp-hero .lp-mk--circle {
+  margin: 0 0.18em 0 0.1em;
+}
+.lp-hero-sub {
+  font-size: var(--fs-18);
+  line-height: 1.75;
+  margin-top: var(--sp-8);
+  max-width: 36em;
+}
+.lp-hero-sub2 {
+  font-size: var(--fs-15);
+  margin-top: var(--sp-3);
+  max-width: 36em;
+}
+.lp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+  margin-top: var(--sp-8);
+}
+.lp-cta .lp-start {
+  min-height: 3.25rem;
+  padding: 0 1.625rem;
+  font-size: var(--fs-16);
+}
+.lp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.75rem;
+  font-size: var(--fs-15);
+  font-weight: var(--fw-semibold);
+  color: var(--c-primary-700);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.lp-link:hover {
+  text-decoration-thickness: 2px;
+}
+.lp-toc {
+  padding: var(--sp-6) 0;
+  border-bottom: 1px solid var(--lp-line);
+  background: var(--c-white);
+}
+.lp-toc h2 {
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+  color: var(--fg-3);
+  letter-spacing: 0.02em;
+  margin-bottom: var(--sp-3);
+}
+.lp-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lp-toc a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 2.75rem;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--bg-surface);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lp-toc a b {
+  font-size: var(--fs-12);
+  color: var(--c-primary-700);
+  font-weight: var(--fw-bold);
+}
+.lp-toc a:hover {
+  border-color: var(--c-primary-600);
+  color: var(--c-primary-700);
+}
+
+/* ---------- 번호 3열 ---------- */
+.lp-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-10);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lp-num {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--sp-4);
+  margin-bottom: var(--sp-5);
+  border-bottom: 1px solid var(--lp-line);
+}
+.lp-num b {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-heavy);
+  color: var(--c-primary-700);
+  letter-spacing: 0.06em;
+}
+.lp-ic {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  fill: none;
+  stroke: var(--c-primary-600);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lp-3col p {
+  margin-top: var(--sp-2);
+}
+
+/* ---------- 그래서: 가로 줄 목록 ---------- */
+.lp-sub {
+  font-size: var(--fs-20);
+  font-weight: var(--fw-bold);
+  margin: var(--sp-16) 0 var(--sp-2);
+}
+.lp-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lp-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--sp-8);
+  padding: var(--sp-6) 0;
+  border-bottom: 1px solid var(--lp-line);
+}
+.lp-rows li:first-child {
+  border-top: 1px solid var(--lp-line);
+}
+.lp-rows h4 {
+  font-size: var(--fs-18);
+  font-weight: var(--fw-bold);
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.lp-term dt[lang='ja'] {
+  font-family: var(--font-jp);
+}
+
+/* ---------- 2. 네 칸 ---------- */
+.lp-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lp-slot {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: var(--sp-6) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.lp-dots {
+  display: flex;
+  gap: 5px;
+}
+.lp-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c-gray-200);
+}
+.lp-dots i.on {
+  background: var(--c-primary-600);
+}
+.lp-slot h3 {
+  font-size: var(--fs-20);
+  font-weight: var(--fw-heavy);
+}
+.lp-slot .q {
+  color: var(--fg-2);
+  font-weight: var(--fw-medium);
+}
+.lp-slot blockquote {
+  margin: auto 0 0;
+  padding: var(--sp-3) 0 0;
+  border-top: 1px dashed var(--line-strong);
+  font-size: var(--fs-14);
+  color: var(--fg-3);
+  line-height: 1.6;
+}
+.lp-slot blockquote span {
+  display: block;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  color: var(--fg-mute);
+  margin-bottom: 2px;
+}
+.lp-slots-cap {
+  font-size: var(--fs-14);
+  color: var(--fg-3) !important;
+  margin-top: var(--sp-4);
+}
+
+.lp-heart {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: var(--sp-12);
+  align-items: center;
+  margin-top: var(--sp-16);
+}
+.lp-heart .lp-sub {
+  margin: 0 0 var(--sp-3);
+  font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem);
+  font-weight: var(--fw-heavy);
+}
+.lp-chain {
+  list-style: none;
+  margin: var(--sp-5) 0 0;
+  padding: 0;
+  counter-reset: ch;
+}
+.lp-chain li {
+  position: relative;
+  padding: 0 0 var(--sp-5) 44px;
+  counter-increment: ch;
+}
+.lp-chain li::before {
+  content: counter(ch);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lp-ink);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+  color: var(--c-primary-700);
+  background: var(--lp-bg);
+}
+.lp-chain li::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 34px;
+  bottom: 4px;
+  border-left: 1.5px dashed var(--c-primary-200);
+}
+.lp-chain li:last-child {
+  padding-bottom: 0;
+}
+.lp-chain li:last-child::after {
+  display: none;
+}
+.lp-chain b {
+  display: block;
+  font-size: var(--fs-16);
+  color: var(--fg);
+  line-height: 1.5;
+  padding-top: 3px;
+}
+.lp-chain span {
+  font-size: var(--fs-14);
+  color: var(--fg-3);
+}
+.lp-vs {
+  margin-top: var(--sp-6);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--c-primary-50);
+  color: var(--c-primary-800);
+  font-size: var(--fs-15);
+  line-height: 1.65;
+}
+.lp-vs strong {
+  color: var(--c-primary-800);
+}
+
+/* ---------- 그림 (주인 제공 선화 3장, 밝은 구역에만 — 칠판 위에서는 검은 선이 안 보임) ----------
+   장식이라 alt="". 곱하기 섞기로 흰 바탕이 남아도 미색에 녹음(색 뒤집기는 하지 않음 — 파란 선이 깨짐) */
+.lp-il {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  user-select: none;
+}
+.lp-head--il {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--sp-12);
+  align-items: center;
+}
+.lp-head--il .lp-il {
+  max-width: 380px;
+  justify-self: end;
+}
+.lp-head--il .lp-il--wide {
+  max-width: 440px;
+}
+.lp-lead-2 {
+  margin-top: var(--sp-3);
+}
+.lp-lead strong {
+  color: var(--fg);
+}
+.lp-il--heart {
+  max-width: 560px;
+  justify-self: start;
+}
+
+/* ---------- 3. 흐름 5단계 ---------- */
+.lp-flow-box {
+  position: relative;
+}
+.lp-flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lp-flow-line {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 22px;
+  height: 10px;
+  width: 80%;
+  fill: none;
+  stroke: var(--c-primary-200);
+  stroke-width: 2;
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+}
+.lp-step {
+  position: relative;
+  text-align: center;
+}
+.lp-step .n {
+  position: relative;
+  margin: 0 auto var(--sp-5);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--lp-bg);
+  border: 1.5px solid var(--lp-ink);
+  display: grid;
+  place-items: center;
+}
+.lp-step .n .lp-ic {
+  width: 24px;
+  height: 24px;
+}
+.lp-step .k {
+  display: block;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-heavy);
+  color: var(--c-primary-700);
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+.lp-step h3 {
+  font-size: var(--fs-17);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+}
+.lp-step p {
+  font-size: var(--fs-14);
+  margin-top: var(--sp-2);
+}
+
+/* ---------- 4. 팁 카드 ---------- */
+.lp-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lp-card {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: var(--sp-6) var(--sp-5);
+}
+.lp-card .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sp-4);
+}
+.lp-card .top b {
+  font-size: var(--fs-13);
+  font-weight: var(--fw-heavy);
+  color: var(--fg-mute);
+  letter-spacing: 0.06em;
+}
+.lp-card .lp-ic {
+  width: 28px;
+  height: 28px;
+}
+.lp-card h3 {
+  font-size: var(--fs-17);
+  font-weight: var(--fw-bold);
+  line-height: 1.45;
+}
+.lp-card p {
+  font-size: var(--fs-14);
+  margin-top: var(--sp-2);
+  line-height: 1.65;
+}
+
+/* ---------- 5. 면접에서 말할 때 (왼쪽 제목, 오른쪽 목록) ---------- */
+.lp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--sp-12);
+  align-items: start;
+}
+.lp-split .lp-head {
+  margin-bottom: 0;
+}
+.lp-talk {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: tk;
+}
+.lp-talk li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding: var(--sp-5) 0;
+  border-bottom: 1px solid var(--lp-line);
+  counter-increment: tk;
+}
+.lp-talk li:first-child {
+  padding-top: 0;
+}
+.lp-talk li::before {
+  content: counter(tk, decimal-leading-zero);
+  font-size: var(--fs-28);
+  font-weight: var(--fw-heavy);
+  color: var(--c-primary-600);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.lp-talk h3 {
+  font-size: var(--fs-18);
+  font-weight: var(--fw-bold);
+  line-height: 1.45;
+}
+.lp-talk p {
+  font-size: var(--fs-15);
+  margin-top: 4px;
+}
+
+/* ---------- 6. 낱말 ---------- */
+.lp-terms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--lp-line);
+  border-left: 1px solid var(--lp-line);
+}
+.lp-term {
+  padding: var(--sp-6) var(--sp-5);
+  border-right: 1px solid var(--lp-line);
+  border-bottom: 1px solid var(--lp-line);
+  background: var(--c-white);
+}
+.lp-term dt {
+  font-size: var(--fs-24);
+  font-weight: var(--fw-bold);
+  color: var(--fg);
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+.lp-term .rd {
+  display: block;
+  font-size: var(--fs-13);
+  color: var(--fg-mute);
+  margin: 2px 0 var(--sp-3);
+}
+.lp-term dd {
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--fg-2);
+  line-height: 1.6;
+}
+.lp-term dd b {
+  color: var(--fg);
+}
+.lp-term .out {
+  display: table;
+  margin-top: var(--sp-2);
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-gray-100);
+  color: var(--fg-2);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-semibold);
+}
+
+/* ---------- 7. 하지 않는 것 ---------- */
+.lp-nots .lp-num {
+  border-bottom-style: dashed;
+}
+.lp-strike {
+  position: relative;
+  display: inline-grid;
+}
+.lp-strike svg.s {
+  position: absolute;
+  max-width: none;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  fill: none;
+  stroke: var(--fg-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.lp-callout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-5);
+  margin-top: var(--sp-12);
+  padding: var(--sp-8);
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+}
+.lp-callout .lp-ic {
+  width: 40px;
+  height: 40px;
+}
+.lp-callout h3 {
+  font-size: var(--fs-20);
+  font-weight: var(--fw-bold);
+}
+.lp-callout p {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-15);
+}
+.lp-callout p strong {
+  color: var(--fg);
+}
+
+/* ---------- 8. 자주 묻는 질문 ---------- */
+.lp-faq {
+  max-width: 820px;
+}
+.lp-faq details {
+  border-bottom: 1px solid var(--lp-line);
+}
+.lp-faq details:first-of-type {
+  border-top: 1px solid var(--lp-line);
+}
+.lp-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 4rem;
+  padding: var(--sp-4) 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-17);
+  font-weight: var(--fw-bold);
+  color: var(--fg);
+  letter-spacing: -0.02em;
+}
+.lp-faq summary::-webkit-details-marker {
+  display: none;
+}
+.lp-faq summary .q {
+  color: var(--c-primary-700);
+  margin-right: 6px;
+}
+.lp-faq summary .pm {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+}
+.lp-faq summary .pm::before,
+.lp-faq summary .pm::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 1.5px;
+  background: var(--fg-2);
+  transform: translate(-50%, -50%);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.lp-faq summary .pm::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.lp-faq details[open] summary .pm {
+  border-color: var(--lp-ink);
+}
+.lp-faq details[open] summary .pm::after {
+  transform: translate(-50%, -50%) rotate(0);
+}
+.lp-faq summary:focus-visible {
+  outline-offset: 4px;
+}
+.lp-faq .a {
+  padding: 0 44px var(--sp-6) 0;
+}
+.lp-faq .a p {
+  font-size: var(--fs-15);
+}
+.lp-faq .a p + p {
+  margin-top: var(--sp-2);
+}
+
+/* ---------- 9. 마지막 시작 ---------- */
+.lp-end {
+  text-align: center;
+  padding: var(--sp-16) 0 calc(var(--sp-16) + var(--sp-8));
+}
+.lp-end p {
+  font-size: var(--fs-17);
+  margin: var(--sp-5) auto 0;
+  max-width: 30em;
+}
+.lp-end .lp-cta {
+  justify-content: center;
+  position: relative;
+}
+
+/* ---------- 深掘り 띠 ---------- */
+.lp-punch {
+  padding: var(--sp-16) 0;
+}
+.lp-punch .lp-eyebrow {
+  margin-bottom: var(--sp-5);
+}
+.lp-punch-h {
+  font-size: clamp(2.25rem, 1.3rem + 3.4vw, 4.25rem);
+}
+.lp-dig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 0;
+  list-style: none;
+  margin: var(--sp-10) 0 0;
+  padding: 0;
+}
+.lp-dig li {
+  display: flex;
+  align-items: center;
+  font-size: clamp(1.875rem, 1.5rem + 1vw, 2.375rem);
+  color: var(--c-white);
+}
+.lp-dig li + li::before {
+  content: '';
+  width: 54px;
+  height: 22px;
+  margin: 0 var(--sp-3);
+  flex: none;
+  background-color: var(--lp-ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 22' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13 C 15 5, 30 6, 48 11'/%3E%3Cpath d='M40 5 L49 11 L40 17'/%3E%3C/svg%3E")
+    center/contain no-repeat;
+}
+.lp-punch-cap {
+  margin-top: var(--sp-8);
+  font-size: var(--fs-16);
+  max-width: 40em;
+}
+
+.lp-end h2.lp-hw {
+  font-size: clamp(2.5rem, 1.4rem + 4vw, 5rem);
+  line-height: 1.15;
+}
+.lp-end p {
+  color: var(--lp-board-fg);
+}
+
+/* =========================================================
+   태블릿 (768~1023)
+   ========================================================= */
+@media (max-width: 1023px) {
+  .lp-slots,
+  .lp-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp-terms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp-heart {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-6);
+  }
+  .lp-head--il {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+  .lp-head--il .lp-il {
+    order: -1;
+    justify-self: center;
+    width: 78%;
+    max-width: 340px;
+  }
+  .lp-head--il .lp-il--wide {
+    max-width: 400px;
+  }
+  .lp-il--heart {
+    justify-self: center;
+    width: 85%;
+    max-width: 460px;
+  }
+  .lp-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    max-width: 560px;
+  }
+  .lp-flow-line {
+    display: none;
+  }
+  .lp-step {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 0 var(--sp-5);
+    text-align: left;
+    padding-bottom: var(--sp-6);
+  }
+  .lp-step::after {
+    content: '';
+    position: absolute;
+    left: 26px;
+    top: 58px;
+    bottom: 6px;
+    border-left: 2px dotted var(--c-primary-200);
+  }
+  .lp-step:last-child::after {
+    display: none;
+  }
+  .lp-step .n {
+    margin: 0;
+    grid-row: span 3;
+  }
+  .lp-step p {
+    margin-top: 2px;
+  }
+  .lp-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-8);
+  }
+}
+
+/* =========================================================
+   휴대폰 (310~767)
+   ========================================================= */
+@media (max-width: 767px) {
+  .lp {
+    --lp-sec-y: 3.5rem;
+    --lp-pad-x: 1.25rem;
+  }
+  .lp-hero {
+    padding: var(--sp-12) 0;
+  }
+  .lp-mk--strike > svg {
+    top: 44%;
+  } /* 작은 글자에서는 밑줄처럼 보이지 않게 조금 위로(글자 높이 60~65% 쯤) */
+  .lp-hero .lp-eyebrow {
+    margin-bottom: var(--sp-4);
+  }
+  .pc-br {
+    display: none;
+  }
+  .lp-punch {
+    padding: var(--sp-12) 0;
+  }
+  .lp-dig {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-top: var(--sp-8);
+  }
+  .lp-dig li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lp-dig li + li::before {
+    width: 36px;
+    height: 24px;
+    margin: 4px 0 4px 4px;
+    transform: rotate(90deg);
+  }
+  .lp-hero-sub {
+    font-size: var(--fs-16);
+    margin-top: var(--sp-5);
+  }
+  .lp-cta {
+    margin-top: var(--sp-6);
+  }
+  .lp-cta .lp-start {
+    width: 100%;
+  }
+  .lp-hero .lp-link {
+    width: 100%;
+    justify-content: center;
+  }
+  /* 목차는 한 줄 가로 넘김(페이지는 넘치지 않음, D-063 탭과 같은 방식) */
+  .lp-toc ol {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 calc(var(--lp-pad-x) * -1);
+    padding: 2px var(--lp-pad-x) 6px;
+    scrollbar-width: none;
+  }
+  .lp-toc ol::-webkit-scrollbar {
+    display: none;
+  }
+  .lp-lead {
+    font-size: var(--fs-16);
+  }
+  .lp-head {
+    margin-bottom: var(--sp-8);
+  }
+  .lp-3col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-8);
+  }
+  .lp-num {
+    margin-bottom: var(--sp-3);
+    padding-bottom: var(--sp-3);
+  }
+  .lp-sub {
+    font-size: var(--fs-18);
+    margin-top: var(--sp-12);
+  }
+  .lp-rows li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-2);
+    padding: var(--sp-5) 0;
+  }
+  .lp-rows h4 {
+    font-size: var(--fs-17);
+  }
+  .lp-heart {
+    margin-top: var(--sp-12);
+  }
+  .lp-vs {
+    font-size: var(--fs-14);
+  }
+  .lp-talk li {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--sp-3);
+  }
+  .lp-talk li::before {
+    font-size: var(--fs-24);
+  }
+  .lp-talk h3 {
+    font-size: var(--fs-17);
+  }
+  .lp-callout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--sp-6) var(--sp-5);
+    gap: var(--sp-3);
+  }
+  .lp-faq summary {
+    font-size: var(--fs-16);
+  }
+  .lp-faq .a {
+    padding-right: 0;
+  }
+  .lp-end {
+    padding: var(--sp-12) 0 var(--sp-16);
+  }
+  .lp-end .lp-cta .lp-start {
+    width: 100%;
+  }
+}
+@media (max-width: 559px) {
+  .lp-slots,
+  .lp-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-br {
+    display: inline;
+  }
+  .lp-cards {
+    gap: var(--sp-3);
+  }
+  .lp-card {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 0 var(--sp-4);
+    padding: var(--sp-5) var(--sp-5) var(--sp-5) var(--sp-4);
+  }
+  .lp-card .top {
+    grid-row: span 2;
+    align-items: flex-start;
+    margin: 0;
+  }
+  .lp-card .top b {
+    display: none;
+  }
+  .lp-card h3 {
+    padding-top: 2px;
+  }
+  .lp-term {
+    display: grid;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+  }
+  .lp-term dt {
+    font-size: var(--fs-18);
+    padding-top: 1px;
+  }
+  .lp-term .rd {
+    margin: 0 0 2px;
+  }
+  .lp-slot blockquote {
+    margin-top: var(--sp-1);
+  }
+}
+@media (max-width: 419px) {
+  .lp-terms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 아주 좁은 폭 (310~359) */
+@media (max-width: 359px) {
+  .lp {
+    --lp-pad-x: 1rem;
+  }
+  .lp-punch-h {
+    font-size: 2rem;
+  }
+  .lp-hero h1 {
+    font-size: 2.625rem;
+  }
+  .lp-label {
+    letter-spacing: 0.1em;
+    gap: 8px;
+  }
+  .lp-label::before {
+    width: 14px;
+  }
+  .lp-step {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 0 var(--sp-4);
+  }
+  .lp-step .n {
+    width: 44px;
+    height: 44px;
+  }
+  .lp-step::after {
+    left: 22px;
+    top: 50px;
+  }
+  .lp-card,
+  .lp-slot {
+    padding: var(--sp-5) var(--sp-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-faq summary .pm::before,
+  .lp-faq summary .pm::after {
+    transition: none;
+  }
+}

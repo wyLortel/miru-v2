@@ -8,6 +8,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
+import type { Viewer } from '@/lib/public-view'
 import { ACCOUNT_HREF, activeNav, FOOTER_LINKS, NAV } from '@/lib/nav'
 
 import { useAuth } from './auth-gate'
@@ -184,9 +185,15 @@ function MobileMenu({ active, onLogout }: { active: string | null; onLogout: () 
 }
 
 // AC-2.1·2.2
-export function AppFooter() {
+export function AppFooter({ flush = false }: { flush?: boolean }) {
   return (
-    <footer className="mt-10 border-t border-line bg-background px-4 pt-6 pb-8 text-center text-fs-13 text-fg-3 max-md:mt-8 max-md:pb-[calc(var(--sp-8)+env(safe-area-inset-bottom))]">
+    <footer
+      className={cn(
+        'border-t border-line bg-background px-4 pt-6 pb-8 text-center text-fs-13 text-fg-3 max-md:pb-[calc(var(--sp-8)+env(safe-area-inset-bottom))]',
+        // flush: 마지막 칠판 띠에 바로 붙는다(SC-15, 시안 .lp-body .app-ft)
+        !flush && 'mt-10 max-md:mt-8',
+      )}
+    >
       <nav
         aria-label="아래 메뉴"
         className="mb-1.5 flex flex-wrap justify-center gap-6 max-md:gap-4"
@@ -262,6 +269,28 @@ export function GuestShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <AppFooter />
+    </>
+  )
+}
+
+// 로그인 전에도 여는 화면의 껍데기(SC-15, 스펙 15 AC-15.3·15.4). PublicGate 안에서 쓴다.
+// 헤더만 바꾼다 — 껍데기를 통째로 바꾸면 본문이 새로 만들어져 펼친 질문과 읽던 자리를 잃는다
+export function PublicShell({
+  children,
+  viewer,
+  onLogout,
+}: {
+  children: ReactNode
+  viewer: Viewer
+  onLogout: () => void
+}) {
+  return (
+    <>
+      {viewer === 'member' ? <AppHeaderView onLogout={onLogout} /> : <GuestHeader />}
+      <main id="main" className="flex-[1_0_auto]">
+        {children}
+      </main>
+      <AppFooter flush />
     </>
   )
 }
