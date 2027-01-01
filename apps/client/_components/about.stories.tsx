@@ -258,34 +258,36 @@ export const WiredOutdated = meta.story({
 // 다른 곳에서 세션이 끊긴 뒤 이 화면으로 돌아온 경우
 let alive = true
 const returnServer = server(() => (alive ? ok(ME) : new Response(null, { status: 401 })))
-const returning = (name: string, comeBack: () => void) =>
-  meta.story({
-    name,
-    render: screen,
-    beforeEach: () => {
-      alive = true
-      return returnServer.start(Date.now())()
-    },
-    play: async ({ canvasElement }) => {
-      await within(canvasElement).findByRole('button', { name: '로그아웃' })
-      await waitFor(() => expect(returnServer.calls).toContain('/api/v2/me'))
-      await new Promise((r) => setTimeout(r, 100))
-      alive = false
-      comeBack()
-      await waitFor(() =>
-        expect(getRouter().replace).toHaveBeenCalledWith('/logged-out?state=expired'),
-      )
-      await expect(within(canvasElement).queryByRole('button', { name: '로그아웃' })).toBeNull()
-    },
-  })
-export const WiredTabReturn = returning(
-  '[AC-15.5] 탭으로 돌아왔을 때 로그인이 끝나 있으면 SC-02로 보낸다',
-  () => document.dispatchEvent(new Event('visibilitychange')),
-)
-export const WiredBackForward = returning(
-  '[AC-15.5] 뒤로 가기로 복원됐을 때 로그인이 끝나 있으면 SC-02로 보낸다',
-  () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
-)
+const startAlive = () => {
+  alive = true
+  return returnServer.start(Date.now())()
+}
+// 이야기를 만드는 도우미로 묶지 않는다 — Storybook이 파일을 글자로 읽어 meta.story(…)를 직접 쓴 것만 시험으로 돌린다
+async function endsOnReturn(canvasElement: HTMLElement, comeBack: () => void) {
+  await within(canvasElement).findByRole('button', { name: '로그아웃' })
+  await waitFor(() => expect(returnServer.calls).toContain('/api/v2/me'))
+  await new Promise((r) => setTimeout(r, 100))
+  alive = false
+  comeBack()
+  await waitFor(() => expect(getRouter().replace).toHaveBeenCalledWith('/logged-out?state=expired'))
+  await expect(within(canvasElement).queryByRole('button', { name: '로그아웃' })).toBeNull()
+}
+export const WiredTabReturn = meta.story({
+  name: '[AC-15.5] 탭으로 돌아왔을 때 로그인이 끝나 있으면 SC-02로 보낸다',
+  render: screen,
+  beforeEach: startAlive,
+  play: ({ canvasElement }) =>
+    endsOnReturn(canvasElement, () => document.dispatchEvent(new Event('visibilitychange'))),
+})
+export const WiredBackForward = meta.story({
+  name: '[AC-15.5] 뒤로 가기로 복원됐을 때 로그인이 끝나 있으면 SC-02로 보낸다',
+  render: screen,
+  beforeEach: startAlive,
+  play: ({ canvasElement }) =>
+    endsOnReturn(canvasElement, () =>
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+    ),
+})
 
 let logoutStatus = 500
 const memberServer = server((path) =>
