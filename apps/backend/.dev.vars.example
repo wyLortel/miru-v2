@@ -5,3 +5,5 @@ GOOGLE_REDIRECT_URI=http://localhost:3000/api/v2/auth/google/callback
 SIGNUP_COOKIE_SECRET=
 # 학생 글 열쇠: base64로 적은 32바이트. 환경마다 다른 값(운영·staging·로컬). 만든 뒤 사본 두 곳 확인(BR-517, D-073-4)
 TEXT_KEY_V1=
+# 테스트 참여자 허용 목록: 이메일(앞뒤 공백 제거·소문자)의 SHA-256 16진수를 쉼표로 이음. 비우면 아무도 로그인 못 함(스펙 07)
+TESTER_EMAIL_SHA256=

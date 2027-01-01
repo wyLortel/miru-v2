@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Google, generateCodeVerifier, generateState } from 'arctic'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
@@ -14,6 +14,7 @@ import {
   sessionCookieName,
   setSessionCookie,
 } from './session'
+import { isInvited } from './invite'
 import { clearSignupCookie, hasSignupCookie, issueSignupCookie } from './signup'
 
 export const GOOGLE_COOKIE = {
@@ -49,6 +50,21 @@ const defaultDeps: GoogleAuthDeps = {
   jwks: createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs')),
 }
 
+// 이 브라우저에 남은 다른 학생의 흔적: 세션(로그아웃 없이 떠남)은 끊고 쿠키를 지운다.
+// keepSignup이 아니면 가입하다 만 가입 대기 쿠키도 지운다(그대로 두면 다음 사람이 그 계정으로 동의할 수 있다)
+async function dropLeftovers(
+  c: Context<AppEnv>,
+  db: ReturnType<typeof createDb>,
+  { keepSignup = false }: { keepSignup?: boolean } = {},
+) {
+  const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
+  if (leftover) {
+    await revokeSession(db, leftover)
+    clearSessionCookie(c)
+  }
+  if (!keepSignup && hasSignupCookie(c)) clearSignupCookie(c)
+}
+
 export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
   const googleAuth = new Hono<AppEnv>()
 
@@ -68,7 +84,8 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     const nonce = generateState() // Google이 준 신원 정보(id_token)와 대조
 
     const google = new Google(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI)
-    const url = google.createAuthorizationURL(state, codeVerifier, ['openid'])
+    // email: 허용 목록 대조에만 쓰고 버린다(스펙 07 AC-1.1, D-045-1). 이름·사진(profile)은 받지 않는다
+    const url = google.createAuthorizationURL(state, codeVerifier, ['openid', 'email'])
     url.searchParams.set('nonce', nonce)
     url.searchParams.set('prompt', 'select_account') // 공용 PC에서도 계정을 고르게
 
@@ -119,6 +136,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
 
     // 4. 인증 코드를 id_token으로 교환하고 서명·발급자·대상·만료·nonce 검증
     let googleSub: string
+    let invited: boolean
     try {
       const idToken = await deps.exchangeCode(c.env, code, codeVerifier)
       const { payload } = await jwtVerify(idToken, deps.jwks, {
@@ -132,31 +150,41 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
         throw new Error('nonce 불일치')
       }
       googleSub = payload.sub
+      // 이메일은 이 줄에서만 쓰고 어디에도 담지 않는다(D-045-1). 결과는 참/거짓 하나
+      invited = await isInvited(c.env, {
+        email: payload.email,
+        email_verified: payload.email_verified,
+      })
     } catch {
       // 토큰 내용·오류 메시지는 남기지 않고 결과 코드만(DC-21)
       c.set('result', 'GOOGLE_VERIFY_FAILED')
       return c.redirect('/login?error=google_verification_failed')
     }
 
-    // 5. 모든 검사를 통과한 뒤에만 이미 있는 학생을 찾음 (sub 하나 = 사용자 하나)
+    // 5. 테스트 참여자 허용 목록(D-048-7, 스펙 07). 학생 줄을 찾기·만들기·가입 대기 쿠키 전에 본다 —
+    //    목록에 없으면 줄 하나 남기지 않고, 이미 있는 학생도 로그인마다 같은 검사(목록에서 빼면 다음 로그인부터 막힘)
     const db = createDb(c.env.DB)
+    if (!invited) {
+      // 공용 PC: 다른 Google 계정이 이 브라우저에 왔다 → 남은 다른 학생 흔적을 지운다(스펙 07 AC-2.7, 04 AC-1.5와 같은 규칙)
+      await dropLeftovers(c, db)
+      c.set('result', 'NOT_INVITED')
+      return c.redirect('/login?error=not_invited')
+    }
+
+    // 6. 모든 검사를 통과한 뒤에만 이미 있는 학생을 찾음 (sub 하나 = 사용자 하나)
     const user = await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.googleSub, googleSub))
       .get()
 
-    // 6. 처음 온 계정: 학생 줄·세션을 만들지 않는다 — 동의해야 생긴다(D-074-1, 스펙 04 AC-1.1).
+    // 7. 처음 온 계정: 학생 줄·세션을 만들지 않는다 — 동의해야 생긴다(D-074-1, 스펙 04 AC-1.1).
     //    확인한 Google 번호만 서명한 가입 대기 쿠키(10분)를 주고 가입 동의 화면(SC-03)으로.
     //    서명 키가 없으면 가입 대기를 만들 수 없으니 돌려보낸다(닫힌 쪽 실패, AC-1.4)
     if (!user) {
       // 공용 PC: 앞 학생이 로그아웃 없이 떠났으면 그 세션이 이 브라우저에 남아 있다.
       // 두면 동의 요청이 앞 학생의 계정으로 들어간다(큰일 1, I6·I7) → 끊고 지운 뒤 가입 대기로(스펙 04 AC-1.5)
-      const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
-      if (leftover) {
-        await revokeSession(db, leftover)
-        clearSessionCookie(c)
-      }
+      await dropLeftovers(c, db, { keepSignup: true })
       if (!(await issueSignupCookie(c, googleSub, readNow()))) {
         c.set('result', 'SIGNUP_NOT_CONFIGURED')
         return c.redirect('/login?error=signup_not_ready')
@@ -165,7 +193,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
       return c.redirect('/consent')
     }
 
-    // 7. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만.
+    // 8. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만.
     //    동의서 판이 옛 판이어도 세션은 준다 — /me가 outdated를 알려 화면이 SC-03 새 판 동의로 보낸다(D-074-6)
     const token = await createLoginSession(db, c.env, user.id)
     setSessionCookie(c, token)

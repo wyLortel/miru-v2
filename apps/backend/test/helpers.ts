@@ -56,3 +56,6 @@ export async function sessionRow(token: string) {
     .where(eq(loginSessions.tokenHash, await hashSessionToken(token)))
     .get()
 }
+
+// 허용 목록에 든 합성 이메일 — vitest.config.ts가 이 값의 해시로 TESTER_EMAIL_SHA256을 만든다(스펙 07)
+export const TESTER_EMAIL = 'tester@example.com'

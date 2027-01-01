@@ -30,6 +30,8 @@
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "SIGNUP_COOKIE_SECRET",
+      // 테스트 참여자 허용 목록: 이메일 SHA-256을 쉼표로 이음. 없으면 아무도 못 들어옴(스펙 07 AC-2.5)
+      "TESTER_EMAIL_SHA256",
       // 학생 글 열쇠(base64 32바이트). 환경마다 다른 값, 이름은 하나(스펙 05 정한 것 3)
       "TEXT_KEY_V1",
     ],
@@ -65,6 +67,7 @@
           "GOOGLE_CLIENT_ID",
           "GOOGLE_CLIENT_SECRET",
           "SIGNUP_COOKIE_SECRET",
+          "TESTER_EMAIL_SHA256",
           "TEXT_KEY_V1",
         ],
       },

@@ -9,7 +9,15 @@ import app from '../src/index'
 import { createGoogleAuth, type GoogleAuthDeps } from '../src/auth/google'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { loginSessions, users } from '../src/db/schema'
-import { SESSION_COOKIE, createStudent, db, loginAs, sessionRow, writeHeaders } from './helpers'
+import {
+  SESSION_COOKIE,
+  TESTER_EMAIL,
+  createStudent,
+  db,
+  loginAs,
+  sessionRow,
+  writeHeaders,
+} from './helpers'
 
 const SIGNUP_COOKIE = '__Host-miru_signup'
 const START = '/api/v2/auth/google'
@@ -34,7 +42,8 @@ afterEach(() => {
 
 function signIdToken(sub: string, nonce: string) {
   const now = Math.floor(Date.now() / 1000)
-  return new SignJWT({ nonce })
+  // 허용 목록(스펙 07)에 든 합성 이메일 — 없으면 콜백이 not_invited로 돌려보낸다
+  return new SignJWT({ nonce, email: TESTER_EMAIL, email_verified: true })
     .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
     .setIssuer('https://accounts.google.com')
     .setAudience(env.GOOGLE_CLIENT_ID)
