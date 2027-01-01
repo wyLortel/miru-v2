@@ -29,16 +29,19 @@ export type GuardState = {
   // 마지막으로 확인된 접속. null이면 개인 화면을 아예 그리지 않음
   // 값이 바뀌면(다른 접속) 화면을 새로 만들어 이전 입력을 버림
   me: Me | null
-  // signed-out일 때 이유: 사용 중 만료 / 직접 로그아웃 / 15분 무활동 자동 로그아웃(스펙 09) / 처음부터 로그인 안 됨
-  reason: 'expired' | 'logged-out' | 'auto' | 'none'
+  // signed-out일 때 이유: 사용 중 만료 / 직접 로그아웃 / 15분 무활동 자동 로그아웃(스펙 09) / 탈퇴(스펙 12) / 처음부터 로그인 안 됨
+  reason: 'expired' | 'logged-out' | 'auto' | 'withdrawn' | 'none'
 }
 
-// reason 'auto' = 15분 자동 로그아웃 — 받은 탭도 SC-02 자동 문구로(스펙 09 AC-3.4)
-export type AuthMessage = { type: 'logout'; reason?: 'auto' } | { type: 'session-changed' }
+// reason 'auto' = 15분 자동 로그아웃 — 받은 탭도 SC-02 자동 문구로(스펙 09 AC-3.4). 'withdrawn' = 탈퇴(스펙 12 AC-12.10)
+export type AuthMessage =
+  { type: 'logout'; reason?: 'auto' | 'withdrawn' } | { type: 'session-changed' }
 
 export type GuardDeps = {
   fetchMe: (signal: AbortSignal) => Promise<MeResult>
   postLogout: (csrfToken: string) => Promise<LogoutResult>
+  // 모든 기기 로그아웃(API-04, SC-13 — 스펙 12 AC-12.3)
+  postLogoutAll: (csrfToken: string) => Promise<LogoutResult>
   // 다른 탭에 알리기 (BroadcastChannel)
   broadcast: (message: AuthMessage) => void
   // 이전 계정의 임시 데이터 지우기 + 진행 중인 요청 취소 (React Query 캐시 등)
@@ -56,6 +59,7 @@ export function redirectTarget(state: GuardState): string | null {
   if (state.phase === 'signed-out') {
     if (state.reason === 'expired') return '/logged-out?state=expired'
     if (state.reason === 'auto') return '/logged-out?state=auto'
+    if (state.reason === 'withdrawn') return '/logged-out?state=withdrawn'
     if (state.reason === 'logged-out') return '/logged-out'
     return '/login'
   }
@@ -70,8 +74,17 @@ export class AuthGuard {
   // 확인 요청마다 새 번호. 화면에서만 쓰는 번호이며 세션 번호와 무관
   private requestNo = 0
   private inflight: AbortController | null = null
+  // 옛 판 동의 학생도 열어 주는 화면인가(SC-14만, 스펙 06 정한 것 2·스펙 12 AC-12.6). 화면이 붙을 때마다 정한다
+  private allowOutdated = false
+  // 마지막으로 누른 로그아웃 종류 — 실패 가림의 [다시 시도]가 같은 것을 다시 보낸다(스펙 12 AC-12.3)
+  private logoutScope: 'this' | 'all' = 'this'
 
   constructor(private deps: GuardDeps) {}
+
+  // AuthGate가 verify() 전에 부른다. 탭마다 가드가 하나라 다른 화면으로 가면 그 화면이 다시 끈다
+  allowOutdatedConsent = (on: boolean) => {
+    this.allowOutdated = on
+  }
 
   // useSyncExternalStore용
   subscribe = (listener: () => void) => {
@@ -147,7 +160,9 @@ export class AuthGuard {
         ? expired
           ? 'auto'
           : 'expired'
-        : this.state.reason === 'logged-out' || this.state.reason === 'auto'
+        : this.state.reason === 'logged-out' ||
+            this.state.reason === 'auto' ||
+            this.state.reason === 'withdrawn'
           ? this.state.reason
           : 'none'
       this.dropAccount('signed-out', reason)
@@ -157,7 +172,7 @@ export class AuthGuard {
 
     // 새 판에 동의하기 전에는 쓰지 않는다(D-074-6). 숨긴 채 그려 두면 안쪽 화면이 개인 자료를 불러오므로
     // me를 비워 아예 그리지 않는다. 같은 세션이라 다른 탭에 알릴 것은 없다(다른 탭도 다음 확인에서 같은 답을 받는다)
-    if (result.me.consent !== 'current') {
+    if (result.me.consent !== 'current' && !this.allowOutdated) {
       this.dropAccount('needs-consent', 'none')
       return
     }
@@ -187,7 +202,7 @@ export class AuthGuard {
       // 다른 탭에서 로그아웃 → 이 탭의 입력·데이터도 즉시 버리고 다시 확인
       // 행선지를 기억해 둔다: 확인 결과가 401이면 이 탭도 SC-02로(스펙 08 AC-5.4, D-015 안내를 어느 탭에서든).
       // 자동 로그아웃이면 자동 문구로(스펙 09 AC-3.4)
-      this.dropAccount('checking', message.reason === 'auto' ? 'auto' : 'logged-out')
+      this.dropAccount('checking', message.reason ?? 'logged-out')
     }
     void this.verify()
   }
@@ -207,13 +222,26 @@ export class AuthGuard {
     void this.deps.postLogout(csrfToken).catch(() => {})
   }
 
-  logout = async () => {
+  // 헤더 [로그아웃] — onClick에 바로 넘기므로 인자를 받지 않는다(받으면 클릭 이벤트가 들어온다)
+  logout = () => this.signOut('this')
+
+  // SC-13 [모든 기기에서 로그아웃](스펙 12 AC-12.3). 이 기기 로그아웃과 같은 가리기·알리기, 요청만 다르다
+  logoutAll = () => this.signOut('all')
+
+  // 로그아웃 실패 가림의 [다시 시도] — 실패한 것과 같은 종류를 다시 보낸다
+  retryLogout = () => this.signOut(this.logoutScope)
+
+  private async signOut(scope: 'this' | 'all') {
     const me = this.state.me
     if (!me) return
 
+    this.logoutScope = scope
     this.cancelInflight()
     this.set({ phase: 'logging-out' }) // 누르는 즉시 가림
-    const result = await this.deps.postLogout(me.csrfToken)
+    const result =
+      scope === 'all'
+        ? await this.deps.postLogoutAll(me.csrfToken)
+        : await this.deps.postLogout(me.csrfToken)
     // 기다리는 사이 자동 로그아웃(15분)이 먼저 끝냈으면 늦은 결과로 되돌리지 않는다(#114 리뷰 [4])
     if (this.state.phase !== 'logging-out') return
 
@@ -225,6 +253,13 @@ export class AuthGuard {
     }
     // 실패하면 완료로 표시하지 않음
     this.set({ phase: 'logout-failed' })
+  }
+
+  // 탈퇴 204(스펙 12 AC-12.10): 서버는 이미 지웠다 → 개인 화면·자료를 내리고 다른 탭에도 알린다.
+  // 탈퇴 요청은 화면(SC-14)이 보낸다 — 실패하면 가리지 않고 그 화면에 머물러야 해서(AC-12.12)
+  withdrawn = () => {
+    this.dropAccount('signed-out', 'withdrawn')
+    this.deps.broadcast({ type: 'logout', reason: 'withdrawn' })
   }
 
   // 로그아웃 실패 화면에서 돌아가기: 다시 본인 확인 후 열기

@@ -46,13 +46,17 @@ let channel: BroadcastChannel | null = null
 function getGuard(queryClient: QueryClient) {
   if (guard) return guard
   channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL_NAME)
+  // 204 = 끊음, 401 = 이미 끊긴 접속(끊긴 것과 같다), 그 밖은 실패
+  const post = async (path: string, csrfToken: string) => {
+    const result = await apiWrite(path, { method: 'POST', csrfToken })
+    if (result.ok) return 'ok'
+    return result.reason === 'expired' ? 'expired' : 'failed'
+  }
   const g = new AuthGuard({
     fetchMe,
-    async postLogout(csrfToken) {
-      const result = await apiWrite('/api/v2/auth/logout', { method: 'POST', csrfToken })
-      if (result.ok) return 'ok'
-      return result.reason === 'expired' ? 'expired' : 'failed'
-    },
+    postLogout: (csrfToken) => post('/api/v2/auth/logout', csrfToken),
+    // API-04 모든 기기 로그아웃(SC-13, 스펙 12 AC-12.3)
+    postLogoutAll: (csrfToken) => post('/api/v2/auth/logout-all', csrfToken),
     broadcast: (message) => channel?.postMessage(message),
     resetData() {
       // 진행 중인 이전 계정 요청 취소 + 받아 둔 자료 삭제
@@ -77,7 +81,16 @@ export function broadcastLogout() {
   ch.close()
 }
 
-type AuthContextValue = { me: Me; logout: () => void }
+type AuthContextValue = {
+  me: Me
+  logout: () => void
+  // SC-13 [모든 기기에서 로그아웃]
+  logoutAll: () => void
+  // SC-14 탈퇴 204 뒤: 개인 화면을 내리고 다른 탭에 알림(스펙 12 AC-12.10)
+  withdrawn: () => void
+  // SC-14 탈퇴 401 뒤: 다시 확인 → 401이면 만료로(AC-12.11)
+  recheck: () => void
+}
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 // AuthGate 안쪽 화면에서 로그인 정보와 로그아웃을 꺼내 씀
@@ -127,7 +140,15 @@ function useIdleWatch(g: AuthGuard) {
 
 // 로그인이 확인될 때까지 개인 화면을 가림
 // 탭이 숨겨지거나 페이지를 떠날 때도 가리고, 돌아오면 가린 채로 다시 확인
-export function AuthGate({ children }: { children: ReactNode }) {
+// allowOutdatedConsent: 동의서 판이 옛것인 학생도 여는 화면(SC-14 탈퇴 확인만 — 스펙 06 정한 것 2, 스펙 12 AC-12.6).
+// 가드는 탭마다 하나라 화면이 붙을 때마다 확인 전에 정한다(다른 화면은 false로 되돌린다)
+export function AuthGate({
+  children,
+  allowOutdatedConsent = false,
+}: {
+  children: ReactNode
+  allowOutdatedConsent?: boolean
+}) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const g = getGuard(queryClient)
@@ -136,6 +157,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // 처음 열 때, 뒤로 가기로 다시 그려질 때 모두 확인부터
+    g.allowOutdatedConsent(allowOutdatedConsent)
     void g.verify()
 
     const onVisibility = () => {
@@ -160,7 +182,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [g])
+  }, [g, allowOutdatedConsent])
 
   // 로그인 필요 → 로그인 화면으로. 쓰던 중 만료됐으면 안내 문구와 함께
   // 로그인 필요 → 로그인 화면, 동의서 판이 옛것 → SC-03 새 판 동의(D-074-6, docs/spec/06 AC-4.1).
@@ -181,7 +203,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
       {me && (
         // 같은 접속이면 숨겨도 입력 유지, 접속이 바뀌면 key가 달라져 화면을 새로 만듦(이전 입력 버림)
         <div key={me.csrfToken} hidden={!visible} inert={!visible || warning}>
-          <AuthContext.Provider value={{ me, logout: g.logout }}>{children}</AuthContext.Provider>
+          <AuthContext.Provider
+            value={{
+              me,
+              logout: g.logout,
+              logoutAll: g.logoutAll,
+              withdrawn: g.withdrawn,
+              recheck: () => void g.verify(),
+            }}
+          >
+            {children}
+          </AuthContext.Provider>
         </div>
       )}
       <IdleWarningView
@@ -214,7 +246,7 @@ function GateMessage({ phase, guard: g }: { phase: string; guard: AuthGuard }) {
         <>
           로그아웃하지 못했어요. 아직 로그인된 상태예요.
           <div className="flex gap-2">
-            <Button size="sm" onClick={() => void g.logout()}>
+            <Button size="sm" onClick={() => void g.retryLogout()}>
               다시 시도
             </Button>
             <Button variant="outline" size="sm" onClick={g.cancelLogout}>

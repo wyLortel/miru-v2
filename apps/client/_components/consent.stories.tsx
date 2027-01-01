@@ -5,7 +5,7 @@ import preview from '../.storybook/preview'
 import { ConsentView, WITHDRAW_HREF } from '../app/consent/consent-view'
 import { LoginView } from '../app/login/login-view'
 import { SAVE_FAILED } from '../lib/consent'
-import { GuestShell, Page } from './app-shell'
+import { AppShellView, GuestShell, Page } from './app-shell'
 
 // SC-03 가입 동의 견본 — docs/spec/06-consent-screen.md. harness:screen이 이 스토리(iframe)를
 // 시안 sc03.html(?state=renew)과 나란히 찍는다. 실제 화면(/consent)은 /me 답으로 모양을 고른다.
@@ -99,5 +99,45 @@ export const SignupExpired = meta.story({
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
       '가입 확인 시간이 지났어요. 처음부터 다시 로그인해 주세요.',
     )
+  },
+})
+
+// 내 계정의 [무엇을 보내는지 보기](시안 sc03 `view`) — docs/spec/12-account-screens.md. 로그인한 껍데기 안
+export const ReadOnly = meta.story({
+  name: '[AC-12.4] 동의서 보기는 같은 본문에 돌아가기 버튼 하나뿐이다',
+  args: { mode: 'view' },
+  render: (args) => (
+    <AppShellView onLogout={fn()}>
+      <Page width="narrow">
+        <ConsentView {...args} />
+      </Page>
+    </AppShellView>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(c.getByText('가입할 때 동의한 내용이에요')).toBeVisible()
+    await expect(
+      c.getByRole('heading', { level: 1, name: 'MIRU는 교수님(AI)과 이야기하는 서비스예요' }),
+    ).toBeVisible()
+    await expect(c.getByText(/우영 1명이에요/)).toBeVisible()
+    await expect(c.getByRole('link', { name: '내 계정으로 돌아가기' })).toHaveAttribute(
+      'href',
+      '/account',
+    )
+    await expect(c.queryByText(/동의하지 않으면 MIRU를 쓸 수 없어요/)).toBeNull()
+  },
+})
+
+export const ReadOnlyNoWrite = meta.story({
+  name: '[AC-12.5] 동의서 보기에는 동의·거절 버튼이 없다',
+  args: { mode: 'view' },
+  play: async ({ canvasElement, args }) => {
+    const c = within(canvasElement)
+    // 본문 안에는 누를 버튼이 없다 — 쓰기 요청을 보낼 길이 없다(링크 하나뿐)
+    const section = c.getByRole('region', { name: 'MIRU는 교수님(AI)과 이야기하는 서비스예요' })
+    await expect(within(section).queryAllByRole('button')).toHaveLength(0)
+    await expect(within(section).getAllByRole('link')).toHaveLength(1)
+    await expect(args.onAgree).not.toHaveBeenCalled()
+    await expect(args.onLeave).not.toHaveBeenCalled()
   },
 })

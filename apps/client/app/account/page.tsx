@@ -1,15 +1,16 @@
 import { AppShell } from '@/_components/app-shell'
 import { AuthGate } from '@/_components/auth-gate'
-import { ComingSoon } from '@/_components/coming-soon'
+
+import { AccountScreen } from './account-screen'
 
 export const metadata = { title: '내 계정 · MIRU' }
 
-// 빈 자리 페이지(#104, docs/spec/01-app-shell.md AC-5.1). 본문은 이 화면의 이슈에서 만든다.
+// SC-13 내 계정 — docs/spec/12-account-screens.md
 export default function Page() {
   return (
     <AuthGate>
       <AppShell>
-        <ComingSoon title="내 계정" />
+        <AccountScreen />
       </AppShell>
     </AuthGate>
   )

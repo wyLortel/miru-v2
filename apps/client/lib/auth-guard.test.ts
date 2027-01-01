@@ -33,6 +33,7 @@ function setup() {
   let logoutResult: LogoutResult = 'ok'
   // 로그아웃 요청마다 넘긴 위조 방지 값(스펙 09 — 자동 로그아웃이 서버에 알렸는지 본다)
   const logoutCalls: string[] = []
+  const logoutAllCalls: string[] = []
   // 서버 응답을 붙잡아 둘 때(스펙 09 AC-3.2). null이면 바로 logoutResult
   let logoutHold: Promise<LogoutResult> | null = null
   // 15분 시계가 끝났나(스펙 09). 기본은 안 끝남 — 옛 시험은 시계와 무관하다
@@ -47,6 +48,11 @@ function setup() {
     postLogout: async (csrfToken) => {
       logoutCalls.push(csrfToken)
       return logoutHold ?? logoutResult
+    },
+    // 모든 기기 로그아웃(API-04, 스펙 12 AC-12.3) — 이 기기 로그아웃과 따로 센다
+    postLogoutAll: async (csrfToken) => {
+      logoutAllCalls.push(csrfToken)
+      return logoutResult
     },
     broadcast: (m) => sent.push(m),
     resetData,
@@ -78,6 +84,7 @@ function setup() {
     visible,
     setLogout: (r: LogoutResult) => (logoutResult = r),
     logoutCalls,
+    logoutAllCalls,
     holdLogout: (p: Promise<LogoutResult>) => (logoutHold = p),
     setIdleExpired: (v: boolean) => (idleExpired = v),
   }
@@ -524,5 +531,98 @@ describe('15분 자동 로그아웃 (docs/spec/09-idle-logout.md)', () => {
     expect(t.logoutCalls).toEqual([A.csrfToken])
     expect(t.sent).not.toContainEqual({ type: 'logout', reason: 'auto' })
     expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+  })
+})
+
+describe('내 계정·탈퇴 (docs/spec/12-account-screens.md)', () => {
+  it('[AC-12.3] 모든 기기 로그아웃은 가린 채 logout-all을 보내고, 성공·401이면 알리고 SC-02로, 실패면 같은 것을 다시 시도한다', async () => {
+    for (const result of ['ok', 'expired'] as const) {
+      const t = setup()
+      await t.signIn(A)
+      t.setLogout(result)
+
+      const p = t.guard.logoutAll()
+      expect(t.guard.getState().phase).toBe('logging-out') // 누르는 즉시 가림
+      await p
+
+      expect(t.logoutAllCalls).toEqual([A.csrfToken])
+      expect(t.logoutCalls).toEqual([]) // 이 기기 로그아웃으로 바뀌지 않음
+      expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'logged-out' })
+      expect(redirectTarget(t.guard.getState())).toBe('/logged-out')
+      expect(t.sent).toContainEqual({ type: 'logout' })
+    }
+
+    // 실패 → 완료로 보내지 않고, [다시 시도]는 모든 기기 로그아웃을 다시 보낸다
+    const t = setup()
+    await t.signIn(A)
+    t.setLogout('failed')
+    await t.guard.logoutAll()
+    expect(t.guard.getState().phase).toBe('logout-failed')
+    expect(t.sent).not.toContainEqual({ type: 'logout' })
+
+    t.setLogout('ok')
+    await t.guard.retryLogout()
+    expect(t.logoutAllCalls).toEqual([A.csrfToken, A.csrfToken])
+    expect(t.logoutCalls).toEqual([])
+    expect(t.guard.getState().phase).toBe('signed-out')
+  })
+
+  it('[AC-12.3] 헤더 로그아웃의 [다시 시도]는 이 기기 로그아웃만 다시 보낸다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    t.setLogout('failed')
+    await t.guard.logout()
+
+    t.setLogout('ok')
+    await t.guard.retryLogout()
+    expect(t.logoutCalls).toEqual([A.csrfToken, A.csrfToken])
+    expect(t.logoutAllCalls).toEqual([])
+  })
+
+  it('[AC-12.6] 옛 판 허용 화면에서만 옛 판 학생을 연다', async () => {
+    const t = setup()
+    t.guard.allowOutdatedConsent(true) // SC-14
+    const p = t.guard.verify()
+    await t.answer(0, authed({ ...A, consent: 'outdated' }))
+    await p
+    expect(t.visible()).toBe(true)
+
+    // 다른 화면으로 가면(허용 끔) 같은 학생을 SC-03으로 보낸다
+    t.guard.allowOutdatedConsent(false)
+    const q = t.guard.verify()
+    await t.answer(1, authed({ ...A, consent: 'outdated' }))
+    await q
+    expect(t.guard.getState().phase).toBe('needs-consent')
+    expect(redirectTarget(t.guard.getState())).toBe('/consent')
+  })
+
+  it('[AC-12.10] 탈퇴 204면 개인 화면을 내리고 알린 뒤 withdrawn으로 간다', async () => {
+    const t = setup()
+    await t.signIn(A)
+
+    t.guard.withdrawn()
+
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'withdrawn' })
+    expect(t.resetData).toHaveBeenCalled()
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=withdrawn')
+    expect(t.sent).toContainEqual({ type: 'logout', reason: 'withdrawn' })
+
+    // 알림을 받은 다른 탭도 확인 결과 401이면 탈퇴 문구로 간다
+    const other = setup()
+    await other.signIn(A)
+    other.guard.receive({ type: 'logout', reason: 'withdrawn' })
+    await other.answer(1, signedOut)
+    expect(redirectTarget(other.guard.getState())).toBe('/logged-out?state=withdrawn')
+  })
+
+  it('[AC-12.11] 탈퇴 401 뒤 다시 확인하면 지웠다고 하지 않고 만료로 간다', async () => {
+    const t = setup()
+    await t.signIn(A)
+
+    const p = t.guard.verify() // 화면이 401을 받으면 부르는 것
+    await t.answer(1, signedOut)
+    await p
+
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=expired')
   })
 })

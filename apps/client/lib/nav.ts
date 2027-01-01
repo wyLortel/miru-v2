@@ -13,6 +13,9 @@ export const NAV: readonly NavItem[] = [
 ]
 
 export const ACCOUNT_HREF = '/account'
+// 내 계정 안쪽(스펙 12): 동의서 보기(시안 sc03 view) · SC-14 탈퇴 확인(스펙 06 정한 것 2의 주소)
+export const ACCOUNT_CONSENT_HREF = '/account/consent'
+export const ACCOUNT_DELETE_HREF = '/account/delete'
 
 // 문의 메일 주소는 "배포 전 정함"(09 Q-S10) → 정해질 때까지 1:1 문의 화면으로(AC-2.2)
 export const FOOTER_LINKS: readonly NavItem[] = [
