@@ -20,9 +20,9 @@ export type SlotStateRow = { slot_key: string; closed_reason: 'skipped' | 'limit
 export type DraftRow = {
   id: string
   slot_key: string
+  position: number
   body_enc: string
   excluded_reason: string | null
-  created_at: number
 }
 
 const ALIVE = `t.user_id = ?1 AND t.question_code = ?2 AND t.scene_id IS NULL
@@ -48,12 +48,13 @@ export async function loadTalk(db: D1Database, userId: string, code: string, cut
          WHERE ${ALIVE}`,
       )
       .bind(userId, code, cutoff),
-    // 초안은 대화가 아니라 학생×문항에 붙어 있어 대화가 없어도 읽는다(D-045-2)
+    // 초안은 대화가 아니라 학생×문항에 붙어 있어 대화가 없어도 읽는다(D-045-2).
+    // 담긴 순서로 준다: 한마디가 여러 칸에 담기면 시각이 같아 rowid로 가른다(position은 칸마다 따로 센다)
     db
       .prepare(
-        `SELECT id, slot_key, body_enc, excluded_reason, created_at FROM slot_drafts
+        `SELECT id, slot_key, position, body_enc, excluded_reason FROM slot_drafts
          WHERE user_id = ? AND question_code = ? AND scene_id IS NULL
-         ORDER BY position, created_at, id`,
+         ORDER BY created_at, rowid`,
       )
       .bind(userId, code),
   ])) as [D1Result<TalkRow>, D1Result<MessageRow>, D1Result<SlotStateRow>, D1Result<DraftRow>]

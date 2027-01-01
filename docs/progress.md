@@ -15,9 +15,9 @@
 ## 2027-01-01 · #122 · 대화 시작·이어 열기와 7일 만료 (API-09·10)
 
 - 한 것: `POST/GET /question/talk` — `talk/talk.service.ts`·`talk.repo.ts`·`resumeLine.ts`(순수), `cleanup/expiry.ts`에 `cutoffFor`, `cleanup/cleanup.repo.ts`(끝난 대화 지우기 + 조각 번호 뒷정리, #129가 같이 쓸 자리). 끝난 대화 지우기·새 대화·칸 상태·첫 말이 한 묶음, 두 탭은 `uk_talks_q`가 가른다. 읽기 503 `TEXT_UNAVAILABLE`(스펙 05의 빈칸). 스펙 20.
-- 상태: PR (feat/122-open-talk → dev), 🔴.
-- 다음: 우영 확인(이해 확인 3문제). 합쳐지면 #157에서 #122 체크. #123은 `loadTalk`의 만료 조건과 `cutoffFor`를 그대로 쓴다. #140이 `resume` 첫 물음을 AI로 바꾸고 `PROMPT_VERSION`을 지침 파일 판으로 바꾼다.
-- 발견: ① 로컬·시험 환경 DB에 열쇠 확인값 줄(`key_canaries`)을 만드는 도구가 없다 → 줄이 없으면 `pnpm dev`에서 대화 시작이 503이다(#107 "다음"). #130 화면 전에 필요. ② 이어 하기 첫마디는 위험한 낱말이 든 학생 원문도 그대로 되읽는다("마지막에 '…'라고 했어요"). `prefilter`가 생기는 #139에서 그때는 칸 이름만 말할지 정할 것. ③ 이슈의 `limits/kst.ts`는 만들지 않았다 — 같은 계산이 `shared/clock.ts`(#138)·`cleanup/expiry.ts`(#118)에 있다.
+- 상태: PR (feat/122-open-talk → dev), 🔴. invariant-reviewer(Opus 5.6) 중 2·하 4 모두 고침.
+- 다음: 우영 확인(이해 확인 3문제). 합쳐지면 #157에서 #122 체크. #123은 `loadTalk`의 만료 조건과 `cutoffFor`를 그대로 쓴다. #140이 `PROMPT_VERSION`을 지침 파일 판으로 바꾼다(`resume` 첫 물음을 AI로 바꿀지는 꾸러미 1).
+- 발견: ① 로컬·시험 환경 DB에 열쇠 확인값 줄(`key_canaries`)을 만드는 도구가 없다 → 줄이 없으면 `pnpm dev`에서 대화 시작이 503이다(#107 "다음"). #130 화면 전에 필요. ② 이어 하기 첫마디는 위험한 낱말이 든 학생 원문도 그대로 되읽는다("마지막에 '…'라고 했어요"). `prefilter`가 생기는 #139에서 그때는 칸 이름만 말할지 정할 것. ③ 이슈의 `limits/kst.ts`는 만들지 않았다 — 같은 계산이 `shared/clock.ts`(#138)·`cleanup/expiry.ts`(#118)에 있다. ④ [빼기](#127)로 초안을 지워도 첫마디에 인용된 같은 문장은 대화가 지워질 때까지 잠긴 채 남는다(꾸러미 3). ⑤ `pnpm`이 PATH에 없으면 커밋 훅이 실패한다 — corepack을 부르는 한 줄 `pnpm`을 PATH에 두면 된다.
 - 물을 것: PR 꾸러미.
 
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)

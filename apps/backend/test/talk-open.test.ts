@@ -1,7 +1,7 @@
 // API-09 POST · API-10 GET /question/talk (스펙 20) — 진짜 로컬 D1에서(DC-22, I1·I2·I3·I6·I10).
 // 학생 글은 합성만(D-048-4).
 import { env } from 'cloudflare:workers'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildCatalog, catalog } from '../src/catalog/catalog'
 import { questionsV1 } from '../src/catalog/questions.v1'
 import { expiresAt } from '../src/cleanup/expiry'
@@ -178,14 +178,32 @@ describe('POST /api/v2/question/talk — 새로 열기', () => {
     })
   })
 
+  it('[AC-20.9] 은퇴 문항의 새 대화는 422이고 규칙 이름은 retired_question이다', async () => {
+    const d = await newStudent()
+    const spy = vi.spyOn(catalog, 'getQuestion').mockReturnValue({ ...Q1, retired: true })
+    try {
+      const res = await post(d, Q1.code)
+      expect(res.status).toBe(422)
+      expect(await errorOf(res)).toMatchObject({
+        code: 'INVALID_INPUT',
+        fields: [{ field: 'question', rule: 'retired_question' }],
+      })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await count('talks', 'user_id = ?', d.userId)).toBe(0)
+  })
+
   it('[AC-20.14] 로그인·위조 방지 값·본문 모양을 차례로 본다', async () => {
     const d = await newStudent()
     const bare = (headers: Record<string, string>) =>
       app.request(PATH, { method: 'POST', headers, body: '{"start":"fresh"}' }, env)
     const code = { 'x-question-code': Q1.code }
-    expect((await bare({ ...writeHeaders(), ...code })).status).toBe(401)
+    const anonymous = await bare({ ...writeHeaders(), ...code })
+    expect([anonymous.status, (await errorOf(anonymous)).code]).toEqual([401, 'UNAUTHORIZED'])
     const { 'x-csrf-token': _, ...noCsrf } = writeHeaders(d)
-    expect((await bare({ ...noCsrf, ...code })).status).toBe(403)
+    const forged = await bare({ ...noCsrf, ...code })
+    expect([forged.status, (await errorOf(forged)).code]).toEqual([403, 'FORBIDDEN'])
     for (const body of [
       {},
       { start: 'probe' },
@@ -235,6 +253,30 @@ describe('쉬는 대화 다시 열기', () => {
     ])
     expect(view.slots.find((s) => s.key === k2)!.closed).toBe('skipped')
     expect(await snapshot(d.userId)).toBe(before)
+  })
+
+  it('[AC-20.3] 새 판이 나와도 쉬는 대화의 칸 이름과 순서는 시작한 판 그대로다', async () => {
+    const userId = await createStudent()
+    const now = Date.now()
+    await openTalk(env, userId, Q1.code, 'fresh', now)
+    const both = buildCatalog([
+      questionsV1,
+      {
+        ...questionsV1,
+        version: 2,
+        questions: questionsV1.questions.map((q) => ({
+          ...q,
+          labels: ['새 이름1', '새 이름2', '새 이름3', '새 이름4'] as const,
+        })),
+      },
+    ])
+    const labels = async (code: string) => {
+      const opened = await openTalk(env, userId, code, 'fresh', now, both)
+      return 'talk' in opened ? opened.talk.slots.map((s) => s.label) : opened
+    }
+    expect(await labels(Q1.code)).toEqual(Q1.slots.map((s) => s.label))
+    // 지금 여는 대화는 새 판이다 — 두 판이 정말 다르다는 확인
+    expect(await labels(Q2.code)).toEqual(['새 이름1', '새 이름2', '새 이름3', '새 이름4'])
   })
 
   it('[I2] 다른 문항으로 이동해도 대화는 지워지지 않는다', async () => {
@@ -343,6 +385,23 @@ describe('이어 하기 (resume)', () => {
     expect(messages[1].text).toBe(s3.prepared[0])
   })
 
+  it('[AC-20.11] 넘긴 초안만 있으면 첫마디 없이 넘기지 않은 칸을 묻는다', async () => {
+    const d = await newStudent()
+    await realDraft(d.userId, '넘긴 말', { excluded_reason: 'skipped' })
+    const { messages } = await talkOf(await post(d, Q1.code, { start: 'resume' }))
+    expect(messages).toEqual([{ role: 'ai', kind: 'prepared', text: Q1.slots[1].prepared[0] }])
+  })
+
+  it('[AC-20.11] 한 번에 여러 칸에 담긴 말은 나중에 담긴 것을 인용한다', async () => {
+    const d = await newStudent()
+    const at = Date.now()
+    const [s1, s2] = Q1.slots
+    await realDraft(d.userId, '먼저 담긴 말', { slot_key: s1.key, position: 3, created_at: at })
+    await realDraft(d.userId, '나중에 담긴 말', { slot_key: s2.key, position: 0, created_at: at })
+    const { messages } = await talkOf(await post(d, Q1.code, { start: 'resume' }))
+    expect(messages[0].text).toContain("마지막에 '나중에 담긴 말'라고")
+  })
+
   it('[AC-20.11] 칸이 모두 찼으면 마지막 칸을 묻고 물은 횟수는 세지 않는다', async () => {
     const d = await newStudent()
     for (const s of Q1.slots) await realDraft(d.userId, `${s.label} 말`, { slot_key: s.key })
@@ -448,5 +507,16 @@ describe('남의 것·잠금', () => {
       expect(error.message).not.toContain('저장되지')
     }
     expect(await snapshot(d.userId)).toBe(before)
+  })
+  it('[AC-20.13] 초안이 안 풀리면 fresh도 resume도 아무 줄을 바꾸지 않는다', async () => {
+    const d = await newStudent()
+    await talkAt(d.userId, Q1.code, Date.now() - 9 * DAY)
+    await draft(d.userId, { question_code: Q1.code, slot_key: Q1.slots[0].key })
+    const before = await snapshot(d.userId)
+    for (const start of ['fresh', 'resume']) {
+      const res = await post(d, Q1.code, { start })
+      expect([res.status, (await errorOf(res)).code]).toEqual([503, 'TEXT_UNAVAILABLE'])
+      expect(await snapshot(d.userId), start).toBe(before)
+    }
   })
 })
