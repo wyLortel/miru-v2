@@ -9,6 +9,7 @@ import {
   IdleWatcher,
   isIdleExpired,
   startIdleClock,
+  startIdleClockAfterConsent,
 } from './idle'
 
 const MIN = 60_000
@@ -110,6 +111,27 @@ describe('시계', () => {
 
     startIdleClock(s, Date.now()) // [Google로 시작하기]·동의 성공
     expect(isIdleExpired(s, Date.now())).toBe(false)
+  })
+
+  it('[AC-1.4] 새 판 동의 성공은 끝난 시계를 되살리지 않고 처음 가입 동의만 다시 건다', () => {
+    const left = String(Date.now() - 30 * MIN) // 앞 학생이 새 판 동의 화면에 두고 30분 전에 떠남
+
+    const renew = fakeStorage()
+    renew.setItem(IDLE_KEY, left)
+    startIdleClockAfterConsent('renew', renew, Date.now()) // 다음 사람이 [동의하고 계속하기]
+    expect(isIdleExpired(renew, Date.now())).toBe(true)
+
+    // 살아 있는 시계는 그대로 둔다(동의 화면의 활동이 이미 되돌려 놓았다)
+    const alive = fakeStorage()
+    alive.setItem(IDLE_KEY, String(Date.now() - 2 * MIN))
+    startIdleClockAfterConsent('renew', alive, Date.now())
+    expect(isIdleExpired(alive, Date.now())).toBe(false)
+
+    // 처음 가입 = 방금 Google 로그인한 사람(가입 대기 10분) → 다시 건다
+    const signup = fakeStorage()
+    signup.setItem(IDLE_KEY, left)
+    startIdleClockAfterConsent('signup', signup, Date.now())
+    expect(isIdleExpired(signup, Date.now())).toBe(false)
   })
 
   it('[AC-1.5] 한 탭의 활동이 다른 탭의 경고를 닫는다', () => {

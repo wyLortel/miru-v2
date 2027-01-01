@@ -130,9 +130,13 @@ export class AuthGuard {
 
     const previous = this.state.me
 
-    // 시계가 끝났으면 개인 화면을 만들지 않고 로그아웃한다. /me는 위조 방지 값만 받으려고 불렀다(학생 글 없음, 스펙 09 "정한 것" 4)
-    if (idleExpired && result.status === 'authenticated') {
-      this.signOutIdle(result.me.csrfToken)
+    // 응답을 기다리는 사이에 15분이 지났을 수 있어 한 번 더 본다 — 느린 /me 뒤에 앞 학생 화면을 열지 않게(#114 리뷰 [1])
+    const expired = idleExpired || this.deps.idleExpired()
+
+    // 시계가 끝났으면 개인 화면을 만들지 않고 로그아웃한다. /me는 위조 방지 값만 받으려고 불렀다(학생 글 없음, 스펙 09 "정한 것" 4).
+    // 다른 탭의 자동 로그아웃 알림으로 온 확인이면 알림을 되돌려 보내지 않는다(탭끼리 핑퐁, #114 리뷰 [5])
+    if (expired && result.status === 'authenticated') {
+      this.signOutIdle(result.me.csrfToken, this.state.reason !== 'auto')
       return
     }
 
@@ -140,7 +144,7 @@ export class AuthGuard {
       // 쓰던 중 끊김 = 만료(시계가 끝났으면 자동 로그아웃). 다른 탭 알림으로 비운 뒤라면 그 이유를 잇는다(receive가 남김).
       // 처음부터 로그인 안 한 사람은 시계가 끝나 있어도 SC-01(스펙 09 AC-4.2)
       const reason = previous
-        ? idleExpired
+        ? expired
           ? 'auto'
           : 'expired'
         : this.state.reason === 'logged-out' || this.state.reason === 'auto'
@@ -193,13 +197,13 @@ export class AuthGuard {
   autoLogout = () => {
     const me = this.state.me
     if (!me) return
-    this.signOutIdle(me.csrfToken)
+    this.signOutIdle(me.csrfToken, true)
   }
 
   // 지우기 → 알리기 → 서버에 요청(기다리지 않음) 순서. 응답은 버린다: 늦게 "실패"가 와도 되돌리지 않는다(BR-112)
-  private signOutIdle(csrfToken: string) {
+  private signOutIdle(csrfToken: string, announce: boolean) {
     this.dropAccount('signed-out', 'auto')
-    this.deps.broadcast({ type: 'logout', reason: 'auto' })
+    if (announce) this.deps.broadcast({ type: 'logout', reason: 'auto' })
     void this.deps.postLogout(csrfToken).catch(() => {})
   }
 
@@ -210,6 +214,8 @@ export class AuthGuard {
     this.cancelInflight()
     this.set({ phase: 'logging-out' }) // 누르는 즉시 가림
     const result = await this.deps.postLogout(me.csrfToken)
+    // 기다리는 사이 자동 로그아웃(15분)이 먼저 끝냈으면 늦은 결과로 되돌리지 않는다(#114 리뷰 [4])
+    if (this.state.phase !== 'logging-out') return
 
     // expired = 이미 서버에서 끊긴 접속 → 로그아웃된 것과 같음
     if (result === 'ok' || result === 'expired') {

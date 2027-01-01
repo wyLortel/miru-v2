@@ -481,4 +481,48 @@ describe('15분 자동 로그아웃 (docs/spec/09-idle-logout.md)', () => {
     expect(t.logoutCalls).toEqual([A.csrfToken])
     expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
   })
+
+  it('[AC-4.1] 확인 중에 15분이 지나면 늦게 온 본인 확인으로 개인 화면을 열지 않는다', async () => {
+    const t = setup()
+    const p = t.guard.verify() // 14분 59초 — 아직 안 끝남
+    t.setIdleExpired(true) // /me를 기다리는 사이 15분
+    t.guard.autoLogout() // 감시자가 부름(아직 me 없음)
+    await t.answer(0, authed(A))
+    await p
+
+    expect(t.visible()).toBe(false)
+    expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+    expect(t.logoutCalls).toEqual([A.csrfToken])
+  })
+
+  it('[AC-3.1] 직접 로그아웃 응답 전에 자동 로그아웃되면 늦은 결과로 상태를 되돌리지 않는다', async () => {
+    for (const late of ['failed', 'ok'] as const) {
+      const t = setup()
+      await t.signIn(A)
+      const server = deferred<LogoutResult>()
+      t.holdLogout(server.promise)
+
+      const manual = t.guard.logout() // [로그아웃]을 누르고 응답 대기
+      t.guard.autoLogout() // 그 사이 15분
+      server.resolve(late)
+      await manual
+
+      expect(t.guard.getState()).toEqual({ phase: 'signed-out', me: null, reason: 'auto' })
+      expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+    }
+  })
+
+  it('[AC-3.4] 자동 로그아웃 알림을 받은 탭은 같은 알림을 다시 보내지 않는다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    t.setIdleExpired(true)
+
+    t.guard.receive({ type: 'logout', reason: 'auto' })
+    await t.answer(1, authed(A)) // 보낸 탭의 로그아웃이 서버에 아직 안 닿음
+
+    // 서버에는 한 번 더 알리지만(세션을 끊는 쪽으로 넘어짐), 다른 탭에 알림을 되돌려 보내지 않는다(탭끼리 핑퐁 방지)
+    expect(t.logoutCalls).toEqual([A.csrfToken])
+    expect(t.sent).not.toContainEqual({ type: 'logout', reason: 'auto' })
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=auto')
+  })
 })

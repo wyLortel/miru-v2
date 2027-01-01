@@ -23,7 +23,7 @@ export function LoginScreen() {
     return () => window.removeEventListener('pageshow', onPageShow)
   }, [])
 
-  // 누를 때 15분 시계를 새로 건다 — 로그아웃 응답이 지운 값을 안 걸면 로그인 직후 `/`에서 곧장 자동 로그아웃된다(스펙 09 AC-1.4)
+  // 누를 때 15분 시계를 새로 건다 — 로그아웃한 브라우저의 값은 오래됐거나 지워져 있어 안 걸면 로그인 직후 `/`에서 곧장 자동 로그아웃된다(스펙 09 AC-1.4)
   const start = () => {
     startIdleClockNow()
     setBusy(true)

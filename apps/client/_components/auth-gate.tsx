@@ -25,6 +25,7 @@ import {
 } from '@/lib/auth-guard'
 import { isIdleExpired, IdleWatcher, type IdleStatus } from '@/lib/idle'
 
+import { listenActivity } from './idle-activity'
 import { IdleWarningView } from './idle-warning'
 
 const CHANNEL_NAME = 'miru-auth'
@@ -100,7 +101,6 @@ export function usePrivateQuery<T>(
 }
 
 // OV-01 15분 무활동(스펙 09). 활동을 감시자에 넘기고, 15분이면 가드가 자동 로그아웃한다.
-// 키·클릭·터치 = strong(경고도 닫음), 마우스 움직임·스크롤 = weak(경고 전에만, "정한 것" 3)
 function useIdleWatch(g: AuthGuard) {
   const [status, setStatus] = useState<IdleStatus>({ phase: 'active' })
   const watcher = useRef<IdleWatcher | null>(null)
@@ -113,22 +113,11 @@ function useIdleWatch(g: AuthGuard) {
       onExpire: () => g.autoLogout(),
     })
     watcher.current = w
-    const strong = () => w.activity('strong')
-    const weak = () => w.activity('weak')
-    // capture: 안쪽 화면이 이벤트 전파를 막아도 센다. scroll은 버블링하지 않아 capture로만 window에 온다
-    const opts = { capture: true, passive: true }
-    const events: [string, () => void][] = [
-      ['keydown', strong],
-      ['pointerdown', strong],
-      ['pointermove', weak],
-      ['wheel', weak],
-      ['scroll', weak],
-    ]
-    events.forEach(([name, fn]) => window.addEventListener(name, fn, opts))
+    const unlisten = listenActivity((kind) => w.activity(kind))
     w.start()
     return () => {
       w.stop()
-      events.forEach(([name, fn]) => window.removeEventListener(name, fn, opts))
+      unlisten()
       watcher.current = null
     }
   }, [g])

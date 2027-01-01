@@ -28,6 +28,7 @@
 - [AC-1.2] 경고 전에는 마우스 움직임·스크롤도 시계를 되돌린다
 - [AC-1.3] 값이 없거나 숫자가 아니거나 미래이거나 15분이 지났으면 끝난 시계다
 - [AC-1.4] 끝난 시계는 활동으로 되살아나지 않고 로그인 시작으로만 다시 건다
+- [AC-1.4] 새 판 동의 성공은 끝난 시계를 되살리지 않고 처음 가입 동의만 다시 건다 (리뷰 [2] 뒤)
 - [AC-1.5] 한 탭의 활동이 다른 탭의 경고를 닫는다
 - [AC-2.1] 가짜 시계로 13분에 경고, 15분에 끝난다
 - [AC-2.3] 경고 중 계속하기·키·클릭을 누르면 시계가 처음부터다
@@ -43,29 +44,38 @@
 - [AC-4.1] 열 때 마지막 활동이 15분을 넘었으면 글을 요청하지 않고 로그아웃한다
 - [AC-4.2] 열 때 시계가 끝났고 로그인도 안 돼 있으면 /login으로 보낸다
 - [AC-4.3] 뒤로 가기로 돌아오면 다시 확인하고 15분이 지났으면 로그아웃한다
+- [AC-4.1] 확인 중에 15분이 지나면 늦게 온 본인 확인으로 개인 화면을 열지 않는다 (리뷰 [1] 뒤)
+- [AC-3.1] 직접 로그아웃 응답 전에 자동 로그아웃되면 늦은 결과로 상태를 되돌리지 않는다 (리뷰 [4] 뒤)
+- [AC-3.4] 자동 로그아웃 알림을 받은 탭은 같은 알림을 다시 보내지 않는다 (리뷰 [5] 뒤)
 
 스토리 `_components/idle-warning.stories.tsx` (play 검사 + 캡처)
 
 - [AC-2.1] 경고 창은 제목·설명·남은 시간·계속하기 하나다 (AC-2.5 alertdialog·44px 함께)
 - [AC-2.2] 경고 뒤 화면은 흐리고 누를 수 없다 — 캡처로 본다(inert는 play에서 확인)
 
-시험 밖(코드 읽기): AuthGate의 이벤트 배선(`keydown`·`pointerdown`·`pointermove`·`wheel`·`scroll` → 감시자), `pageshow`·`visibilitychange` → `verify()`(이미 있음), SC-01·SC-02·SC-03에서 `startIdleClock()` 부르는 줄.
+시험 밖(코드 읽기): 이벤트 배선(`_components/idle-activity.ts`의 `keydown`·`pointerdown`·`pointermove`·`wheel`·`scroll` → 감시자), AuthGate 경고 때 `inert`, `pageshow`·`visibilitychange` → `verify()`(이미 있음), SC-01·SC-02·SC-03에서 시계 거는 줄. React 배선을 시험할 틀이 없다(#113 발견 ①과 같음).
 
 ## 단계
 
-1. [ ] 스펙 09 + 계획 — 검증: 우영 결정 4개 반영
-2. [ ] 시험 먼저 → 돌려 빨간 이유 기록 — 검증: 구현이 없어서 실패
-3. [ ] `lib/idle.ts` — 검증: idle.test
-4. [ ] `AuthGuard` 자동 로그아웃·열 때 검사 — 검증: auth-guard.test(새 것 + 옛 것 그대로)
-5. [ ] AuthGate 배선 + 경고 창 보기 + 스토리 — 검증: typecheck, storybook play
-6. [ ] SC-01·SC-02·SC-03 시계 걸기 — 검증: typecheck, 손으로 dev에서 로그인 직후 로그아웃 안 됨(가능하면)
-7. [ ] 전체 검증 → pr-risk → 넣어 본 결함 → 리뷰(opus) → PR
+1. [x] 스펙 09 + 계획 — 검증: 우영 결정 4개 반영
+2. [x] 시험 먼저 → 돌려 빨간 이유 기록 — 검증: 구현이 없어서 실패
+3. [x] `lib/idle.ts` — 검증: idle.test
+4. [x] `AuthGuard` 자동 로그아웃·열 때 검사 — 검증: auth-guard.test(새 것 + 옛 것 그대로)
+5. [x] AuthGate 배선 + 경고 창 보기 + 스토리 — 검증: typecheck, storybook play
+6. [x] SC-01·SC-02·SC-03 시계 걸기 — 검증: typecheck. skip: dev에서 손으로 로그인 직후 확인 — 로컬에 Google 로그인이 없어 못 돌림
+7. [x] 전체 검증 → pr-risk → 넣어 본 결함 → 리뷰(opus) → PR
 
 ## 물을 것
 
 - (정함 2027-01-01 우영) 시계 거는 곳 / 안 기다리는 것은 자동만 / 경고 중 닫는 활동 / 열 때 `/me`만 — 스펙 09 "정한 것".
+- (정함 2027-01-01 우영, 리뷰 뒤) 새 판 동의 성공은 끝난 시계를 되살리지 않고 그 화면의 활동을 센다("정한 것" 1 고침). 로그인 시작 경로가 남은 세션을 끊는 것은 후속 #179.
 
 ## 결정 기록
 
 - 2027-01-01 탭끼리 공유는 BroadcastChannel이 아니라 `localStorage` 숫자를 1초마다 읽는 것으로 — 탭을 다 닫아도 남아야 하는 값(BR-108)이 어차피 `localStorage`에 있어, 같은 값을 읽으면 알림 길이 하나 줄어든다. 자동 로그아웃 자체는 기존 `miru-auth` 채널로 알린다.
 - 2027-01-01 `AuthGuard` 의존성에 `idleExpired`를 더해 기존 auth-guard.test의 `setup()`에도 `idleExpired`(기본 false)를 넣는다 — 기대값은 안 바꾼다. 선택 인자로 두면 실제 화면이 빠뜨려도 조용히 보호가 꺼져서 필수로 했다.
+- 2027-01-01 처음 빨간불(구현 전, `lib/idle.ts` 빈 자리·가드에 `autoLogout` 없음): 14개 실패 — `t.guard.autoLogout is not a function`, `expected '/logged-out' to be '/logged-out?state=auto'`(받은 탭), `expected { phase: 'ready' … } to deeply equal { phase: 'signed-out' … }`(열 때·뒤로 가기), idle 쪽 `expected 'active' to be 'warning'`·`expected '' to be '2분 00초'`·`expected false to be true`. 처음부터 초록이던 [AC-1.2]는 쓴 값·13분 경고까지 보게 고쳐 빨강을 확인(`expected null to be '1798765920000'`). [AC-4.2]는 옛 코드도 `/login`이라 초록 — 시계가 끝나도 처음 온 사람을 "자동 로그아웃"이라 하지 않는지 지키는 회귀 시험으로 둔다.
+- 2027-01-01 스토리 play(OV-01 두 개)는 부품을 먼저 쓰고 붙였다 — 문구·흐림은 harness:screen 캡처로도 봤다.
+- 2027-01-01 넣어 본 결함 7개 모두 빨강(커밋 3f990ba): verify가 시계 안 봄→[AC-4.1]·[AC-4.3], 끝난 시계 되살림→[AC-1.4], 경고 중 weak 허용→[AC-2.4], 알리지 않음→[AC-3.1]·[AC-4.1], 받은 탭 auto 잊음→[AC-3.4], 미래 값 허용→[AC-1.3], 응답 기다림→[AC-3.1]·[AC-3.2]·[AC-3.3]. 되돌림.
+- 2027-01-01 화면 검사(OV-01 스토리 iframe, 커밋 3f990ba 뒤): 310·375·310-font120 ✓. 1280 ✗는 뒤에 깔린 공통 껍데기 로고·푸터 44px 미만(#110 ⑤·#113 ②와 같음, #104 것). 캡처 08-05와 나란히: 배치·문구·흐림 같음. 아이콘 칸 모서리 12px(시안 14px, 토큰에 14 없음).
+- 2027-01-01 invariant-reviewer(Opus 5.5): 상 2·중 1·하 5. 고침(시험 먼저, 빨간 이유): [1] `/me` 기다리는 사이 15분 → 응답 뒤 시계를 한 번 더 봄(`expected true to be false`). [2] 새 판 동의가 끝난 시계를 되살림 → 우영 결정으로 처음 가입만 다시 걸고 새 판 화면은 활동만 셈(`startIdleClockAfterConsent is not a function`). [4] 직접 로그아웃 기다리는 중 자동 로그아웃 뒤 늦은 결과가 되돌림 → `await` 뒤 phase 확인(`expected { phase: 'logout-failed' … }`). [5] 탭끼리 알림 핑퐁 → 받은 알림으로 시작한 확인은 다시 알리지 않음(`not to deep equally contain { type: 'logout', reason: 'auto' }`). [6] 204 로그아웃에는 Clear-Site-Data가 없다 → 주석·스펙 이유 글 고침(결론 같음). [7] 이 기록. 남김: [3] 로그인 시작 경로가 남은 세션을 안 끊음 → 서버 변경이라 후속 #179(우영). [8] React 배선 시험 틀 없음(#113 발견 ①).

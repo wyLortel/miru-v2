@@ -51,16 +51,29 @@ function write(storage: IdleStorage, now: number) {
   }
 }
 
-// 시계를 새로 거는 곳: 로그인 시작 버튼, SC-03 동의 성공(스펙 09 AC-1.4·"정한 것" 1).
-// 로그아웃 응답의 Clear-Site-Data가 값을 지우므로, 안 걸면 로그인 직후 `/`에서 곧장 로그아웃된다
+// 시계를 새로 거는 곳: 로그인 시작 버튼, SC-03 처음 가입 동의 성공(스펙 09 AC-1.4·"정한 것" 1).
+// 로그아웃한 브라우저의 값은 오래됐거나(204 로그아웃) 401의 Clear-Site-Data로 지워져 있어,
+// 안 걸면 로그인 직후 `/`에서 곧장 로그아웃된다. 게스트 창은 처음부터 값이 없다
 export function startIdleClock(storage: IdleStorage, now: number) {
   write(storage, now)
 }
 
-// 브라우저에서 부르는 편의 함수(SC-01·SC-02·SC-03)
+// 브라우저에서 부르는 편의 함수(SC-01·SC-02)
 export function startIdleClockNow() {
   if (typeof localStorage === 'undefined') return
   startIdleClock(localStorage, Date.now())
+}
+
+// SC-03 동의 성공 뒤(스펙 09 "정한 것" 1, 2027-01-01 리뷰 뒤 우영).
+// signup: 방금 Google 로그인한 사람(가입 대기는 10분뿐) → 다시 건다.
+// renew: 이미 있던 세션이다. 앞 학생이 새 판 동의 화면에 두고 떠났을 수 있어 끝난 시계는 되살리지 않는다 —
+// 읽는 학생은 그 화면의 활동(useIdleActivity)이 시계를 살려 둔다
+export function startIdleClockAfterConsent(
+  mode: 'signup' | 'renew',
+  storage: IdleStorage,
+  now: number,
+) {
+  if (mode === 'signup') startIdleClock(storage, now)
 }
 
 // AC-2.5: "1분 52초". 0초 전에는 올림 — 창이 떠 있는데 "0분 00초"로 보이지 않게
