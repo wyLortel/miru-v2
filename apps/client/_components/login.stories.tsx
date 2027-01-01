@@ -30,10 +30,9 @@ export const Default = meta.story({
     await expect(start.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
     await expect(c.queryAllByRole('button')).toHaveLength(0)
     // AC-1.2
-    await expect(
-      c.getByText('학교 PC라면 게스트 창에서 열어 주세요.', { exact: false }),
-    ).toBeVisible()
-    await expect(c.getByText('비밀번호는 만들지 않아요. Google 계정으로만 들어와요.')).toBeVisible()
+    await expect(c.getByText('학교 PC라면 게스트 창에서 열어 주세요.')).toBeVisible()
+    // 둘째 줄은 뺐다(스펙 08 "정한 것" 5)
+    await expect(c.queryByText(/비밀번호는 만들지 않아요/)).toBeNull()
     // 그림은 장식
     await expect(canvasElement.querySelector('img')).toHaveAttribute('alt', '')
     await expect(c.queryByRole('alert')).toBeNull()

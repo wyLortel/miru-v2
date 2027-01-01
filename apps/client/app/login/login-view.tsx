@@ -87,11 +87,8 @@ export function LoginView({
       {/* D-015 공용 PC 안내 — 늘 보인다(AC-1.2). 경고가 아니라 안내라 role 없음 */}
       <Alert variant="neutral" role={undefined} className="mt-5">
         <Lock aria-hidden="true" />
-        <div>
-          학교 PC라면 게스트 창에서 열어 주세요.
-          <br />
-          <span className="text-fg-3">비밀번호는 만들지 않아요. Google 계정으로만 들어와요.</span>
-        </div>
+        {/* 시안의 둘째 줄 "비밀번호는 만들지 않아요…"는 뺐다(스펙 08 "정한 것" 5, 우영) */}
+        <div>학교 PC라면 게스트 창에서 열어 주세요.</div>
       </Alert>
     </Solo>
   )
