@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #125 · turnPolicy 순수 함수 — 칸 닫기·턴 종류·연속 질문 상한·단계
+
+- 한 것: `src/turnPolicy/` — `limits`(칸 닫기), `turnKind`(`allowedTurnKinds` 허용 → `classifyTurn` 판정 → `settleTurn` 어기면 코드가 바꿈), `counters`, `phase`, `wrapupSuggest`, `progressSignal`, 숫자는 `devices.ts` 한 곳. 스펙 16. 부르는 차례는 `decideLimits` → `classifyTurn` → `settleTurn` → `nextCounters`.
+- 상태: PR (feat/125-turn-policy → dev). 검증·리뷰 결과는 PR 본문.
+- 다음: #123(한 턴 진행)·#126(넘기기)·#139(글 붙이기)가 이 함수를 부른다. `lastKind`에는 늦음 안내(`delay`)를 건너뛴 바로 앞 턴을 넘긴다.
+- 발견: ① **옮긴 문장을 구별할 자료가 DB에 없다** — 단계 계산(BR-416)은 "학생이 옮긴 문장"을 빼야 하는데 옮기기(#127)는 `slot_drafts.slot_key`만 바꾼다. 칸을 하나 더하거나 다른 방법이 필요하다(#123·#127). ② [넘길게요] 뒤 코드가 내는 준비된 물음은 질문 3번 뒤에도 나갈 수 있어 4번째 질문이 된다 — 원본이 정하지 않음(#126). ③ 중간 정리(D-056)가 나가는 때를 맡은 이슈가 "할 일"에 없다 — #139에서 함께 할지.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
 
 - 한 것: `src/catalog/` — `types.ts`(모양), `questions.v1.ts`(07 2장 표 36문항 + 유형별 기본 칸·공통 물음, 판 1), `catalog.ts`(`buildCatalog`·`getQuestion(code, version?)`·`listQuestions`·`canStartNew`·`preparedQuestions`). 칸 키 과거형 `trigger·action·reason·meaning` / 미래형 `future_scene·now_doing·criteria·ahead`(우영). 준비된 물음 = 유형별 공통(과거형은 원본 문장, 미래형 8문장 Claude 초안) + 앞일·다른 뜻 칸 13곳 전용(Claude 초안, 우영). 첫 물음은 시안 `questions.js`의 `first`. v1 전체 스냅샷. 스펙 13.
