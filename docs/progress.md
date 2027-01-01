@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
+
+- 한 것: `src/catalog/` — `types.ts`(모양), `questions.v1.ts`(07 2장 표 36문항 + 유형별 기본 칸·공통 물음, 판 1), `catalog.ts`(`buildCatalog`·`getQuestion(code, version?)`·`listQuestions`·`canStartNew`·`preparedQuestions`). 칸 키 과거형 `trigger·action·reason·meaning` / 미래형 `future_scene·now_doing·criteria·ahead`(우영). 준비된 물음 = 유형별 공통(과거형은 원본 문장, 미래형 8문장 Claude 초안) + 앞일·다른 뜻 칸 13곳 전용(Claude 초안, 우영). 첫 물음은 시안 `questions.js`의 `first`. v1 전체 스냅샷. 스펙 13.
+- 상태: PR (feat/117-question-catalog → dev), 🟡. 검증 전부 통과(백엔드 174·화면 98, harness:check). invariant-reviewer(Sonnet 5.6) 중 2·하 4 모두 고침(자료 36/36 원본과 일치 확인).
+- 다음: 우영 확인(꾸러미 — Claude 초안 물음 문장). 합쳐지면 #157에서 #117 체크.
+- 발견: ① `/tmp/pnpm-shim` 또 씀(일곱 번째) — `/miru-reflect`에서 훅·스크립트를 `corepack pnpm`으로. ② `graph_scene`(숨은 문항)·L4 `guide`·준비된 보기 물음(D-056)·판끼리 칸 키 검사(`removedSlots`)는 아직 없다 — 각 이슈(그래프·M5·대화 엔진·v2)에서. ③ 시험 스냅샷은 `vitest -u`로 바로 고쳐질 수 있다 — v1을 고쳐 통과시키지 않는다는 규칙을 기계로 막으려면 harness:check에 "배포한 판 파일·스냅샷은 바뀌면 실패"를 더할지.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #116 · SC-13 내 계정 · SC-14 탈퇴 확인 · 동의서 보기(/account/consent)
 
 - 한 것: `/account`(동의 읽기 줄 + [모든 기기에서 로그아웃] + [탈퇴와 전체 삭제]), `/account/consent`(SC-03 본문 보기 모양, 돌아가기 하나), `/account/delete`("탈퇴" 입력 → DELETE /api/v2/me). 가드에 `logoutAll`·`withdrawn`·`allowOutdatedConsent`·`canShow`(그릴 때 판도 봄). 탈퇴 흐름은 `lib/account.ts` `submitWithdraw`. 스펙 12, 스펙 10 AC-10.5 화면 쪽 고침(401 = 만료, 우영).
