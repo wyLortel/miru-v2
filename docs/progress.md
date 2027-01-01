@@ -19,6 +19,13 @@
 - 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가르고, 옛 판 동의는 409가 아니라 **403** `CONSENT_NEEDED`로 준다. #128은 월 한도(`total_month`)면 "다음 달 1일"로 안내한다. #139는 `callAI`에 `assertEligible`을 더한다.
 - 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다. ⑦ `server-skeleton.test.ts` `[AC-5.2]`가 가끔 우연히 실패한다: 로그에 `abc`(주소의 쿼리)가 없는지 보는데 무작위 16진수 요청 번호에 `abc`가 나올 수 있다(약 140번에 한 번, PR #188 CI에서 실제로 남). 16진수에 없는 글자(예 `zzq`)로 바꾸면 된다 — #105의 시험이라 손대지 않음.
 - 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
+
+- 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.
+- 상태: PR (feat/121-about-ask → dev), 🔴. dev(#118·#125)를 합친 뒤 검증 전부 통과(백엔드 349·화면 109·스토리 55, harness:check). harness:screen 310·375·310-font120 ✓, 1280은 셸 7개만 ✗(#104). invariant-reviewer(Opus 5.6) 중 3·하 2, screen-evaluator(Sonnet 5.6) 중 1·하 3 모두 고침. 앞 학생 세션이 남는 뿌리는 #179. 우영 결정 2027-01-01: 꾸러미 1~5 모두 추천대로.
+- 다음: 우영 확인(이해 확인 3문제). #179에서 남은 세션을 끊는다. 합쳐지면 #157에서 #121 체크. 문의 메일을 정하면 `CONTACT_EMAIL` 한 줄 + 스펙 01 AC-2.2(푸터 링크)·`/ask` 공개 여부를 함께.
+- 발견: ① 손글씨 서브셋(`miru-hand-subset.woff2`·`hw-glyphs.txt`)은 병렬 PR이 함께 고치면 충돌한다 — `hw-text.txt`를 합친 뒤 스크립트를 다시 돌릴 것. ② 이 컴퓨터의 python3는 fonttools가 x86이라 안 돌아 venv로 만들었다. ③ `harness:screen`은 전체 캡처라 `loading="lazy"` 그림이 빈 자리로 찍힌다. 또 움직임 줄이기로만 찍어 그려지는 선의 결함을 못 본다. ④ 1280 껍데기 44px 미만 7개(#104, 다섯 번째). ⑤ 가짜 fetch로 가드 배선을 보는 법은 `about.stories.tsx` Wired…를 본뜨면 된다(#113·#114·#116 발견의 답). 단 `meta.story(…)`를 도우미 함수 안에서 만들면 Storybook이 세지 않아 조용히 안 돈다 — 시험 개수를 볼 것. ⑥ 스토리 시험은 `pnpm test`·CI(unit만)에 들어 있지 않다 — 공개 화면의 로그아웃 배선을 지키는 시험이 CI에서 안 돈다. 넣을지 `/miru-reflect`에서.
+- 물을 것: 없음(꾸러미 1~5 정함).
 
 ## 2027-01-01 · #125 · turnPolicy 순수 함수 — 칸 닫기·턴 종류·연속 질문 상한·단계
 

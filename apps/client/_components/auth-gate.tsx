@@ -25,6 +25,7 @@ import {
   redirectTarget,
 } from '@/lib/auth-guard'
 import { isIdleExpired, IdleWatcher, type IdleStatus } from '@/lib/idle'
+import { coversPublic, publicRedirect, viewerOf, type Viewer } from '@/lib/public-view'
 
 import { listenActivity } from './idle-activity'
 import { IdleWarningView } from './idle-warning'
@@ -115,11 +116,14 @@ export function usePrivateQuery<T>(
 }
 
 // OV-01 15분 무활동(스펙 09). 활동을 감시자에 넘기고, 15분이면 가드가 자동 로그아웃한다.
-function useIdleWatch(g: AuthGuard) {
+// enabled: 로그인 전에도 여는 화면(PublicGate)은 로그인한 동안만 본다 — 손님의 시계는 늘 끝나 있어,
+// 미리 켜 두면 감시자가 한 번 끝나고 멈춰 나중에 로그인해도 돌지 않는다(스펙 15 AC-15.6)
+function useIdleWatch(g: AuthGuard, enabled = true) {
   const [status, setStatus] = useState<IdleStatus>({ phase: 'active' })
   const watcher = useRef<IdleWatcher | null>(null)
 
   useEffect(() => {
+    if (!enabled) return
     const w = new IdleWatcher({
       storage: localStorage,
       now: Date.now,
@@ -133,15 +137,17 @@ function useIdleWatch(g: AuthGuard) {
       w.stop()
       unlisten()
       watcher.current = null
+      // 다음에 다시 켤 때 옛 경고가 남지 않게
+      setStatus({ phase: 'active' })
     }
-  }, [g])
+  }, [g, enabled])
 
   return { status, keepGoing: () => watcher.current?.activity('strong') }
 }
 
 // 로그인이 확인될 때까지 개인 화면을 가림
 // 탭이 숨겨지거나 페이지를 떠날 때도 가리고, 돌아오면 가린 채로 다시 확인
-// allowOutdatedConsent: 동의서 판이 옛것인 학생도 여는 화면(SC-14 탈퇴 확인만 — 스펙 06 정한 것 2, 스펙 12 AC-12.6).
+// allowOutdatedConsent: 동의서 판이 옛것인 학생도 여는 화면(AuthGate 중에는 SC-14 탈퇴 확인만 — 스펙 06 정한 것 2, 스펙 12 AC-12.6).
 // 가드는 탭마다 하나라 화면이 붙을 때마다 확인 전에 정한다(다른 화면은 false로 되돌린다)
 export function AuthGate({
   children,
@@ -218,6 +224,79 @@ export function AuthGate({
           </AuthContext.Provider>
         </div>
       )}
+      <IdleWarningView
+        open={warning}
+        remainingMs={idle.status.phase === 'warning' ? idle.status.remainingMs : 0}
+        onContinue={idle.keepGoing}
+      />
+    </>
+  )
+}
+
+const RECHECK_MS = 1_000
+
+// 로그인 전에도 여는 화면의 문(SC-15, 스펙 15). 학생 글이 없는 화면에만 쓴다 —
+// 확인하는 동안에도 글을 가리지 않고, 로그인하지 않은 사람을 내보내지 않는다.
+export function PublicGate({
+  children,
+}: {
+  children: (view: { viewer: Viewer; logout: () => void }) => ReactNode
+}) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const g = getGuard(queryClient)
+  const state = useSyncExternalStore(g.subscribe, g.getState, () => INITIAL_STATE)
+  const sawMember = useRef(false)
+  const idle = useIdleWatch(g, state.me !== null)
+
+  useEffect(() => {
+    // 옛 판 학생도 로그인한 사람으로 본다([로그아웃]이 있어야 한다). 다른 화면으로 가면 그 화면의 AuthGate가 다시 끈다
+    g.allowOutdatedConsent(true)
+    void g.verify()
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void g.verify()
+    }
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void g.verify()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [g])
+
+  useEffect(() => {
+    if (state.me) sawMember.current = true
+    const to = publicRedirect(g.getState(), sawMember.current)
+    if (to) router.replace(to)
+  }, [state, router, g])
+
+  // 앞 학생의 세션을 15분 시계로 끊었는데 요청이 실패했을 수 있다(응답은 기다리지 않는다, 스펙 09 AC-3.2).
+  // 다른 화면은 SC-02가 /me를 다시 보지만 여기는 머무르므로 한 번 더 확인한다 — 살아 있으면 가드가 다시 끊는다.
+  // 그래도 남는 틈(서버가 계속 실패)은 #179(로그인 시작 때 남은 세션 끊기)가 막는다
+  const rechecked = useRef(false)
+  useEffect(() => {
+    if (state.phase !== 'signed-out' || state.reason !== 'auto') return
+    if (sawMember.current || rechecked.current) return
+    const timer = setTimeout(() => {
+      rechecked.current = true
+      void g.verify()
+    }, RECHECK_MS)
+    return () => clearTimeout(timer)
+  }, [state, g])
+
+  const covered = coversPublic(state)
+  const warning = state.me !== null && !covered && idle.status.phase === 'warning'
+
+  return (
+    <>
+      {covered && <GateMessage phase={state.phase} guard={g} />}
+      {/* contents: 헤더 sticky와 본문 늘이기가 body 기준 그대로이게(감싸는 상자를 만들지 않음) */}
+      <div hidden={covered} inert={covered || warning} className={covered ? undefined : 'contents'}>
+        {children({ viewer: viewerOf(state), logout: g.logout })}
+      </div>
       <IdleWarningView
         open={warning}
         remainingMs={idle.status.phase === 'warning' ? idle.status.remainingMs : 0}

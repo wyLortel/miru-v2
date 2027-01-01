@@ -85,7 +85,7 @@ export class AuthGuard {
   // 확인 요청마다 새 번호. 화면에서만 쓰는 번호이며 세션 번호와 무관
   private requestNo = 0
   private inflight: AbortController | null = null
-  // 옛 판 동의 학생도 열어 주는 화면인가(SC-14만, 스펙 06 정한 것 2·스펙 12 AC-12.6). 화면이 붙을 때마다 정한다
+  // 옛 판 동의 학생도 열어 주는 화면인가(SC-14와 공개 안내 SC-15, 스펙 06 정한 것 2·스펙 12 AC-12.6). 화면이 붙을 때마다 정한다
   private allowOutdated = false
   // 마지막으로 누른 로그아웃 종류 — 실패 가림의 [다시 시도]가 같은 것을 다시 보낸다(스펙 12 AC-12.3)
   private logoutScope: 'this' | 'all' = 'this'
@@ -196,7 +196,9 @@ export class AuthGuard {
       return
     }
 
-    this.set({ phase: 'ready' })
+    // 세션은 같아도 동의서 판은 바뀌었을 수 있다(다른 탭에서 동의) → me를 새 답으로 바꾼다.
+    // 옛 판이 남으면 canShow가 계속 막아 '/'가 확인 중에서 멈춘다(#121 리뷰 [1])
+    this.set({ phase: 'ready', me: result.me })
   }
 
   // 페이지를 떠나거나 탭이 숨겨질 때: 바로 가림 (입력은 유지, 돌아오면 다시 확인)
