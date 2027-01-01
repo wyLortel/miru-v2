@@ -3,6 +3,8 @@
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { startIdleClockNow } from '@/lib/idle'
+
 import { LoginView } from './login-view'
 
 // 정적 내보내기(D-070-2)에서는 요청 때만 아는 주소 쿼리를 서버에서 읽을 수 없다 → 브라우저에서 읽는다.
@@ -21,5 +23,10 @@ export function LoginScreen() {
     return () => window.removeEventListener('pageshow', onPageShow)
   }, [])
 
-  return <LoginView code={code} busy={busy} onStart={() => setBusy(true)} />
+  // 누를 때 15분 시계를 새로 건다 — 로그아웃한 브라우저의 값은 오래됐거나 지워져 있어 안 걸면 로그인 직후 `/`에서 곧장 자동 로그아웃된다(스펙 09 AC-1.4)
+  const start = () => {
+    startIdleClockNow()
+    setBusy(true)
+  }
+  return <LoginView code={code} busy={busy} onStart={start} />
 }

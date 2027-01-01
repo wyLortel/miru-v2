@@ -29,11 +29,12 @@ export type GuardState = {
   // 마지막으로 확인된 접속. null이면 개인 화면을 아예 그리지 않음
   // 값이 바뀌면(다른 접속) 화면을 새로 만들어 이전 입력을 버림
   me: Me | null
-  // signed-out일 때 이유: 사용 중 만료 / 직접 로그아웃 / 처음부터 로그인 안 됨
-  reason: 'expired' | 'logged-out' | 'none'
+  // signed-out일 때 이유: 사용 중 만료 / 직접 로그아웃 / 15분 무활동 자동 로그아웃(스펙 09) / 처음부터 로그인 안 됨
+  reason: 'expired' | 'logged-out' | 'auto' | 'none'
 }
 
-export type AuthMessage = { type: 'logout' } | { type: 'session-changed' }
+// reason 'auto' = 15분 자동 로그아웃 — 받은 탭도 SC-02 자동 문구로(스펙 09 AC-3.4)
+export type AuthMessage = { type: 'logout'; reason?: 'auto' } | { type: 'session-changed' }
 
 export type GuardDeps = {
   fetchMe: (signal: AbortSignal) => Promise<MeResult>
@@ -42,6 +43,9 @@ export type GuardDeps = {
   broadcast: (message: AuthMessage) => void
   // 이전 계정의 임시 데이터 지우기 + 진행 중인 요청 취소 (React Query 캐시 등)
   resetData: () => void
+  // 15분 무활동 시계가 끝났나(localStorage `miru.lastActive`, lib/idle.ts). 열 때·돌아올 때 개인 화면보다 먼저 본다(스펙 09 AC-4.1).
+  // 선택 인자로 두지 않는다 — 빠뜨리면 조용히 보호가 꺼진다
+  idleExpired: () => boolean
 }
 
 // AuthGate가 어디로 보낼지. 그리기 때 잡아 둔 값이 아니라 가드의 지금 상태로 정한다 —
@@ -51,6 +55,7 @@ export function redirectTarget(state: GuardState): string | null {
   // 로그아웃·쓰던 중 만료는 SC-02(09 SC-02·OV-03, 스펙 08 AC-5.1·5.2). 처음부터 로그인 안 한 사람만 SC-01
   if (state.phase === 'signed-out') {
     if (state.reason === 'expired') return '/logged-out?state=expired'
+    if (state.reason === 'auto') return '/logged-out?state=auto'
     if (state.reason === 'logged-out') return '/logged-out'
     return '/login'
   }
@@ -101,6 +106,8 @@ export class AuthGuard {
   verify = async () => {
     if (this.state.phase === 'logging-out') return
 
+    // 15분 시계를 /me보다 먼저 읽는다 — 처음 열 때·뒤로 가기 복원·탭 복귀 모두 여기를 지난다(스펙 09 AC-4.1·4.3)
+    const idleExpired = this.deps.idleExpired()
     this.cancelInflight()
     const no = this.requestNo
     const controller = new AbortController()
@@ -123,12 +130,25 @@ export class AuthGuard {
 
     const previous = this.state.me
 
+    // 응답을 기다리는 사이에 15분이 지났을 수 있어 한 번 더 본다 — 느린 /me 뒤에 앞 학생 화면을 열지 않게(#114 리뷰 [1])
+    const expired = idleExpired || this.deps.idleExpired()
+
+    // 시계가 끝났으면 개인 화면을 만들지 않고 로그아웃한다. /me는 위조 방지 값만 받으려고 불렀다(학생 글 없음, 스펙 09 "정한 것" 4).
+    // 다른 탭의 자동 로그아웃 알림으로 온 확인이면 알림을 되돌려 보내지 않는다(탭끼리 핑퐁, #114 리뷰 [5])
+    if (expired && result.status === 'authenticated') {
+      this.signOutIdle(result.me.csrfToken, this.state.reason !== 'auto')
+      return
+    }
+
     if (result.status === 'unauthenticated') {
-      // 쓰던 중 끊김 = 만료. 다른 탭 로그아웃 알림으로 비운 뒤라면 로그아웃(receive가 남긴 이유)
+      // 쓰던 중 끊김 = 만료(시계가 끝났으면 자동 로그아웃). 다른 탭 알림으로 비운 뒤라면 그 이유를 잇는다(receive가 남김).
+      // 처음부터 로그인 안 한 사람은 시계가 끝나 있어도 SC-01(스펙 09 AC-4.2)
       const reason = previous
-        ? 'expired'
-        : this.state.reason === 'logged-out'
-          ? 'logged-out'
+        ? expired
+          ? 'auto'
+          : 'expired'
+        : this.state.reason === 'logged-out' || this.state.reason === 'auto'
+          ? this.state.reason
           : 'none'
       this.dropAccount('signed-out', reason)
       if (previous) this.deps.broadcast({ type: 'logout' })
@@ -165,10 +185,26 @@ export class AuthGuard {
   receive = (message: AuthMessage) => {
     if (message.type === 'logout') {
       // 다른 탭에서 로그아웃 → 이 탭의 입력·데이터도 즉시 버리고 다시 확인
-      // 행선지를 기억해 둔다: 확인 결과가 401이면 이 탭도 SC-02로(스펙 08 AC-5.4, D-015 안내를 어느 탭에서든)
-      this.dropAccount('checking', 'logged-out')
+      // 행선지를 기억해 둔다: 확인 결과가 401이면 이 탭도 SC-02로(스펙 08 AC-5.4, D-015 안내를 어느 탭에서든).
+      // 자동 로그아웃이면 자동 문구로(스펙 09 AC-3.4)
+      this.dropAccount('checking', message.reason === 'auto' ? 'auto' : 'logged-out')
     }
     void this.verify()
+  }
+
+  // 15분 무활동(스펙 09 AC-3.1). 직접 로그아웃과 달리 서버 응답을 기다리지 않는다(AC-3.2) —
+  // 자리를 뜬 사람은 실패 화면을 볼 수 없다. 서버가 못 끊으면 [모든 기기 로그아웃]·서버 유휴 2시간이 뒷그물(D-041)
+  autoLogout = () => {
+    const me = this.state.me
+    if (!me) return
+    this.signOutIdle(me.csrfToken, true)
+  }
+
+  // 지우기 → 알리기 → 서버에 요청(기다리지 않음) 순서. 응답은 버린다: 늦게 "실패"가 와도 되돌리지 않는다(BR-112)
+  private signOutIdle(csrfToken: string, announce: boolean) {
+    this.dropAccount('signed-out', 'auto')
+    if (announce) this.deps.broadcast({ type: 'logout', reason: 'auto' })
+    void this.deps.postLogout(csrfToken).catch(() => {})
   }
 
   logout = async () => {
@@ -178,6 +214,8 @@ export class AuthGuard {
     this.cancelInflight()
     this.set({ phase: 'logging-out' }) // 누르는 즉시 가림
     const result = await this.deps.postLogout(me.csrfToken)
+    // 기다리는 사이 자동 로그아웃(15분)이 먼저 끝냈으면 늦은 결과로 되돌리지 않는다(#114 리뷰 [4])
+    if (this.state.phase !== 'logging-out') return
 
     // expired = 이미 서버에서 끊긴 접속 → 로그아웃된 것과 같음
     if (result === 'ok' || result === 'expired') {

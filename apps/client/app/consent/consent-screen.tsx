@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { broadcastLogout } from '@/_components/auth-gate'
+import { useIdleActivity } from '@/_components/idle-activity'
 import { apiWrite } from '@/lib/api'
 import type { Me, MeResult } from '@/lib/auth-guard'
 import {
@@ -14,6 +15,7 @@ import {
   type ConsentDeps,
   type ConsentScreen as Screen,
 } from '@/lib/consent'
+import { startIdleClockAfterConsent } from '@/lib/idle'
 
 import { ConsentView } from './consent-view'
 
@@ -55,6 +57,9 @@ export function ConsentScreen() {
     if (screen.kind === 'go') router.replace(screen.to)
   }, [screen, router])
 
+  // 새 판은 세션이 있는 화면 — 약관을 읽는 활동이 15분 시계를 살려 둔다(스펙 09 AC-1.2·1.4)
+  useIdleActivity(screen.kind === 'form' && screen.form.mode === 'renew')
+
   if (screen.kind !== 'form') {
     return (
       <div
@@ -89,6 +94,11 @@ export function ConsentScreen() {
     setError(null)
     const outcome = await action(form, deps)
     if (outcome.kind === 'go') {
+      // 동의 성공('/'로): 처음 가입은 15분 시계를 새로 걸고, 새 판은 끝난 시계를 되살리지 않는다(스펙 09 "정한 것" 1) —
+      // 앞 학생이 새 판 동의 화면에 두고 간 세션을 다음 사람이 [동의] 한 번으로 열지 않게(#114 리뷰 [2])
+      if (action === agree && outcome.to === '/') {
+        startIdleClockAfterConsent(form.mode, localStorage, Date.now())
+      }
       router.replace(outcome.to)
       return // 떠나는 중에는 버튼을 다시 열지 않는다
     }

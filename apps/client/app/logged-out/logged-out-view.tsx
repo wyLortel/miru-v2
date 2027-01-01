@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { GOOGLE_LOGOUT_URL, loggedOutCopy } from '@/lib/logged-out'
 import { GOOGLE_LOGIN_PATH } from '@/lib/login'
+import { startIdleClockNow } from '@/lib/idle'
 
 // SC-02 로그아웃 완료 그리기 부품 — docs/spec/08-login-logout-screens.md, 시안 docs/design/app/sc02.html.
 // 약속 화면: 손그림 없음(키트 4-1). "가렸다"고만 말한다 — 복사해 둔 글까지 지웠다고 하지 않는다(09 SC-02).
@@ -48,7 +49,8 @@ export function LoggedOutView({ state }: { state: string | null }) {
       <div className="mt-6 flex flex-col items-stretch gap-2">
         {copy.relogin && (
           <Button asChild size="lg" className="w-full gap-2.5">
-            <a href={GOOGLE_LOGIN_PATH}>
+            {/* 시계를 새로 건다 — 안 걸면 로그인 직후 `/`에서 곧장 자동 로그아웃된다(스펙 09 AC-1.4) */}
+            <a href={GOOGLE_LOGIN_PATH} onClick={startIdleClockNow}>
               <GoogleMark />
               Google로 다시 로그인
             </a>
