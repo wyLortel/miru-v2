@@ -31,6 +31,11 @@
   letter-spacing: -0.03em;
 }
 
+/* 시안 app.css의 제목 줄높이. 구역별 값이 이기도록 우선순위 0 */
+:where(.lp h1, .lp h2, .lp h3) {
+  line-height: var(--lh-tight);
+}
+
 /* ---------- 작은 라벨 · 제목 · 리드 ---------- */
 .lp-label {
   display: flex;
@@ -94,8 +99,8 @@
   margin-top: var(--sp-8);
 }
 .lp-note svg {
-  width: 18px;
-  height: 18px;
+  width: 1rem;
+  height: 1rem;
   flex: none;
   color: var(--c-primary-600);
   margin-top: 3px;
@@ -164,8 +169,8 @@
 }
 /* 손그림 선이 화면에 들어올 때 한 번만 그려짐 — JS가 .lp.lp-anim을 붙인 때만(움직임 줄이기·JS 없음이면 처음부터 다 그려짐) */
 .lp.lp-anim .lp-draw > svg:not(.lp-star) path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+  stroke-dasharray: var(--lp-dash, 1);
+  stroke-dashoffset: var(--lp-dash, 1);
 }
 .lp.lp-anim .lp-draw > .lp-star {
   opacity: 0;
@@ -177,7 +182,13 @@
   animation: lp-pop 0.3s var(--ease-out) 0.75s forwards;
 }
 @keyframes lp-draw {
+  99.9% {
+    stroke-dasharray: var(--lp-dash, 1);
+    stroke-dashoffset: 0;
+  }
+  /* 다 그리면 점선을 푼다 — 창 크기가 바뀌어도 선 끝이 비지 않게 */
   to {
+    stroke-dasharray: none;
     stroke-dashoffset: 0;
   }
 }

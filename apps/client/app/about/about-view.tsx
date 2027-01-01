@@ -336,6 +336,16 @@ function StartButton({ viewer }: { viewer: Viewer }) {
   )
 }
 
+// 선 굵기를 고정한(non-scaling-stroke) SVG는 점선 길이를 늘어난 화면 크기로 잰다 → 늘어난 배율만큼 길게 잡는다.
+// 1.2는 손글씨 글꼴이 늦게 와서 낱말 폭이 조금 바뀌는 몫
+function dashLength(mark: HTMLElement) {
+  const svg = mark.querySelector<SVGSVGElement>('svg:not(.lp-star)')
+  if (!svg) return 1
+  const box = svg.getBoundingClientRect()
+  const { width, height } = svg.viewBox.baseVal
+  return Math.max(1, box.width / width, box.height / height) * 1.2
+}
+
 // 동그라미·밑줄이 화면에 들어올 때 한 번만 그려진다(AC-15.9).
 // 숨기는 class는 여기서만 붙인다 → JS가 없거나 움직임 줄이기면 처음부터 다 그려진 채 보인다
 function useDrawOnce() {
@@ -354,8 +364,10 @@ function useDrawOnce() {
       },
       { rootMargin: '0px 0px -12% 0px' },
     )
+    const marks = el.querySelectorAll<HTMLElement>('.lp-draw')
+    marks.forEach((m) => m.style.setProperty('--lp-dash', String(dashLength(m))))
     el.classList.add('lp-anim')
-    el.querySelectorAll('.lp-draw').forEach((m) => io.observe(m))
+    marks.forEach((m) => io.observe(m))
     return () => io.disconnect()
   }, [])
   return root

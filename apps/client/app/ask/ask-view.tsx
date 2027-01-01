@@ -23,7 +23,7 @@ export function AskView({ email }: { email: string | null }) {
           aria-labelledby="ask-mail"
           className="mt-5 rounded-card border border-line bg-background p-6 shadow-card max-md:p-4"
         >
-          <h2 id="ask-mail" className="mb-1.5 text-fs-18 font-bold text-fg">
+          <h2 id="ask-mail" className="mb-1.5 text-fs-18 leading-(--lh-tight) font-bold text-fg">
             메일로 문의하기
           </h2>
           <p className="text-fs-16 text-fg-2">
@@ -53,7 +53,9 @@ export function AskView({ email }: { email: string | null }) {
           </div>
         </section>
 
-        <h2 className="mt-6 mb-2 text-fs-18 font-bold text-fg">메일 없이 바로 할 수 있는 것</h2>
+        <h2 className="mt-6 mb-2 text-fs-18 leading-(--lh-tight) font-bold text-fg">
+          메일 없이 바로 할 수 있는 것
+        </h2>
         {/* 시안의 "AI 이용 동의 켜고 끄기"는 뺐다 — 끄기가 없다(D-074, AC-15.14) */}
         <p className="text-fs-16 leading-7 text-fg-2">
           모든 기기에서 로그아웃, 탈퇴와 전체 삭제는{' '}

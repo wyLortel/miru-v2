@@ -93,6 +93,11 @@ export const DrawOnce = meta.story({
     await expect(marks.at(-1)).not.toHaveClass('is-in')
     marks.at(-1)!.scrollIntoView()
     await waitFor(() => expect(marks.at(-1)).toHaveClass('is-in'))
+    // 다 그린 뒤에는 점선이 풀려 틈이 없어야 한다(굵기 고정 SVG는 점선 길이를 화면 크기로 재서 끝이 비었다)
+    const path = marks.at(-1)!.querySelector('svg:not(.lp-star) path')!
+    await waitFor(() => expect(getComputedStyle(path).strokeDasharray).toBe('none'), {
+      timeout: 3000,
+    })
   },
 })
 
