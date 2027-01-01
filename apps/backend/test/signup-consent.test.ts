@@ -54,7 +54,8 @@ function cookieValue(res: Response, name: string) {
 }
 
 // 가짜 Google로 로그인 시작 → 복귀. 계정을 미리 만들지 않는다
-async function googleReturn(sub: string, bindings: Env = env) {
+// browserCookie: 이 브라우저에 이미 있던 쿠키(공용 PC의 앞 학생 세션 등)
+async function googleReturn(sub: string, bindings: Env = env, browserCookie?: string) {
   let nonce = ''
   const exchangeCode = vi.fn<GoogleAuthDeps['exchangeCode']>(() => signIdToken(sub, nonce))
   const api = new Hono<{ Bindings: Env }>().basePath('/api/v2')
@@ -65,6 +66,7 @@ async function googleReturn(sub: string, bindings: Env = env) {
   nonce = params.get('nonce')!
   const cookie = ['google_oauth_state', 'google_code_verifier', 'google_oauth_nonce']
     .map((n) => `${n}=${cookieValue(start, n)}`)
+    .concat(browserCookie ?? [])
     .join('; ')
   return api.request(
     `${CALLBACK}?code=fake-code&state=${params.get('state')}`,
@@ -116,7 +118,7 @@ describe('처음 온 계정 (API-02)', () => {
     expect(await totalCounts()).toEqual(before)
   })
 
-  it('[AC-1.2] 가입 대기 쿠키는 10분 보호 쿠키이고 서명한 Google 번호만 담는다', async () => {
+  it('[AC-1.2] 가입 대기 쿠키는 브라우저를 닫으면 사라지는 보호 쿠키이고 서명한 Google 번호만 담는다', async () => {
     const sub = newSub()
     const res = await googleReturn(sub)
     const raw = setCookieOf(res, SIGNUP_COOKIE)!
@@ -125,7 +127,8 @@ describe('처음 온 계정 (API-02)', () => {
     expect(raw).toMatch(/;\s*Secure/i)
     expect(raw).toMatch(/;\s*SameSite=Strict/i)
     expect(raw).toMatch(/;\s*Path=\/(;|$)/i)
-    expect(raw).toMatch(/;\s*Max-Age=600(;|$)/i)
+    // 브라우저를 닫으면 사라진다(공용 PC). 10분은 서명한 만료 시각이 맡는다
+    expect(raw).not.toMatch(/Max-Age=|Expires=/i)
     expect(raw).not.toMatch(/Domain=/i)
     // 값 = Google 번호 · 만료 시각 · 서명, 세 조각뿐
     const parts = cookieValue(res, SIGNUP_COOKIE)!.split('.')
@@ -160,6 +163,21 @@ describe('처음 온 계정 (API-02)', () => {
     expect(res.headers.get('location')).toBe('/login?error=signup_not_ready')
     expect(setCookieOf(res, SIGNUP_COOKIE)).toBeUndefined()
     expect(await usersWithSub(sub)).toHaveLength(0)
+  })
+
+  it('[AC-1.5] 처음 온 계정은 이 브라우저에 남은 다른 학생의 세션을 끊고 세션 쿠키를 지운다', async () => {
+    // 공용 PC: A가 로그아웃하지 않고 떠남 → B가 처음 쓰는 Google 계정으로 로그인
+    const a = await loginAs(await createStudent())
+    const sub = newSub()
+
+    const res = await googleReturn(sub, env, a.cookie)
+
+    expect(res.headers.get('location')).toBe('/consent')
+    expect(setCookieOf(res, SESSION_COOKIE)).toMatch(/Max-Age=0/i)
+    expect((await sessionRow(a.token))?.revokedAt).toBeTruthy()
+    // A의 세션으로는 더 이상 /me도 열리지 않는다
+    const me = await app.request('/api/v2/me', { headers: { cookie: a.cookie } }, env)
+    expect(me.status).toBe(401)
   })
 })
 
@@ -297,6 +315,27 @@ describe('동의 (API-06)', () => {
 
     expect(res.status).toBe(401)
     expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+    expect(await totalCounts()).toEqual(before)
+  })
+
+  it('[AC-2.9] 세션과 가입 대기 쿠키가 함께 오면 401이고 세션 학생의 동의 판을 바꾸지 않는다', async () => {
+    const userId = await createStudent()
+    const device = await loginAs(userId)
+    const sub = newSub()
+    const signup = await pendingSignup(sub)
+    const before = await totalCounts()
+
+    const res = await putConsent(
+      { version: CONSENT_VERSION },
+      { ...writeHeaders(device), cookie: `${device.cookie}; ${signup}` },
+    )
+
+    expect(res.status).toBe(401)
+    expect(setCookieOf(res, SIGNUP_COOKIE)).toMatch(/Max-Age=0/i)
+    expect(setCookieOf(res, SESSION_COOKIE)).toMatch(/Max-Age=0/i)
+    const row = await db.select().from(users).where(eq(users.id, userId)).get()
+    expect(row?.aiConsentVersion).toBe('test-consent')
+    expect(await usersWithSub(sub)).toHaveLength(0)
     expect(await totalCounts()).toEqual(before)
   })
 })

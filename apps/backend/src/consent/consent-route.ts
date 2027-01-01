@@ -34,6 +34,16 @@ const identify = createMiddleware<ConsentEnv>(async (c, next) => {
   noStore(c)
   const token = getCookie(c, sessionCookieName(c.env.APP_ENV))
   const session = token ? await findActiveSession(createDb(c.env.DB), c.env, token) : undefined
+  // Google 번호는 서명을 확인한 쿠키에서만 꺼낸다 — 본문의 어떤 칸도 계정을 정하지 못한다(AC-2.3)
+  const googleSub = await readSignupCookie(c, c.get('now'))
+
+  // 살아 있는 세션과 가입 대기가 함께 오면 누가 누르는지 알 수 없다 → 어느 쪽도 믿지 않는다(닫힌 쪽, AC-2.9).
+  // 콜백이 처음 온 계정에 남은 세션을 지우므로(AC-1.5) 보통은 생기지 않는다
+  if (session && googleSub) {
+    clearSignupCookie(c)
+    return unauthorized(c, true)
+  }
+
   if (session) {
     if (!isAllowedOrigin(c) || !(await hasValidCsrf(c, token!))) {
       return errorResponse(c, 'FORBIDDEN')
@@ -42,8 +52,6 @@ const identify = createMiddleware<ConsentEnv>(async (c, next) => {
     return next()
   }
 
-  // Google 번호는 서명을 확인한 쿠키에서만 꺼낸다 — 본문의 어떤 칸도 계정을 정하지 못한다(AC-2.3)
-  const googleSub = await readSignupCookie(c, c.get('now'))
   if (googleSub) {
     c.set('actor', { kind: 'signup', googleSub })
     return next()
@@ -78,7 +86,7 @@ consentRoute.put('/', identify, validateJson(consentBody), async (c) => {
   // 세션 줄은 학생 번호를 같은 묶음 안에서 google_sub로 찾는다 — 두 번 왕복하면 사이에서 실패할 때
   // 세션 없는 학생 줄이 남는다. 두 탭이 동시에 보내도 google_sub UNIQUE라 학생 줄은 하나(AC-2.5)
   const session = await newLoginSession(c.env, now)
-  await c.env.DB.batch([
+  const [, sessionInsert] = await c.env.DB.batch([
     c.env.DB.prepare(
       `INSERT INTO users (id, google_sub, ai_consent_version, ai_consent_at, created_at)
        VALUES (?, ?, ?, ?, ?)
@@ -92,6 +100,8 @@ consentRoute.put('/', identify, validateJson(consentBody), async (c) => {
        SELECT ?, id, ?, ?, ?, ? FROM users WHERE google_sub = ?`,
     ).bind(session.id, session.tokenHash, session.expiresAt, now, now, actor.googleSub),
   ])
+  // 세션 줄이 정확히 하나 생겼을 때만 쿠키를 준다 — 앞 SQL이 바뀌어 0줄이 되면 조용히 빈 쿠키를 주지 않게
+  if (sessionInsert.meta.changes !== 1) throw new Error('signup session not created')
 
   setSessionCookie(c, session.token)
   clearSignupCookie(c)

@@ -7,7 +7,13 @@ import { createDb } from '../db'
 import { users } from '../db/schema'
 import type { AppEnv } from '../app/app-env'
 import { readNow } from '../shared/clock'
-import { createLoginSession, setSessionCookie } from './session'
+import {
+  clearSessionCookie,
+  createLoginSession,
+  revokeSession,
+  sessionCookieName,
+  setSessionCookie,
+} from './session'
 import { clearSignupCookie, hasSignupCookie, issueSignupCookie } from './signup'
 
 export const GOOGLE_COOKIE = {
@@ -144,6 +150,13 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     //    확인한 Google 번호만 서명한 가입 대기 쿠키(10분)를 주고 가입 동의 화면(SC-03)으로.
     //    서명 키가 없으면 가입 대기를 만들 수 없으니 돌려보낸다(닫힌 쪽 실패, AC-1.4)
     if (!user) {
+      // 공용 PC: 앞 학생이 로그아웃 없이 떠났으면 그 세션이 이 브라우저에 남아 있다.
+      // 두면 동의 요청이 앞 학생의 계정으로 들어간다(큰일 1, I6·I7) → 끊고 지운 뒤 가입 대기로(스펙 04 AC-1.5)
+      const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
+      if (leftover) {
+        await revokeSession(db, leftover)
+        clearSessionCookie(c)
+      }
       if (!(await issueSignupCookie(c, googleSub, readNow()))) {
         c.set('result', 'SIGNUP_NOT_CONFIGURED')
         return c.redirect('/login?error=signup_not_ready')

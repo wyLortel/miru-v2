@@ -40,10 +40,6 @@ async function signingKey(env: Env) {
   )
 }
 
-export async function canStartSignup(env: Env) {
-  return (await signingKey(env)) !== undefined
-}
-
 // 서명할 글: 용도 + 번호 조각 + 만료 시각
 const payload = (subPart: string, expires: number) =>
   new TextEncoder().encode(`${PURPOSE}${subPart}.${expires}`)
@@ -65,7 +61,8 @@ export async function issueSignupCookie<E extends { Bindings: Env }>(
     secure: c.env.APP_ENV !== 'development',
     // Strict: 다른 사이트에서 시작한 요청에는 따라가지 않는다. 동의는 우리 화면에서만 보낸다
     sameSite: 'Strict',
-    maxAge: SIGNUP_TTL_MS / 1000,
+    // Max-Age 없음: 브라우저를 닫으면 사라진다(공용 PC, 세션 쿠키 D-041과 같은 생각).
+    // 10분 한도는 서명한 만료 시각이 맡는다(readSignupCookie, 스펙 04 AC-1.2)
   })
   return true
 }
