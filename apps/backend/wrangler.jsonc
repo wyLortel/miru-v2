@@ -25,7 +25,12 @@
   //시크릿 이름 목록 (값은 .dev.vars / wrangler secret put 으로 넣음)
   //.dev.vars가 없는 CI에서도 wrangler types가 Env 타입을 만들 수 있게 이름만 적어둠
   "secrets": {
-    "required": ["MIRU_DEMO_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    "required": [
+      "MIRU_DEMO_SECRET",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "SIGNUP_COOKIE_SECRET",
+    ],
   },
   "vars": {
     // 로컬 dev 명령에서만 개발 모드를 켠다. 이 기본 구성은 운영 DB에 연결하지 않는다.
@@ -53,7 +58,12 @@
         },
       ],
       "secrets": {
-        "required": ["MIRU_DEMO_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+        "required": [
+          "MIRU_DEMO_SECRET",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "SIGNUP_COOKIE_SECRET",
+        ],
       },
       "vars": {
         "APP_ENV": "staging",

@@ -33,9 +33,10 @@ describe('GET /api/v2/me', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const text = await res.text()
+    // 동의 상태 값은 스펙 04 AC-3.x(signup-consent.test.ts)가 본다. 시험 학생은 옛 판이라 outdated
     expect(JSON.parse(text)).toEqual({
       loggedIn: true,
-      aiConsent: false,
+      consent: 'outdated',
       csrfToken: expect.any(String),
     })
     // 세션 번호나 사용자 번호가 응답에 섞이지 않음

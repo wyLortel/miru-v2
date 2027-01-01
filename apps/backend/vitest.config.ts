@@ -17,6 +17,8 @@ export default defineConfig({
             TEST_MIGRATIONS: migrations, // 테스트 쪽으로 전달
             GOOGLE_CLIENT_ID: 'test-client-id',
             GOOGLE_CLIENT_SECRET: 'test-client-secret',
+            // 시험 전용 가짜 값(32자 이상이어야 서명이 켜짐). 무작위처럼 보이면 비밀값 검사가 오인한다
+            SIGNUP_COOKIE_SECRET: 'test'.repeat(8),
             GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/v2/auth/google/callback',
             ALLOWED_ORIGINS: 'http://localhost:3000',
             SESSION_IDLE_SECONDS: '7200',

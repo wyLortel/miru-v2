@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { createDb } from '../db'
 import { googleAuth } from '../auth/google'
 import { logout } from '../auth/logout'
+import { consentRoute } from '../consent/consent-route'
 import { me } from '../me'
 import { ops } from '../routes/ops'
 import { notFound } from '../shared/errors'
@@ -36,6 +37,7 @@ export function createApp(register?: (api: Hono<AppEnv>) => void) {
   })
 
   api.route('/auth', googleAuth)
+  api.route('/me/consent', consentRoute)
   api.route('/me', me)
   api.route('/logout', logout)
   api.route('/ops', ops)
