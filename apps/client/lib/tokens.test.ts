@@ -71,6 +71,14 @@ describe('디자인 토큰', () => {
     expect(contrast(t.get('--c-input-line')!, t.get('--c-white')!)).toBeGreaterThanOrEqual(3)
   })
 
+  it('[D-066] 칠판 띠의 글자는 4.5, 손그림 선은 3 이상 대비가 난다', () => {
+    const t = varsOf(rootBlock(appTokens))
+    const board = t.get('--lp-board')!
+    for (const name of ['--c-white', '--lp-board-fg', '--lp-board-label'])
+      expect(contrast(t.get(name)!, board), name).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(t.get('--lp-chalk')!, board)).toBeGreaterThanOrEqual(3)
+  })
+
   it('손글씨 서브셋에 hw-text.txt의 모든 글자가 들어 있다', () => {
     // hw-glyphs.txt 1줄은 woff2의 sha256 — 글꼴 파일만 바뀌고 목록이 그대로면 여기서 걸린다
     const [hashLine, covered] = read('fonts/hw-glyphs.txt').trim().split('\n')

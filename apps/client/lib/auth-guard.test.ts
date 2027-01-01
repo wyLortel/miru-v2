@@ -628,6 +628,19 @@ describe('내 계정·탈퇴 (docs/spec/12-account-screens.md)', () => {
   })
 })
 
+describe('옛 판으로 열어 둔 탭 (#121 리뷰 [1])', () => {
+  it('[AC-2.3] 옛 판으로 열려 있던 탭도 새 판에 동의한 뒤에는 개인 화면을 연다', async () => {
+    const t = setup()
+    t.guard.allowOutdatedConsent(true) // SC-14·SC-15
+    await t.signIn({ ...A, consent: 'outdated' })
+    // 다른 탭에서 동의 → 세션(csrfToken)은 그대로이고 판만 바뀐다
+    t.guard.allowOutdatedConsent(false)
+    await t.signIn(A)
+    expect(t.guard.getState()).toMatchObject({ phase: 'ready', me: { consent: 'current' } })
+    expect(canShow(t.guard.getState(), false)).toBe(true)
+  })
+})
+
 describe('옛 판 허용이 새지 않게 (스펙 12 AC-12.6, #116 리뷰 [1])', () => {
   it('[AC-12.6] 옛 판 학생은 허용 화면이 아니면 확인 전 첫 그림에서도 개인 화면을 그리지 않는다', () => {
     const ready = {
