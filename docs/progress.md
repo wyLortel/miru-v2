@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #112 · 테스트 참여자 허용 목록(not_invited) + CI 문서 범위(#176)
+
+- 한 것: 콜백이 ID 토큰 검사 뒤, 학생 줄·가입 대기 쿠키 전에 허용 목록 대조(`auth/invite.ts`: `email_verified === true`, 공백 제거·소문자·SHA-256, `TESTER_EMAIL_SHA256` 쉼표 목록). 없으면 `/login?error=not_invited`, 남은 다른 학생 세션·가입 대기 쿠키도 지움(`dropLeftovers`). scope `openid email`. 목록 없으면 닫힘. 비밀값 이름 `secrets.required`·`.dev.vars.example`. 로그인 문구 `not_invited`. 운영 절차 `docs/ops/remove-tester.md`(즉시 끊기 = 모든 세션 폐기). 스펙 `docs/spec/07-tester-allowlist.md`. 따로 CI PR #176: 문서만 바뀐 PR은 설치·린트·타입·테스트·빌드를 건너뜀(푸시는 늘 전체).
+- 상태: PR (feat/112-tester-allowlist → dev), 🔴. 검증 전부 통과(백엔드 142·화면 50). 넣어 본 결함 6개 모두 빨강. 독립 리뷰(opus) 중 1·하 4 모두 고침/반영(우영 결정 2개). CI PR #176 🔴, 리뷰(opus) 중 2·하 4 모두 고침.
+- 다음: **`TESTER_EMAIL_SHA256`을 staging·운영에 넣기 전에는 배포가 멈춘다**(secrets.required) — 값 넣기는 #153 Actions로(우영). 이제 `SIGNUP_COOKIE_SECRET`을 넣을 조건(허용 목록 + SC-03)이 다 찼다. 합쳐지면 #157에서 #112 체크.
+- 발견: ① 가짜 Google 토큰을 만드는 코드가 시험 파일 셋에 따로 있다(auth-callback·signup-consent·tester-allowlist) — 다음에 로그인 시험을 고칠 때 helpers로 모을 것. ② CI 문서 범위는 실제 Actions에서 아직 안 돌려 봄 — 다음 문서 PR 로그에서 건너뛴 단계가 skipped인지 볼 것.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #110 · SC-03 가입 동의 화면 — 처음 · 새 판
 
 - 한 것: `/consent`(AuthGate 밖, 로고만 껍데기, 손그림 없음). `/me` 401 → 처음 가입 [동의하고 시작하기]/[동의하지 않고 나가기], outdated → 새 판 안내 + [동의하고 계속하기]/[로그아웃]/[탈퇴하기 → /account/delete], current → `/`. 흐름은 `lib/consent.ts`(나가기 실패면 나간 척 안 함 — 공용 PC에 가입 대기 쿠키가 남지 않게). `apiWrite` csrfToken `string | null`(가입 대기만 null). AuthGuard `needs-consent`(me 비움) + `redirectTarget`. 로그인 오류 `signup_expired`. 화면 판 상수를 서버 파일과 글자로 비교하는 시험. 스펙 `docs/spec/06-consent-screen.md`.

@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { Google, generateCodeVerifier, generateState } from 'arctic'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
@@ -48,6 +48,21 @@ const defaultDeps: GoogleAuthDeps = {
     return tokens.idToken()
   },
   jwks: createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs')),
+}
+
+// 이 브라우저에 남은 다른 학생의 흔적: 세션(로그아웃 없이 떠남)은 끊고 쿠키를 지운다.
+// keepSignup이 아니면 가입하다 만 가입 대기 쿠키도 지운다(그대로 두면 다음 사람이 그 계정으로 동의할 수 있다)
+async function dropLeftovers(
+  c: Context<AppEnv>,
+  db: ReturnType<typeof createDb>,
+  { keepSignup = false }: { keepSignup?: boolean } = {},
+) {
+  const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
+  if (leftover) {
+    await revokeSession(db, leftover)
+    clearSessionCookie(c)
+  }
+  if (!keepSignup && hasSignupCookie(c)) clearSignupCookie(c)
 }
 
 export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
@@ -148,13 +163,15 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
 
     // 5. 테스트 참여자 허용 목록(D-048-7, 스펙 07). 학생 줄을 찾기·만들기·가입 대기 쿠키 전에 본다 —
     //    목록에 없으면 줄 하나 남기지 않고, 이미 있는 학생도 로그인마다 같은 검사(목록에서 빼면 다음 로그인부터 막힘)
+    const db = createDb(c.env.DB)
     if (!invited) {
+      // 공용 PC: 다른 Google 계정이 이 브라우저에 왔다 → 남은 다른 학생 흔적을 지운다(스펙 07 AC-2.7, 04 AC-1.5와 같은 규칙)
+      await dropLeftovers(c, db)
       c.set('result', 'NOT_INVITED')
       return c.redirect('/login?error=not_invited')
     }
 
     // 6. 모든 검사를 통과한 뒤에만 이미 있는 학생을 찾음 (sub 하나 = 사용자 하나)
-    const db = createDb(c.env.DB)
     const user = await db
       .select({ id: users.id })
       .from(users)
@@ -167,11 +184,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     if (!user) {
       // 공용 PC: 앞 학생이 로그아웃 없이 떠났으면 그 세션이 이 브라우저에 남아 있다.
       // 두면 동의 요청이 앞 학생의 계정으로 들어간다(큰일 1, I6·I7) → 끊고 지운 뒤 가입 대기로(스펙 04 AC-1.5)
-      const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
-      if (leftover) {
-        await revokeSession(db, leftover)
-        clearSessionCookie(c)
-      }
+      await dropLeftovers(c, db, { keepSignup: true })
       if (!(await issueSignupCookie(c, googleSub, readNow()))) {
         c.set('result', 'SIGNUP_NOT_CONFIGURED')
         return c.redirect('/login?error=signup_not_ready')

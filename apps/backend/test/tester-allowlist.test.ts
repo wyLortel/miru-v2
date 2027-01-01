@@ -9,7 +9,7 @@ import { createApp } from '../src/app/create-app'
 import { createGoogleAuth, type GoogleAuthDeps } from '../src/auth/google'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { loginSessions, users } from '../src/db/schema'
-import { TESTER_EMAIL, createStudent, db, writeHeaders } from './helpers'
+import { TESTER_EMAIL, createStudent, db, loginAs, sessionRow, writeHeaders } from './helpers'
 
 const START = '/api/v2/auth/google'
 const CALLBACK = '/api/v2/auth/google/callback'
@@ -64,7 +64,11 @@ const cookieValue = (res: Response, name: string) =>
 async function googleReturn(
   sub: string,
   who: Identity,
-  { bindings = env, withLog = false }: { bindings?: Env; withLog?: boolean } = {},
+  {
+    bindings = env,
+    withLog = false,
+    browserCookie,
+  }: { bindings?: Env; withLog?: boolean; browserCookie?: string } = {},
 ) {
   let nonce = ''
   const exchangeCode = vi.fn<GoogleAuthDeps['exchangeCode']>(() => signIdToken(sub, nonce, who))
@@ -83,6 +87,7 @@ async function googleReturn(
   nonce = params.get('nonce')!
   const cookie = ['google_oauth_state', 'google_code_verifier', 'google_oauth_nonce']
     .map((n) => `${n}=${cookieValue(start, n)}`)
+    .concat(browserCookie ?? [])
     .join('; ')
   return api.request(
     `${base}/google/callback?code=fake-code&state=${params.get('state')}`,
@@ -154,8 +159,9 @@ describe('콜백에서 목록 대조 (API-02)', () => {
   it('[AC-2.5] 목록 비밀값이 비었거나 해시가 아니면 모두 not_invited다', async () => {
     const sub = newSub()
     await createStudent(sub)
-    for (const list of ['', ' , ', 'tester@example.com', 'abc123']) {
-      const bindings = { ...env, TESTER_EMAIL_SHA256: list }
+    // undefined = 비밀값을 아예 넣지 않은 환경(리뷰 [3])
+    for (const list of [undefined, '', ' , ', 'tester@example.com', 'abc123']) {
+      const bindings = { ...env, TESTER_EMAIL_SHA256: list } as Env
       expectNotInvited(await googleReturn(sub, invited, { bindings }))
       expectNotInvited(await googleReturn(newSub(), invited, { bindings }))
     }
@@ -178,6 +184,24 @@ describe('콜백에서 목록 대조 (API-02)', () => {
     const back = await googleReturn(sub, invited)
     expect(back.headers.get('location')).toBe('/')
     expect(cookieValue(back, SESSION_COOKIE)).toBeTruthy()
+  })
+})
+
+describe('공용 PC (스펙 04 AC-1.5와 같은 규칙)', () => {
+  it('[AC-2.7] 목록에 없는 계정이 오면 이 브라우저에 남은 다른 학생 세션을 끊고 가입 대기 쿠키를 지운다', async () => {
+    // A가 로그아웃하지 않고 떠났고, C가 가입하다 말았다 → 목록에 없는 B가 같은 브라우저로 로그인
+    const a = await loginAs(await createStudent())
+    const res = await googleReturn(
+      newSub(),
+      { email: STRANGER, email_verified: true },
+      { browserCookie: `${a.cookie}; ${SIGNUP_COOKIE}=left-by-c` },
+    )
+    expect(res.headers.get('location')).toBe(NOT_INVITED)
+    const cleared = (name: string) =>
+      res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))
+    expect(cleared(SESSION_COOKIE)).toMatch(/Max-Age=0/i)
+    expect(cleared(SIGNUP_COOKIE)).toMatch(/Max-Age=0/i)
+    expect((await sessionRow(a.token))?.revokedAt).toBeTruthy()
   })
 })
 
