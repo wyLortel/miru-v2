@@ -3,3 +3,5 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=http://localhost:3000/api/v2/auth/google/callback
 SIGNUP_COOKIE_SECRET=
+# 학생 글 열쇠: base64로 적은 32바이트. 환경마다 다른 값(운영·staging·로컬). 만든 뒤 사본 두 곳 확인(BR-517, D-073-4)
+TEXT_KEY_V1=

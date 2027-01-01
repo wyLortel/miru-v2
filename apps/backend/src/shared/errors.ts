@@ -10,6 +10,8 @@ const ERRORS = {
   UNSUPPORTED_MEDIA_TYPE: [415, '요청을 확인하지 못했어요. 화면을 새로고침해 주세요.'],
   INVALID_INPUT: [422, '보낸 내용의 모양이 맞지 않아요.'],
   INTERNAL: [500, '잠시 문제가 생겼어요. 요청 번호를 알려 주세요.'],
+  // 열쇠 확인값이 안 풀림 — 학생 글을 잠그지 않고 멈춘다(BR-517). 화면은 입력창 글을 남긴다
+  KEY_UNAVAILABLE: [503, '저장되지 않았어요. 잠시 뒤 다시 시도해 주세요.'],
 } as const satisfies Record<string, readonly [ContentfulStatusCode, string]>
 
 export type ErrorCode = keyof typeof ERRORS
