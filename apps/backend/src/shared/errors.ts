@@ -6,6 +6,8 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 const ERRORS = {
   UNAUTHORIZED: [401, '로그인이 끝났어요. 다시 로그인해 주세요.'],
   FORBIDDEN: [403, '요청을 확인하지 못했어요. 화면을 새로고침해 주세요.'],
+  // 옛 판에 동의한 학생 — 새 판 동의 전에는 AI로 보내지 않는다(I7, 스펙 17)
+  CONSENT_NEEDED: [403, '동의 내용이 바뀌었어요. 새 내용을 확인해 주세요.'],
   NOT_FOUND: [404, '찾을 수 없어요.'],
   UNSUPPORTED_MEDIA_TYPE: [415, '요청을 확인하지 못했어요. 화면을 새로고침해 주세요.'],
   INVALID_INPUT: [422, '보낸 내용의 모양이 맞지 않아요.'],
