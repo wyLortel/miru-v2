@@ -67,7 +67,7 @@
 4. [x] `redirectTarget`·`lib/consent.ts` 행선지 — 검증: auth-guard.test·consent.test
 5. [x] 겹밑줄 부품·그림·`/login` 보기·`/logged-out` 보기와 화면·스토리 — 검증: typecheck, storybook play
 6. [x] `harness:screen` SC-01·SC-02 ✓, 시안·캡처와 나란히 — 검증: 비교표
-7. [~] 전체 검증 → pr-risk → 리뷰(등급만큼 + screen-evaluator) → PR
+7. [x] 전체 검증 → pr-risk → 리뷰(등급만큼 + screen-evaluator) → PR
 
 ## 물을 것
 
@@ -85,3 +85,6 @@
 - 2027-01-01 화면 검사(스토리 iframe, 커밋 7075cca 뒤): SC-01 기본·실패·테스트 참여자 아님·로딩, SC-02 직접·자동·만료·탈퇴 8상태 — 310/375/310-font120 ✓, axe 0. 1280 ✗는 8상태 모두 공통 껍데기의 로고(80×32)·푸터 링크 3개 44px 미만(#110 발견 ⑤와 같음, #104 것 — 이 이슈 밖). 시안·캡처 01-01~01-04와 나란히 봄: 배치·문구·색 같음. 주 버튼 글자가 시안보다 조금 굵어 보임(같은 600, 공통 Button — 이 이슈 밖).
 - 2027-01-01 넣어 본 결함 5개 모두 빨강: afterMe가 로그인돼도 보임→[AC-4.1], 로그아웃 뒤 /login→[AC-5.1], 만료를 옛 행선지로→[AC-5.2], "가렸어요"→"지웠어요"→[AC-3.1], Map 대신 객체(toString)→[AC-2.1]. 되돌림.
 - 2027-01-01 우영: 로그인 공용 PC 안내의 둘째 줄 "비밀번호는 만들지 않아요. Google 계정으로만 들어와요."를 뺌(이상하게 읽힘) — 스펙 08 "정한 것" 5. 스토리는 그 줄이 없음을 확인.
+- 2027-01-01 screen-evaluator(Sonnet 5.5): 통과, 하 5. 고침: [3] 제목 위 여백 `mt-4`→`mt-2`. 정함: [4] 실패 띠 빨강 유지 — design-system 2절에 "오류 띠는 탈퇴 버튼 규칙과 별개" 한 줄(우영). 남김: [1] 주 버튼 글자 굵기(공통 Button), [2] 안내 첫 줄 색(둘째 줄을 빼 한 줄뿐), [5] 로딩 회색(일부러).
+- 2027-01-01 invariant-reviewer(Opus 5.5): 중 2·하 4. 고침: [1] SC-02가 뒤로 가기 캐시에 "로그아웃했어요"를 남김 → `pagehide`에서 `flushSync`로 확인 중 모양으로(AuthGate와 같은 방식). [3] 다른 탭 로그아웃 알림을 받은 탭은 `/login`으로 갔다 → 우영 결정으로 `/logged-out`(스펙 08 AC-5.4, 시험 먼저: `expected '/login' to be '/logged-out'`). [4] AuthGate 이동 중 문구 "로그인 화면으로 이동할게요" → "화면을 가렸어요. 이동하고 있어요…"(행선지를 말하지 않음). [6] e00dfea 뒤 검증 다시 돌림.
+- 남겨 둔 것: [2] 화면 배선(`LoggedOutScreen`의 `router.replace`, `pageshow`·`pagehide`, `LoginScreen` busy 풀기)은 시험 밖 — 순수 함수(`afterMe`·`loggedOutCopy`·`loginNotice`)만 시험. 스토리에서 fetch를 가짜로 바꾸는 틀이 아직 없다(progress "발견"). [5] `/login?error=…`는 JS가 읽기 전 잠깐 띠 없는 기본 모양(같은 링크라 기능 문제 없음).

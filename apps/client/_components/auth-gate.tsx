@@ -177,7 +177,8 @@ function GateMessage({ phase, guard: g }: { phase: string; guard: AuthGuard }) {
       )
       break
     case 'signed-out':
-      content = '로그인이 필요해요. 로그인 화면으로 이동할게요.'
+      // 로그아웃·만료는 SC-02, 처음 온 사람은 SC-01로 간다 — 행선지를 말하지 않는다(#113 리뷰 [4])
+      content = '화면을 가렸어요. 이동하고 있어요…'
       break
     case 'needs-consent':
       content = '동의 내용이 바뀌었어요. 동의 화면으로 이동할게요.'

@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { Me, MeResult } from '@/lib/auth-guard'
 import { afterMe } from '@/lib/logged-out'
@@ -45,11 +46,16 @@ export function LoggedOutScreen() {
       controller = new AbortController()
       check()
     }
+    // 뒤로 가기 캐시에 넣기 전에 문구를 거둔다 — 안 그러면 다시 로그인한 뒤 뒤로 가기로 올 때
+    // 저장된 "로그아웃했어요"가 /me 확인보다 먼저 보인다(AuthGate의 pagehide와 같은 방식, #113 리뷰 [1])
+    const onPageHide = () => flushSync(() => setShown(false))
     check()
     window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('pagehide', onPageHide)
     return () => {
       controller.abort()
       window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('pagehide', onPageHide)
     }
   }, [router])
 

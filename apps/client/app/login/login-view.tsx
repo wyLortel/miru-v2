@@ -38,7 +38,7 @@ export function LoginView({
         decoding="async"
         className="mx-auto mb-2 block h-auto w-[min(18.75rem,78%)] mix-blend-multiply select-none"
       />
-      <h1 className="mt-4 mb-2 hw-title text-fg">
+      <h1 className="mt-2 mb-2 hw-title text-fg">
         MIRU와 <HandUnderline>자기분석</HandUnderline> 시작하기
       </h1>
       <p className="text-fg-3">

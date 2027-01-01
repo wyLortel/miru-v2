@@ -348,3 +348,16 @@ describe('로그아웃·만료 뒤 어디로 보내나 (docs/spec/08-login-logou
     expect(redirectTarget(fresh.guard.getState())).toBe('/login')
   })
 })
+
+describe('다른 탭의 로그아웃 (docs/spec/08-login-logout-screens.md)', () => {
+  it('[AC-5.4] 다른 탭 로그아웃 알림을 받은 탭도 /logged-out으로 보낸다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    t.guard.receive({ type: 'logout' })
+    // 알림을 받자마자 가리고 입력을 버린다(행선지는 확인 뒤에 정한다)
+    expect(t.visible()).toBe(false)
+    expect(redirectTarget(t.guard.getState())).toBeNull()
+    await t.answer(1, signedOut)
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out')
+  })
+})
