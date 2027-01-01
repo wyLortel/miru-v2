@@ -248,7 +248,7 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
       if (origin === undefined) delete headers.origin
       else headers.origin = origin
 
-      for (const path of ['/api/v2/test/write', '/api/v2/auth/logout']) {
+      for (const path of ['/api/v2/test/write', '/api/v2/auth/logout', '/api/v2/auth/logout-all']) {
         const res = await testApp.request(path, { method: 'POST', headers }, env)
         expect(res.status, `${origin} ${path}`).toBe(403)
         expect(((await res.json()) as ErrorBody).error.code).toBe('FORBIDDEN')
@@ -301,10 +301,12 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
     const headers = writeHeaders(device)
     delete headers['content-type']
 
-    const res = await app.request('/api/v2/auth/logout', { method: 'POST', headers }, env)
-
-    expect(res.status).toBe(415)
-    expect(((await res.json()) as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+    // 모든 기기 로그아웃도 같다 — requireCsrf는 JSON을 다시 보지 않아 바깥 originCheck가 맡는다(#111 리뷰 [5])
+    for (const path of ['/api/v2/auth/logout', '/api/v2/auth/logout-all']) {
+      const res = await app.request(path, { method: 'POST', headers }, env)
+      expect(res.status, path).toBe(415)
+      expect(((await res.json()) as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+    }
     // 로그아웃은 세션을 취소하지 않았다(로그아웃은 원래 마지막 사용 시각을 바꾸지 않아 취소 여부로 본다)
     expect((await sessionRow(device.token))?.revokedAt).toBeNull()
   })

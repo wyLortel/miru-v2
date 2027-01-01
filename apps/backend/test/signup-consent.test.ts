@@ -403,6 +403,8 @@ describe('거절하고 나가기 (API-03)', () => {
 
     expect(res.status).toBe(204)
     expect(setCookieOf(res, SIGNUP_COOKIE)).toMatch(/Max-Age=0/i)
+    // 세션 없는 204에도 사이트 저장소를 지우게 한다(스펙 11 AC-11.2, #111 리뷰 [1])
+    expect(res.headers.get('clear-site-data')).toBe('"cache", "cookies", "storage"')
     expect(await usersWithSub(sub)).toHaveLength(0)
   })
 

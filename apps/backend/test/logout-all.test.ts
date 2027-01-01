@@ -126,8 +126,11 @@ describe('모든 기기 로그아웃 (API-04)', () => {
     // 같은 요청을 다시 보내도(이미 끊긴 세션) 401, 다른 기기 쿠키로도 401
     const again = await post(LOGOUT_ALL, writeHeaders(pc))
     expect(again.status).toBe(401)
+    expect(await again.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
     expect(again.headers.get('clear-site-data')).toBe(CLEAR_SITE_DATA) // 세션 쿠키를 가져왔으니(D-045-6)
-    expect((await post(LOGOUT_ALL, writeHeaders(phone))).status).toBe(401)
+    const otherDevice = await post(LOGOUT_ALL, writeHeaders(phone))
+    expect(otherDevice.status).toBe(401)
+    expect(await otherDevice.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
   })
 
   describe('[AC-11.7] 위조 방지 값이 없거나 다른 출처면 403이고 어떤 세션도 끊기지 않는다', () => {
@@ -149,6 +152,7 @@ describe('모든 기기 로그아웃 (API-04)', () => {
       const res = await post(LOGOUT_ALL, headersFor(pc, phone))
 
       expect(res.status).toBe(403)
+      expect(await res.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
       expect(res.headers.getSetCookie()).toHaveLength(0)
       expect(res.headers.get('clear-site-data')).toBeNull()
       for (const device of [pc, phone, lab]) {

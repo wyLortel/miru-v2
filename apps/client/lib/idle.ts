@@ -52,7 +52,7 @@ function write(storage: IdleStorage, now: number) {
 }
 
 // 시계를 새로 거는 곳: 로그인 시작 버튼, SC-03 처음 가입 동의 성공(스펙 09 AC-1.4·"정한 것" 1).
-// 로그아웃한 브라우저의 값은 오래됐거나(204 로그아웃) 401의 Clear-Site-Data로 지워져 있어,
+// 로그아웃한 브라우저의 값은 로그아웃(204·401)의 Clear-Site-Data로 지워졌거나 오래돼 있어,
 // 안 걸면 로그인 직후 `/`에서 곧장 로그아웃된다. 게스트 창은 처음부터 값이 없다
 export function startIdleClock(storage: IdleStorage, now: number) {
   write(storage, now)
