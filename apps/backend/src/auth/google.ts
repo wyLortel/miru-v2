@@ -6,7 +6,9 @@ import { eq } from 'drizzle-orm'
 import { createDb } from '../db'
 import { users } from '../db/schema'
 import type { AppEnv } from '../app/app-env'
+import { readNow } from '../shared/clock'
 import { createLoginSession, setSessionCookie } from './session'
+import { clearSignupCookie, hasSignupCookie, issueSignupCookie } from './signup'
 
 export const GOOGLE_COOKIE = {
   state: 'google_oauth_state',
@@ -131,22 +133,30 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     }
 
     // 5. 모든 검사를 통과한 뒤에만 이미 있는 학생을 찾음 (sub 하나 = 사용자 하나)
-    //    처음 온 계정은 만들지 않는다: 학생 줄은 동의해야 생긴다(D-074, users 동의 칸 NOT NULL).
-    //    가입 대기 쿠키 + 동의 화면은 #109 — 그 전까지는 학생 줄·세션 없이 돌려보낸다(스펙 03 AC-4.1).
     const db = createDb(c.env.DB)
     const user = await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.googleSub, googleSub))
       .get()
+
+    // 6. 처음 온 계정: 학생 줄·세션을 만들지 않는다 — 동의해야 생긴다(D-074-1, 스펙 04 AC-1.1).
+    //    확인한 Google 번호만 서명한 가입 대기 쿠키(10분)를 주고 가입 동의 화면(SC-03)으로.
+    //    서명 키가 없으면 가입 대기를 만들 수 없으니 돌려보낸다(닫힌 쪽 실패, AC-1.4)
     if (!user) {
-      c.set('result', 'SIGNUP_NOT_READY')
-      return c.redirect('/login?error=signup_not_ready')
+      if (!(await issueSignupCookie(c, googleSub, readNow()))) {
+        c.set('result', 'SIGNUP_NOT_CONFIGURED')
+        return c.redirect('/login?error=signup_not_ready')
+      }
+      c.set('result', 'SIGNUP_PENDING')
+      return c.redirect('/consent')
     }
 
-    // 6. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만
+    // 7. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만.
+    //    동의서 판이 옛 판이어도 세션은 준다 — /me가 outdated를 알려 화면이 SC-03 새 판 동의로 보낸다(D-074-6)
     const token = await createLoginSession(db, c.env, user.id)
     setSessionCookie(c, token)
+    if (hasSignupCookie(c)) clearSignupCookie(c) // 다른 계정으로 가입하다 만 흔적
 
     return c.redirect('/')
   })

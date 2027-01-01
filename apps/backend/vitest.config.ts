@@ -17,6 +17,7 @@ export default defineConfig({
             TEST_MIGRATIONS: migrations, // 테스트 쪽으로 전달
             GOOGLE_CLIENT_ID: 'test-client-id',
             GOOGLE_CLIENT_SECRET: 'test-client-secret',
+            SIGNUP_COOKIE_SECRET: 'test-signup-secret-0123456789abcdef',
             GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/v2/auth/google/callback',
             ALLOWED_ORIGINS: 'http://localhost:3000',
             SESSION_IDLE_SECONDS: '7200',

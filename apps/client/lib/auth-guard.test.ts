@@ -9,8 +9,8 @@ import {
   type MeResult,
 } from './auth-guard'
 
-const A: Me = { loggedIn: true, aiConsent: false, csrfToken: 'session-a' }
-const B: Me = { loggedIn: true, aiConsent: false, csrfToken: 'session-b' }
+const A: Me = { loggedIn: true, consent: 'current', csrfToken: 'session-a' }
+const B: Me = { loggedIn: true, consent: 'current', csrfToken: 'session-b' }
 const authed = (me: Me): MeResult => ({ status: 'authenticated', me })
 const signedOut: MeResult = { status: 'unauthenticated' }
 
