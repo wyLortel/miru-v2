@@ -48,8 +48,11 @@ export type GuardDeps = {
 // 동의 뒤 '/'로 돌아와 verify()가 막 checking을 넣었는데 옛 needs-consent로 다시 보내지 않게(#110 리뷰 [1])
 export function redirectTarget(state: GuardState): string | null {
   if (state.phase === 'needs-consent') return '/consent'
+  // 로그아웃·쓰던 중 만료는 SC-02(09 SC-02·OV-03, 스펙 08 AC-5.1·5.2). 처음부터 로그인 안 한 사람만 SC-01
   if (state.phase === 'signed-out') {
-    return state.reason === 'expired' ? '/login?error=session_expired' : '/login'
+    if (state.reason === 'expired') return '/logged-out?state=expired'
+    if (state.reason === 'logged-out') return '/logged-out'
+    return '/login'
   }
   return null
 }
@@ -121,7 +124,13 @@ export class AuthGuard {
     const previous = this.state.me
 
     if (result.status === 'unauthenticated') {
-      this.dropAccount('signed-out', previous ? 'expired' : 'none')
+      // 쓰던 중 끊김 = 만료. 다른 탭 로그아웃 알림으로 비운 뒤라면 로그아웃(receive가 남긴 이유)
+      const reason = previous
+        ? 'expired'
+        : this.state.reason === 'logged-out'
+          ? 'logged-out'
+          : 'none'
+      this.dropAccount('signed-out', reason)
       if (previous) this.deps.broadcast({ type: 'logout' })
       return
     }
@@ -156,7 +165,8 @@ export class AuthGuard {
   receive = (message: AuthMessage) => {
     if (message.type === 'logout') {
       // 다른 탭에서 로그아웃 → 이 탭의 입력·데이터도 즉시 버리고 다시 확인
-      this.dropAccount('checking', 'none')
+      // 행선지를 기억해 둔다: 확인 결과가 401이면 이 탭도 SC-02로(스펙 08 AC-5.4, D-015 안내를 어느 탭에서든)
+      this.dropAccount('checking', 'logged-out')
     }
     void this.verify()
   }

@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import preview from '../.storybook/preview'
 
 import { ConsentView, WITHDRAW_HREF } from '../app/consent/consent-view'
-import { LoginError } from '../app/login/login-error'
+import { LoginView } from '../app/login/login-view'
 import { SAVE_FAILED } from '../lib/consent'
 import { GuestShell, Page } from './app-shell'
 
@@ -93,10 +93,8 @@ export const SaveFailed = meta.story({
 
 export const SignupExpired = meta.story({
   name: '[AC-4.2] 로그인 화면은 signup_expired에 다시 로그인하라고 안내한다',
-  parameters: {
-    nextjs: { appDirectory: true, navigation: { query: { error: 'signup_expired' } } },
-  },
-  render: () => <LoginError />,
+  // 로그인 화면 보기 부품이 바뀌어(#113) 쿼리 대신 코드를 바로 넘긴다
+  render: () => <LoginView code="signup_expired" busy={false} />,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
       '가입 확인 시간이 지났어요. 처음부터 다시 로그인해 주세요.',

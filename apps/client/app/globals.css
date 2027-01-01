@@ -190,7 +190,8 @@
   font-family: var(--font-hw);
   font-weight: var(--fw-regular);
   letter-spacing: 0;
-  line-height: var(--lh-tight);
+  /* 시안 hand.css .hw-title 1.1 — 1.3이면 겹밑줄이 글자에서 떨어지고 제목이 아래로 밀린다(#113) */
+  line-height: 1.1;
   font-size: clamp(2.75rem, 2.2rem + 1.4vw, 3.25rem);
 }
 @utility hw-label {

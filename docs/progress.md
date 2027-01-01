@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #113 · SC-01 로그인 · SC-02 로그아웃 완료 화면을 시안대로
+
+- 한 것: `/login` 다시 그림(갈림길 그림·손글씨 제목·겹밑줄, 오류 코드를 시안 두 문구로 묶음, not_invited 노란 띠 + 다른 계정 버튼, 누르면 로딩·뒤로 가기에서 풀림, 공용 PC 안내 둘째 줄은 우영 결정으로 뺌). 새 `/logged-out`(직접·auto·expired·withdrawn, `/me`가 200이면 `/`로, `pagehide`에서 문구 거둠). 로그아웃·401 만료·다른 탭 로그아웃 → SC-02(AuthGate·SC-03 새 판). `Alert` error·warn·neutral, `hw-title` 줄높이 1.1. 스펙 08(+ 06 두 줄), design-system에 "오류 띠는 탈퇴 버튼 규칙과 별개".
+- 상태: PR (feat/113-login-logout-screens → dev), 🔴. 검증 전부 통과(백엔드 142·화면 64·스토리 25). 넣어 본 결함 6개 모두 빨강. invariant-reviewer(opus) 중 2·하 4 — 4개 고침, 2개 남김(이유 계획에). screen-evaluator(Sonnet) 통과, 하 5.
+- 다음: 우영 확인(꾸러미 4개 + 이해 확인 3문제). 합쳐지면 #157에서 #113 체크. OV-01(15분 자동 로그아웃)은 `/logged-out?state=auto`로, #116(탈퇴)은 `?state=withdrawn`으로 보내면 된다.
+- 발견: ① 화면 배선(`router.replace`·`pageshow`·`pagehide`)을 시험할 틀이 없다 — 스토리에서 fetch를 가짜로 바꾸는 도우미를 만들면 SC-02·SC-03·AuthGate 배선을 덮을 수 있다. ② 공통 껍데기 1280의 로고(80×32)·푸터 링크가 44px 미만(#110 ⑤와 같음, 두 번째) — #104 쪽에서 고칠 것. ③ 공통 Button 글자가 시안보다 굵어 보임(같은 600). ④ 커밋 훅·`pnpm check`가 맨 `pnpm`을 찾아 corepack만 있는 셸에서 실패(세 번째, `/tmp/pnpm-shim`으로 PATH에 둠) — `/miru-reflect`에서 훅을 `corepack pnpm`으로 바꿀지.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #112 · 테스트 참여자 허용 목록(not_invited) + CI 문서 범위(#176)
 
 - 한 것: 콜백이 ID 토큰 검사 뒤, 학생 줄·가입 대기 쿠키 전에 허용 목록 대조(`auth/invite.ts`: `email_verified === true`, 공백 제거·소문자·SHA-256, `TESTER_EMAIL_SHA256` 쉼표 목록). 없으면 `/login?error=not_invited`, 남은 다른 학생 세션·가입 대기 쿠키도 지움(`dropLeftovers`). scope `openid email`. 목록 없으면 닫힘. 비밀값 이름 `secrets.required`·`.dev.vars.example`. 로그인 문구 `not_invited`. 운영 절차 `docs/ops/remove-tester.md`(즉시 끊기 = 모든 세션 폐기). 스펙 `docs/spec/07-tester-allowlist.md`. 따로 CI PR #176: 문서만 바뀐 PR은 설치·린트·타입·테스트·빌드를 건너뜀(푸시는 늘 전체).

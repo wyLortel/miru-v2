@@ -1,28 +1,20 @@
 import { Suspense } from 'react'
 
-import { GuestShell } from '../../_components/app-shell'
-import { Button } from '../../components/ui/button'
-import { LoginError } from './login-error'
+import { GuestShell } from '@/_components/app-shell'
 
-const GOOGLE_LOGIN_PATH = '/api/v2/auth/google'
+import { LoginScreen } from './login-screen'
+import { LoginView } from './login-view'
 
+export const metadata = { title: '로그인 · MIRU' }
+
+// SC-01 로그인 — docs/spec/08-login-logout-screens.md. 로그인 전 껍데기(로고만, 스펙 01 AC-1.4)
 export default function LoginPage() {
   return (
     <GuestShell>
-      <div className="mx-auto flex w-full max-w-sm flex-col gap-6 px-6 py-24">
-        <header className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold">MIRU 시작하기</h1>
-          <p className="text-fg-3">Google 계정으로 로그인하면 내가 쓴 글을 이어서 볼 수 있어요.</p>
-        </header>
-
-        <Suspense fallback={null}>
-          <LoginError />
-        </Suspense>
-
-        <Button asChild size="lg" className="w-full">
-          <a href={GOOGLE_LOGIN_PATH}>Google로 시작하기</a>
-        </Button>
-      </div>
+      {/* 빌드 때는 쿼리를 모르므로 기본 모양을 미리 그려 둔다(쿼리를 읽으면 띠가 더해진다) */}
+      <Suspense fallback={<LoginView code={null} busy={false} />}>
+        <LoginScreen />
+      </Suspense>
     </GuestShell>
   )
 }

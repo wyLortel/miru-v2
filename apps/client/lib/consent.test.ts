@@ -77,7 +77,7 @@ describe('동의하기', () => {
     expect(await agree(SIGNUP, t.d)).toEqual({ kind: 'go', to: '/login?error=signup_expired' })
   })
 
-  it('[AC-2.3] 새 판 동의는 위조 방지 값을 붙이고 401이면 session_expired로 간다', async () => {
+  it('[AC-2.3] 새 판 동의는 위조 방지 값을 붙이고 401이면 SC-02 만료로 간다', async () => {
     const ok = deps(OK)
     expect(await agree(RENEW, ok.d)).toEqual({ kind: 'go', to: '/' })
     expect(ok.calls[0]).toMatchObject({ method: 'PUT', csrfToken: 'csrf-1' })
@@ -85,7 +85,7 @@ describe('동의하기', () => {
     const expired = deps(EXPIRED)
     expect(await agree(RENEW, expired.d)).toEqual({
       kind: 'go',
-      to: '/login?error=session_expired',
+      to: '/logged-out?state=expired', // 스펙 08 AC-5.3(OV-03)
     })
   })
 
@@ -137,9 +137,9 @@ describe('나가기', () => {
     }
   })
 
-  it('[AC-3.3] 새 판 로그아웃은 위조 방지 값을 붙이고 다른 탭에 알린 뒤 /login으로 간다', async () => {
+  it('[AC-3.3] 새 판 로그아웃은 위조 방지 값을 붙이고 다른 탭에 알린 뒤 SC-02로 간다', async () => {
     const t = deps(OK)
-    expect(await leave(RENEW, t.d)).toEqual({ kind: 'go', to: '/login' })
+    expect(await leave(RENEW, t.d)).toEqual({ kind: 'go', to: '/logged-out' }) // 스펙 08 AC-5.3
     expect(t.calls).toEqual([{ path: '/api/v2/logout', method: 'POST', csrfToken: 'csrf-1' }])
     expect(t.broadcastLogout).toHaveBeenCalledOnce()
   })
