@@ -220,7 +220,12 @@ export const WiredOutdated = meta.story({
   render: screen,
   beforeEach: () => outdatedServer.start(Date.now())(),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('button', { name: '로그아웃' })
+    // 앞 이야기의 로그인이 남아 첫 그림에는 늘 버튼이 있다 → /me 답이 들어간 뒤를 본다
+    await waitFor(() => expect(outdatedServer.calls).toContain('/api/v2/me'))
+    await new Promise((r) => setTimeout(r, 100))
+    await expect(
+      within(canvasElement).getByRole('button', { name: '로그아웃' }),
+    ).toBeInTheDocument()
     await expect(getRouter().replace).not.toHaveBeenCalled()
   },
 })
