@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #116 · SC-13 내 계정 · SC-14 탈퇴 확인 · 동의서 보기(/account/consent)
+
+- 한 것: `/account`(동의 읽기 줄 + [모든 기기에서 로그아웃] + [탈퇴와 전체 삭제]), `/account/consent`(SC-03 본문 보기 모양, 돌아가기 하나), `/account/delete`("탈퇴" 입력 → DELETE /api/v2/me). 가드에 `logoutAll`·`withdrawn`·`allowOutdatedConsent`·`canShow`(그릴 때 판도 봄). 탈퇴 흐름은 `lib/account.ts` `submitWithdraw`. 스펙 12, 스펙 10 AC-10.5 화면 쪽 고침(401 = 만료, 우영).
+- 상태: PR (feat/116-account-screens → dev), 🔴. 검증 전부 통과(백엔드 162·화면 unit 98·스토리 36, harness:check). harness:screen 4장면 310·375·310-font120 ✓, 1280은 셸 7개만 ✗(#104). 넣어 본 결함 17개 중 16개 빨강 — 못 잡은 1개: 탈퇴 page.tsx의 `allowOutdatedConsent` 빼기(꾸러미 1번). invariant-reviewer(Opus 5.5) 중 3 고침·하 2, screen-evaluator(Sonnet 5.6) 2 고침.
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #116 체크.
+- 발견: ① 탈퇴 401 뒤(그리고 원래 만료 뒤) 다른 탭은 이유 없는 logout 알림을 받아 "로그아웃했어요"를 본다(`auth-guard.ts` verify 401의 broadcast에 reason 없음) — 만료 문구로 맞출지. ② 1280 셸 44px 미만 7개 네 번째(#104). ③ `/tmp/pnpm-shim` 또 씀. ④ 셸 명령 속 `env` 글자 훅 막음 세 번째 — `/miru-reflect` 후보. ⑤ `harness:screen --mock`에 `?state=`를 못 줘 시안의 상태별(sc03 view 등) 그림을 기본 상태와만 비교함. ⑥ page.tsx 배선(AuthGate 옵션)을 보는 시험 틀이 없다.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #111 · 로그아웃 /auth/logout · 모든 기기 로그아웃 API-04 · 세션 쿠키 Max-Age 뺌
 
 - 한 것: #116을 시작하다 API-04가 없는 것을 찾음 — #111은 PR 없이 닫혀 있었다 → 다시 열고 먼저(우영). `POST /api/v2/auth/logout-all`(requireSession → requireCsrf, 내 세션 모두 `revoked_at`, 204 + 쿠키 지우기 + Clear-Site-Data). API-03을 `/auth/logout`으로 옮김(우영: 원본대로, 스펙 02의 12-31 "지금 코드 경로"를 바꿈), 옛 `/logout`은 404. 로그아웃 204(가입 대기만 있어도)에 Clear-Site-Data. `setSessionCookie`에서 `maxAge` 뺌(D-041). 화면 호출 2곳 경로. 스펙 11, 스펙 02·04·06·09 경로·글 맞춤.
