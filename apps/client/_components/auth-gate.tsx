@@ -49,7 +49,7 @@ function getGuard(queryClient: QueryClient) {
   const g = new AuthGuard({
     fetchMe,
     async postLogout(csrfToken) {
-      const result = await apiWrite('/api/v2/logout', { method: 'POST', csrfToken })
+      const result = await apiWrite('/api/v2/auth/logout', { method: 'POST', csrfToken })
       if (result.ok) return 'ok'
       return result.reason === 'expired' ? 'expired' : 'failed'
     },

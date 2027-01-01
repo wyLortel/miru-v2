@@ -38,10 +38,10 @@ export function createApp(register?: (api: Hono<AppEnv>) => void) {
   })
 
   api.route('/auth', googleAuth)
+  api.route('/auth', logout) // API-03 /auth/logout · API-04 /auth/logout-all
   api.route('/me/consent', consentRoute)
   api.route('/me', me)
   api.route('/me', account) // API-25 탈퇴
-  api.route('/logout', logout)
   api.route('/ops', ops)
   register?.(api)
 

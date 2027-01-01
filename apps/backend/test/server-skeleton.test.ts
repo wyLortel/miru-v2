@@ -116,7 +116,7 @@ describe('경로 목록 (BR-113)', () => {
 
   it('[AC-1.3] 잘못된 메서드와 옛 관리자 주소는 404다', async () => {
     const wrongMethods: [string, string][] = [
-      ['GET', '/api/v2/logout'],
+      ['GET', '/api/v2/auth/logout'],
       ['POST', '/api/v2/me'],
       ['DELETE', '/api/v2/auth/google'],
       ['PUT', '/api/v2/health'],
@@ -189,7 +189,7 @@ describe('오류 응답 (5-4, BR-514)', () => {
       [
         403,
         app.request(
-          '/api/v2/logout',
+          '/api/v2/auth/logout',
           {
             method: 'POST',
             headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
@@ -197,7 +197,10 @@ describe('오류 응답 (5-4, BR-514)', () => {
           env,
         ),
       ],
-      [415, app.request('/api/v2/logout', { method: 'POST', headers: { origin: ORIGIN } }, env)],
+      [
+        415,
+        app.request('/api/v2/auth/logout', { method: 'POST', headers: { origin: ORIGIN } }, env),
+      ],
       [200, app.request('/api/v2/health', {}, env)],
     ]
 
@@ -245,7 +248,7 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
       if (origin === undefined) delete headers.origin
       else headers.origin = origin
 
-      for (const path of ['/api/v2/test/write', '/api/v2/logout']) {
+      for (const path of ['/api/v2/test/write', '/api/v2/auth/logout', '/api/v2/auth/logout-all']) {
         const res = await testApp.request(path, { method: 'POST', headers }, env)
         expect(res.status, `${origin} ${path}`).toBe(403)
         expect(((await res.json()) as ErrorBody).error.code).toBe('FORBIDDEN')
@@ -298,10 +301,12 @@ describe('쓰기 요청 검사 순서 (BR-110: 403 → 415 → 401)', () => {
     const headers = writeHeaders(device)
     delete headers['content-type']
 
-    const res = await app.request('/api/v2/logout', { method: 'POST', headers }, env)
-
-    expect(res.status).toBe(415)
-    expect(((await res.json()) as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+    // 모든 기기 로그아웃도 같다 — requireCsrf는 JSON을 다시 보지 않아 바깥 originCheck가 맡는다(#111 리뷰 [5])
+    for (const path of ['/api/v2/auth/logout', '/api/v2/auth/logout-all']) {
+      const res = await app.request(path, { method: 'POST', headers }, env)
+      expect(res.status, path).toBe(415)
+      expect(((await res.json()) as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+    }
     // 로그아웃은 세션을 취소하지 않았다(로그아웃은 원래 마지막 사용 시각을 바꾸지 않아 취소 여부로 본다)
     expect((await sessionRow(device.token))?.revokedAt).toBeNull()
   })
@@ -375,7 +380,7 @@ describe('기록 (DC-21, I1)', () => {
 
     log({
       request_id: 'r_0000000000000000',
-      route: 'POST /api/v2/logout',
+      route: 'POST /api/v2/auth/logout',
       status: 500,
       result: 'INTERNAL',
       ms: 3,
@@ -480,7 +485,7 @@ describe('기록 (DC-21, I1)', () => {
       ), // 422: JSON 아님
       app.request(`/api/v2/zz-${encoded}?q=${encoded}`, {}, env), // 404: 주소에 글
       app.request(
-        '/api/v2/logout',
+        '/api/v2/auth/logout',
         { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'text/plain' }, body: CANARY },
         env,
       ), // 415

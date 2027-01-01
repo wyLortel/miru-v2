@@ -4,7 +4,7 @@ import { matchedRoutes } from 'hono/route'
 import { log } from '../logging/log'
 import type { AppEnv } from './app-env'
 
-// 등록된 경로 틀(예 'POST /api/v2/logout'). 실제 주소는 쓰지 않는다(BR-514 ③)
+// 등록된 경로 틀(예 'POST /api/v2/auth/logout'). 실제 주소는 쓰지 않는다(BR-514 ③)
 // 미들웨어(ALL)만 맞았으면 목록 밖 경로 → 'NOT_FOUND'
 function routeTemplate(c: Context) {
   const route = matchedRoutes(c)

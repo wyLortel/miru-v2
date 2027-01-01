@@ -37,7 +37,7 @@ function getMe(cookie: string) {
 // 본문 없는 쓰기도 JSON 헤더를 붙인다(2026-12-28 우영 결정, BR-110 415) — 화면 apiWrite와 같게
 function postLogout(headers: Record<string, string>) {
   return app.request(
-    '/api/v2/logout',
+    '/api/v2/auth/logout',
     { method: 'POST', headers: { 'content-type': 'application/json', ...headers } },
     env,
   )
@@ -51,7 +51,7 @@ async function sessionRow(token: string) {
     .get()
 }
 
-describe('POST /api/v2/logout', () => {
+describe('POST /api/v2/auth/logout', () => {
   it('현재 기기 세션만 취소하고 쿠키를 지운다. 이전 쿠키로는 /me가 401', async () => {
     const userId = await createUser()
     const pc = await newDevice(userId)

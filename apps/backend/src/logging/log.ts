@@ -15,7 +15,7 @@ const matches = (pattern: RegExp) => (v: unknown) => typeof v === 'string' && pa
 // 값이 틀 모양이 아니면 버린다 — 허락 키에 실수로 학생 글을 넣어도 남지 않게
 const ALLOWED: Record<string, (v: unknown) => boolean> = {
   request_id: matches(/^r_[0-9a-f]{16}$/),
-  // 경로 틀만(예 'POST /api/v2/logout'). 실제 주소·쿼리는 안 됨(BR-514 ③)
+  // 경로 틀만(예 'POST /api/v2/auth/logout'). 실제 주소·쿼리는 안 됨(BR-514 ③)
   route: (v) => v === 'NOT_FOUND' || matches(/^[A-Z]{3,7} \/[A-Za-z0-9_/:*.-]{0,100}$/)(v),
   status: isCount,
   result: matches(CODE),

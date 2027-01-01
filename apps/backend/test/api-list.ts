@@ -3,7 +3,7 @@
 export const API_LIST = [
   ['API-01', 'GET', '/auth/google'],
   ['API-02', 'GET', '/auth/google/callback'],
-  ['API-03', 'POST', '/logout'],
+  ['API-03', 'POST', '/auth/logout'],
   ['API-04', 'POST', '/auth/logout-all'],
   ['API-05', 'GET', '/me'],
   ['API-06', 'PUT', '/me/consent'],

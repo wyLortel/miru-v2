@@ -24,7 +24,7 @@ describe('apiWrite', () => {
   it('[BR-110] 본문이 없는 쓰기에도 JSON 헤더와 위조 방지 값을 붙인다', async () => {
     const calls = captureFetch()
 
-    await apiWrite('/api/v2/logout', { method: 'POST', csrfToken: 'csrf-1' })
+    await apiWrite('/api/v2/auth/logout', { method: 'POST', csrfToken: 'csrf-1' })
     await apiWrite('/api/v2/x', { method: 'PUT', csrfToken: 'csrf-1', body: { a: 1 } })
 
     for (const init of calls) {

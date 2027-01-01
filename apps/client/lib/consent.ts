@@ -70,7 +70,10 @@ export async function agree(form: ConsentForm, deps: ConsentDeps): Promise<Outco
 
 export async function leave(form: ConsentForm, deps: ConsentDeps): Promise<Outcome> {
   // 처음 가입: 로그아웃이 가입 대기 쿠키를 지운다(서버 04 AC-4.1). 새 판: 세션을 끊는다
-  const result = await deps.write('/api/v2/logout', { method: 'POST', csrfToken: csrfOf(form) })
+  const result = await deps.write('/api/v2/auth/logout', {
+    method: 'POST',
+    csrfToken: csrfOf(form),
+  })
   // 401 = 지울 쿠키·세션이 이미 없음 → 나간 것과 같다
   if (result.ok || result.reason === 'expired') {
     // 처음 가입은 계정이 없어 로그인 화면으로. 새 판은 로그아웃이라 SC-02(스펙 08 AC-5.3)

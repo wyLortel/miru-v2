@@ -122,7 +122,7 @@ describe('나가기', () => {
     for (const result of [OK, EXPIRED]) {
       const t = deps(result)
       expect(await leave(SIGNUP, t.d)).toEqual({ kind: 'go', to: '/login' })
-      expect(t.calls).toEqual([{ path: '/api/v2/logout', method: 'POST', csrfToken: null }])
+      expect(t.calls).toEqual([{ path: '/api/v2/auth/logout', method: 'POST', csrfToken: null }])
     }
   })
 
@@ -140,7 +140,7 @@ describe('나가기', () => {
   it('[AC-3.3] 새 판 로그아웃은 위조 방지 값을 붙이고 다른 탭에 알린 뒤 SC-02로 간다', async () => {
     const t = deps(OK)
     expect(await leave(RENEW, t.d)).toEqual({ kind: 'go', to: '/logged-out' }) // 스펙 08 AC-5.3
-    expect(t.calls).toEqual([{ path: '/api/v2/logout', method: 'POST', csrfToken: 'csrf-1' }])
+    expect(t.calls).toEqual([{ path: '/api/v2/auth/logout', method: 'POST', csrfToken: 'csrf-1' }])
     expect(t.broadcastLogout).toHaveBeenCalledOnce()
   })
 })

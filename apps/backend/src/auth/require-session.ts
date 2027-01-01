@@ -18,6 +18,11 @@ export type AuthEnv = {
 // 기존 이름 유지(시험·기능이 함께 씀) — 남의 것과 없는 것은 같은 404(I6)
 export { noStore, notFound as ownedNotFound, isAllowedOrigin }
 
+// 브라우저가 이 사이트의 캐시·쿠키·저장소를 지우게 한다(공용 PC, 모듈2 S3). 로그아웃 204·401이 함께 쓴다
+export function clearSiteData(c: Context) {
+  c.header('Clear-Site-Data', '"cache", "cookies", "storage"')
+}
+
 // 401: 세션 쿠키를 가져온 요청이면 쿠키를 지우고 이 사이트의 캐시·저장소도 지우게 한다
 // (공용 PC에서 끝난 세션의 흔적이 남지 않게, 01_API_목록 5-1 6번·C-07)
 export function unauthorized<E extends { Bindings: Env }>(
@@ -26,7 +31,7 @@ export function unauthorized<E extends { Bindings: Env }>(
 ) {
   if (hadSessionCookie) {
     clearSessionCookie(c)
-    c.header('Clear-Site-Data', '"cache", "cookies", "storage"')
+    clearSiteData(c)
   }
   return errorResponse(c, 'UNAUTHORIZED')
 }
