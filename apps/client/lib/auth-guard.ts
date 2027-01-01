@@ -1,7 +1,7 @@
 // 공용 PC 보호: 브라우저에 이미 도착한 개인 화면을 언제 가리고 언제 열지 정하는 상태 관리
 // React와 분리해 두어 테스트에서 늦은 응답·다른 탭 로그아웃을 재현할 수 있음
 
-// consent: 동의서 판이 지금 판인지(API-05, D-074-6). outdated면 SC-03 새 판 동의로(화면은 다음 이슈)
+// consent: 동의서 판이 지금 판인지(API-05, D-074-6). outdated면 SC-03 새 판 동의로(needs-consent)
 export type Me = { loggedIn: true; consent: 'current' | 'outdated'; csrfToken: string }
 export type MeResult = { status: 'authenticated'; me: Me } | { status: 'unauthenticated' }
 export type LogoutResult = 'ok' | 'expired' | 'failed'
@@ -12,9 +12,17 @@ export type LogoutResult = 'ok' | 'expired' | 'failed'
 // - ready: 본인 확인 완료 (보임)
 // - error: 확인 실패·네트워크 오류 (가림 유지, 다시 확인 버튼)
 // - signed-out: 로그인 필요 (개인 화면 제거)
+// - needs-consent: 로그인은 됐지만 동의서 판이 옛것 (개인 화면 제거, /consent로 — docs/spec/06 AC-4.1)
 // - logging-out / logout-failed: 로그아웃 중 / 실패 (가림)
 export type Phase =
-  'checking' | 'hidden' | 'ready' | 'error' | 'signed-out' | 'logging-out' | 'logout-failed'
+  | 'checking'
+  | 'hidden'
+  | 'ready'
+  | 'error'
+  | 'signed-out'
+  | 'needs-consent'
+  | 'logging-out'
+  | 'logout-failed'
 
 export type GuardState = {
   phase: Phase
@@ -105,6 +113,13 @@ export class AuthGuard {
     if (result.status === 'unauthenticated') {
       this.dropAccount('signed-out', previous ? 'expired' : 'none')
       if (previous) this.deps.broadcast({ type: 'logout' })
+      return
+    }
+
+    // 새 판에 동의하기 전에는 쓰지 않는다(D-074-6). 숨긴 채 그려 두면 안쪽 화면이 개인 자료를 불러오므로
+    // me를 비워 아예 그리지 않는다. 같은 세션이라 다른 탭에 알릴 것은 없다(다른 탭도 다음 확인에서 같은 답을 받는다)
+    if (result.me.consent !== 'current') {
+      this.dropAccount('needs-consent', 'none')
       return
     }
 

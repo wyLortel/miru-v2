@@ -271,3 +271,22 @@ describe('로그아웃', () => {
     expect(t.sent).not.toContainEqual({ type: 'logout' })
   })
 })
+
+describe('동의서 판이 바뀐 학생 (docs/spec/06-consent-screen.md)', () => {
+  it('[AC-4.1] outdated 학생은 본인 확인이 끝나도 개인 화면을 열지 않고 동의 화면으로 보낸다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    expect(t.visible()).toBe(true)
+
+    // 쓰는 중 판이 올라감(예: 배포) → 다음 확인에서 outdated
+    const p = t.guard.verify()
+    await t.answer(1, authed({ ...A, consent: 'outdated' }))
+    await p
+
+    expect(t.guard.getState().phase).toBe('needs-consent')
+    // 개인 화면을 아예 그리지 않는다 — 숨긴 채 그려 두면 안쪽 화면이 개인 자료를 불러온다
+    expect(t.guard.getState().me).toBeNull()
+    expect(t.visible()).toBe(false)
+    expect(t.resetData).toHaveBeenCalled()
+  })
+})
