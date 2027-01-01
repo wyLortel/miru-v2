@@ -44,21 +44,33 @@ export async function hashSessionToken(token: string) {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// 로그인 성공 때마다 새 세션을 만들고 원본 번호를 돌려줌 (기기별 접속 구분)
-// expiresAt = 로그인 후 총시간 한도
-export async function createLoginSession(db: Db, env: Env, userId: string) {
+// 새 세션 한 줄의 값(원본 번호는 쿠키로만, DB에는 해시). 가입 동의 묶음(API-06)도 이 값을 쓴다
+export async function newLoginSession(env: Env, now: number) {
   const token = generateSessionToken()
-  const now = new Date()
+  return {
+    token,
+    id: crypto.randomUUID(),
+    tokenHash: await hashSessionToken(token),
+    // 로그인 후 총시간 한도
+    expiresAt: now + sessionLimits(env).absoluteSeconds * 1000,
+  }
+}
+
+// 로그인 성공 때마다 새 세션을 만들고 원본 번호를 돌려줌 (기기별 접속 구분)
+export async function createLoginSession(db: Db, env: Env, userId: string) {
+  const now = Date.now()
+  const session = await newLoginSession(env, now)
 
   await db.insert(loginSessions).values({
+    id: session.id,
     userId,
-    tokenHash: await hashSessionToken(token),
-    expiresAt: new Date(now.getTime() + sessionLimits(env).absoluteSeconds * 1000),
-    createdAt: now,
-    lastUsedAt: now,
+    tokenHash: session.tokenHash,
+    expiresAt: new Date(session.expiresAt),
+    createdAt: new Date(now),
+    lastUsedAt: new Date(now),
   })
 
-  return token
+  return session.token
 }
 
 // 세션 번호만 담은 보호된 쿠키 발급 (학생 글, 이메일은 넣지 않음)

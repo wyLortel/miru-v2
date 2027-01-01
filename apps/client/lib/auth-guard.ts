@@ -1,7 +1,8 @@
 // 공용 PC 보호: 브라우저에 이미 도착한 개인 화면을 언제 가리고 언제 열지 정하는 상태 관리
 // React와 분리해 두어 테스트에서 늦은 응답·다른 탭 로그아웃을 재현할 수 있음
 
-export type Me = { loggedIn: true; aiConsent: boolean; csrfToken: string }
+// consent: 동의서 판이 지금 판인지(API-05, D-074-6). outdated면 SC-03 새 판 동의로(화면은 다음 이슈)
+export type Me = { loggedIn: true; consent: 'current' | 'outdated'; csrfToken: string }
 export type MeResult = { status: 'authenticated'; me: Me } | { status: 'unauthenticated' }
 export type LogoutResult = 'ok' | 'expired' | 'failed'
 
