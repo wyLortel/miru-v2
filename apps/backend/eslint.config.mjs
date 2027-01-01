@@ -34,6 +34,15 @@ const ROUTE_DB_IMPORTS = {
     '고치는 법: 서비스 함수를 만들어 거기서 repo를 부른다.',
 }
 
+// aiGateway 안의 부품을 밖에서 바로 부르면 동의·스위치·한도를 건너뛴다
+const GATEWAY_INNER_IMPORTS = {
+  group: ['**/aiGateway/openai', '**/limits/usage', '**/settings/settings'],
+  message:
+    'OpenAI 호출·한도 예약·비상 스위치는 aiGateway/gateway.ts의 callAI로만 쓴다. ' +
+    '왜: 따로 부르면 동의·스위치·한도 중 하나를 건너뛸 수 있다(I7, I12, BR-609). ' +
+    '고치는 법: callAI를 부르고 결과의 reason을 본다.',
+}
+
 export default defineConfig(
   {
     ignores: ['node_modules/**', '.wrangler/**', 'dist/**', 'worker-configuration.d.ts'],
@@ -74,11 +83,20 @@ export default defineConfig(
     rules: { 'no-restricted-syntax': 'off' },
   },
   {
+    files: ['src/**/*.ts'],
+    ignores: ['src/aiGateway/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [GATEWAY_INNER_IMPORTS] }] },
+  },
+  {
     files: pureFiles,
-    rules: { 'no-restricted-imports': ['error', { patterns: [IO_IMPORTS] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [IO_IMPORTS, GATEWAY_INNER_IMPORTS] }],
+    },
   },
   {
     files: ['src/routes/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [ROUTE_DB_IMPORTS] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [ROUTE_DB_IMPORTS, GATEWAY_INNER_IMPORTS] }],
+    },
   },
 )

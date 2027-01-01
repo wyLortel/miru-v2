@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { ConsentNeededError } from '../consent/consent'
 import { KeyError } from '../crypto/canary'
 import { errorResponse } from '../shared/errors'
 
@@ -21,6 +22,10 @@ export function safeErrors(err: Error, c: Context) {
   if (err instanceof KeyError) {
     c.set('result', 'KEY_UNAVAILABLE')
     return errorResponse(c, 'KEY_UNAVAILABLE')
+  }
+  if (err instanceof ConsentNeededError) {
+    c.set('result', 'CONSENT_NEEDED')
+    return errorResponse(c, 'CONSENT_NEEDED')
   }
   c.set('errorName', STANDARD_NAMES.has(err.name) ? err.name : 'Other')
   c.set('result', 'UNCAUGHT')
