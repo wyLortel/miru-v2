@@ -52,7 +52,7 @@ if (/^apps\/backend\/drizzle\/.+\.(sql|json)$/.test(rel)) {
   if (committed) {
     block(
       '이미 커밋된 마이그레이션은 고치지 않는다 — 더하기만(DC-22). ' +
-        'schema.ts를 고친 뒤 `pnpm db:generate`로 새 마이그레이션을 만든다. 칸은 NULL 허용·기본값으로만 더한다.',
+        '새 번호의 SQL 파일을 손으로 더하고 schema.ts를 같이 고친다(db:generate 안 씀, 스펙 03). 칸은 NULL 허용·기본값으로만 더한다.',
     )
   }
 }

@@ -141,7 +141,7 @@ const RULES = [
       (/apps\/backend\/drizzle\/\S*\d{4}_\S+\.(sql|json)|drizzle\/meta\//.test(s) ||
         (/(^|[\s'"/])\.design\b|MIRU_설계/.test(s) && !/^(cp|rsync)\b/.test(s)) ||
         /(^|\s)>>?\s*\S*(\.design\/|MIRU_설계)/.test(s)),
-    why: '커밋된 마이그레이션(더하기만, DC-22)이나 설계 원본(.design)을 Bash로 고치지 않는다. 새 마이그레이션은 `pnpm db:generate`.',
+    why: '커밋된 마이그레이션(더하기만, DC-22)이나 설계 원본(.design)을 Bash로 고치지 않는다. 새 마이그레이션은 새 번호의 SQL 파일로(스펙 03).',
   },
 ]
 

@@ -6,6 +6,8 @@
 //   3. secrets : 비밀값·설계 원본이 저장소에 들어가지 않는다 (D-070-3, D-048-4)
 //   4. naming  : 저장소 파일 이름은 `<기능>.repo.ts` (docs/architecture.md)
 //   5. static  : 화면은 서버 코드 없는 정적 내보내기 (D-070-2, IF-07)
+//   6. testids : 테스트 이름은 지키는 규칙 번호로 시작 (D-076)
+//   7. migrations : 부모 표 DROP TABLE 금지, 기존 마이그레이션 파일 고치지 않기 (05 14-0, DC-22)
 // 예외가 꼭 필요하면 그 줄에 `harness-allow: <이유>` 주석을 단다. 이유 없는 예외는 리뷰에서 막는다.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -371,10 +373,86 @@ if (run('testids')) {
     )
 }
 
+// ---------- 7. migrations ----------
+// D1은 외래 키를 끌 수 없어 부모 표를 DROP하면 CASCADE로 자식 줄(학생 글)이 모두 지워진다(05 14-0, I2).
+// ① 부모 표 DROP TABLE 금지(M3). 자식 표가 생기기 전의 맞추기 파일 0002_users_align.sql만 예외(M2, #106).
+//    새 FK 대상 표가 생기면 같은 PR에서 PARENT_TABLES를 고친다.
+// ② dev에 이미 있는 마이그레이션 파일은 고치거나 지우지 않는다 — 적용된 DB와 파일이 달라진다(DC-22, M5).
+const MIGRATION = /^apps\/backend\/drizzle\/[^/]+\.sql$/
+const M2_EXCEPTION = 'apps/backend/drizzle/0002_users_align.sql'
+const PARENT_TABLES = [
+  'users',
+  'talks',
+  'talk_messages',
+  'answers',
+  'answer_sentences',
+  'graph_scenes',
+]
+// 표 이름: main. · "main". · [main]. 같은 접두와 ` " [ ] 따옴표를 허용한다(#106 리뷰 [1])
+const NAME = `(?:[\`"\\[]?main[\`"\\]]?\\s*\\.\\s*)?[\`"\\[]?(${PARENT_TABLES.join('|')})[\`"\\]]?(?![\\w])`
+const FORBIDDEN = [
+  [
+    new RegExp(`\\bDROP\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${NAME}`, 'gi'),
+    (t) =>
+      `부모 표 ${t}를 DROP TABLE 하면 D1이 CASCADE로 자식 줄을 모두 지운다(05 14-0 M3) → 칸 더하기(ALTER TABLE … ADD COLUMN)나 새 표만 쓴다. 구조를 꼭 바꿔야 하면 옮기는 절차를 따로 설계하고 우영에게 묻는다`,
+  ],
+  [
+    // RENAME 뒤 옛 이름 표를 DROP하면 자식 FK가 옛 이름을 따라가 CASCADE로 지워진다(손으로 쓰는 "표 다시 만들기")
+    new RegExp(`\\bALTER\\s+TABLE\\s+${NAME}\\s+RENAME\\b`, 'gi'),
+    (t) =>
+      `부모 표 ${t}의 이름·칸 이름을 바꾸지 않는다 — RENAME 뒤 DROP은 자식 줄을 지우고(14-0 M3), 칸 이름 바꾸기는 더하기만 규칙(M5) 밖이다`,
+  ],
+  [
+    new RegExp(`\\bDELETE\\s+FROM\\s+${NAME}`, 'gi'),
+    (t) =>
+      `마이그레이션에서 ${t} 줄을 지우지 않는다 — 학생 글을 지우는 길은 네 곳뿐이다(I2). 정리가 꼭 필요하면 우영에게 묻는다`,
+  ],
+  [
+    /\bALTER\s+TABLE\s+\S+\s+DROP\s+COLUMN\b()/gi,
+    () => `칸을 지우지 않는다 — DB와 API는 더하기만(05 14-0 M5, DC-22)`,
+  ],
+]
+if (run('migrations')) {
+  for (const file of files) {
+    if (!MIGRATION.test(file) || file === M2_EXCEPTION) continue
+    let text = ''
+    try {
+      text = readFileSync(file, 'utf8')
+    } catch {
+      continue
+    }
+    // 주석(-- …, /* … */)은 실행되지 않으니 뺀다. 줄을 바꿔 써도 잡히게 파일 전체를 공백 하나로 합쳐 본다
+    const sql = text
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/--[^\n]*/g, ' ')
+      .replace(/\s+/g, ' ')
+    for (const [pattern, why] of FORBIDDEN)
+      for (const m of sql.matchAll(pattern)) report('migrations', file, 0, why(m[1]))
+  }
+  // MIGRATIONS_BASE: 시험에서 비교 대상을 바꿀 때만 쓴다
+  const base = process.env.MIGRATIONS_BASE ?? 'origin/dev'
+  try {
+    const changed = execFileSync(
+      'git',
+      ['diff', '--name-only', '--diff-filter=MDR', base, '--', 'apps/backend/drizzle/*.sql'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    )
+      .split('\n')
+      .filter(Boolean)
+    for (const file of changed)
+      report(
+        'migrations',
+        file,
+        0,
+        `${base}에 이미 있는 마이그레이션 파일을 고치거나 지웠다 → 적용된 DB와 파일이 달라진다(DC-22). 되돌리고 새 번호의 파일을 더한다`,
+      )
+  } catch {} // 비교 대상이 없으면(얕은 clone) 건너뛴다
+}
+
 // ---------- 결과 ----------
 if (problems.length === 0) {
   console.log(
-    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static, testids'})`,
+    `harness:check 통과 (${only.length ? only.join(', ') : 'tokens, copy, secrets, naming, static, testids, migrations'})`,
   )
   process.exit(0)
 }

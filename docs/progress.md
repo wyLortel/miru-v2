@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #106 · 1차 표 16개 + DB가 거절해야 하는 것을 진짜 D1에서 시험
+
+- 한 것: `0002_users_align.sql`(users·login_sessions를 STRICT·ms·동의 NOT NULL로 다시 만듦, 기존 줄 비움 — M2 한 번뿐) + `0003_first_tables.sql`(05 14절 DDL 그대로). `schema.ts` 16표는 타입용, `[AC-1.2]`가 이름·타입·NOT NULL을 진짜 D1과 비교. 15-2 각 줄·UK①④·지우기 S1·S4·S5 시험 23개(거절한 CHECK 식·UNIQUE 칸까지 봄). Google 콜백은 처음 온 계정을 만들지 않음(`/login?error=signup_not_ready`, #109 전까지). `harness:check migrations`(부모 표 DROP·RENAME·DELETE FROM, DROP COLUMN, 기존 마이그레이션 고치기 금지). `db:generate`는 실패하게. 스펙 `docs/spec/03-first-schema.md`.
+- 상태: PR (feat/106-first-schema → dev), 🔴. 검증 전부 통과(백엔드 103·화면 35). 넣어 본 결함 5개 모두 빨개짐. 독립 리뷰(opus) 지적 7개 중 6개 고침, 1개(staging 적용 순서) 우영 확인.
+- 다음: 합쳐지면 순서표 #157에서 #106 체크 → #107·#109 시작 가능(선행 #106).
+- 발견: ① staging D1에 0002를 적용하면 시험 계정이 0이 되고 #109 전까지 아무도 로그인 못 함 — #109와 같은 배포에서 "워커 → 마이그레이션" 순서 추천. ② 05 설계 문서 1절 `login_sessions`를 코드 모양(id UUID + token_hash + expires_at)으로 고칠 것(우영, `.design/`). ③ 이슈 #106 예시 "다른 대화의 학생 말을 칸 초안이 가리키면 DB가 거절한다"는 DDL(단일 칸 FK, DC-34)로는 못 막음 — 칸 담기 코드(각 이슈)의 일. ④ 커밋 훅이 `pnpm`을 PATH에서 찾는다 — corepack만 있는 셸에서는 실패(우회하지 않고 PATH에 shim을 둠).
+- 물을 것: PR 꾸러미.
+
 ## 2026-12-31 · #105 · 서버 뼈대(요청 번호·같은 404·보안 헤더·쓰기 검사 순서·허락 키 기록)
 
 - 한 것: `createApp` 한 곳에서 requestId → accessLog → securityHeaders → onError → originCheck(403→415) → 라우트. 오류 한 모양 `{error:{code,message,request_id}}`, `notFound()` 하나. `log.ts` 허락 키 + 값 모양 검사, 요청마다 한 줄(경로 틀만). Google `console.error` 3줄 → 결과 코드(eslint-disable 0). Zod strict `validateJson`(422는 칸·규칙 이름만). `/ops/health` 자리(전용 토큰). 경로 목록 시험(34개 + 예외 2). `/`·`/health` 지움. 화면 `apiWrite`는 늘 JSON 헤더. 스펙 `docs/spec/02-server-skeleton.md`.

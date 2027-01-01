@@ -14,12 +14,16 @@ export const db = createDb(env.DB)
 // 기록·응답에서 찾기 쉬운 가짜 학생 문장(카나리, 모듈9 L-5)
 export const CANARY = '카나리-합성문장-7731 아버지가 쓰러지셨을 때'
 
+// 학생 줄의 값: 학생 줄은 동의해야 생긴다(D-074, 동의 칸 NOT NULL) → 시험 학생도 동의한 채로 만든다.
+// 판 이름은 시험용. 지금 판 상수와 비교하는 일은 #109·#138에서
+export function studentValues(googleSub = `sub-${crypto.randomUUID()}`) {
+  const now = new Date()
+  return { googleSub, aiConsentVersion: 'test-consent', aiConsentAt: now, createdAt: now }
+}
+
 // 학생 한 명(줄 번호마다 새 Google 번호 → 시험끼리 섞이지 않음)
-export async function createStudent() {
-  const [user] = await db
-    .insert(users)
-    .values({ googleSub: `sub-${crypto.randomUUID()}`, createdAt: new Date() })
-    .returning()
+export async function createStudent(googleSub?: string) {
+  const [user] = await db.insert(users).values(studentValues(googleSub)).returning()
   return user.id
 }
 

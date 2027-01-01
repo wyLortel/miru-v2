@@ -99,6 +99,9 @@ jobs:
 
       #하네스 검사: 디자인 토큰·압박하는 말·비밀값 (scripts/harness, docs/design-system.md)
       - name: Check harness rules
+        env:
+          #마이그레이션 파일을 고쳤는지 PR의 대상 브랜치(dev·main)와 비교 (push는 비어 있어 origin/dev)
+          MIGRATIONS_BASE: origin/${{ github.base_ref || 'dev' }}
         run: pnpm harness:check && pnpm harness:test
 
       #PR 위험도: 사람이 이 PR을 볼지(🔴/🟡/🟢)를 기계가 정해 Actions 요약에 남김 (docs/review-policy.md)

@@ -7,6 +7,7 @@ import { CSRF_HEADER, requireCsrf, requireSession, type AuthEnv } from '../src/a
 import { createLoginSession, csrfTokenFor, hashSessionToken } from '../src/auth/session'
 import { createDb } from '../src/db'
 import { loginSessions, users } from '../src/db/schema'
+import { studentValues } from './helpers'
 
 const SESSION_COOKIE = '__Host-miru_session'
 const ORIGIN = 'http://localhost:3000' // 테스트 환경의 허용 주소
@@ -19,10 +20,7 @@ afterEach(() => {
 })
 
 async function createUser() {
-  const [user] = await db
-    .insert(users)
-    .values({ googleSub: `sub-${crypto.randomUUID()}`, createdAt: new Date() })
-    .returning()
+  const [user] = await db.insert(users).values(studentValues()).returning()
   return user.id
 }
 

@@ -14,6 +14,7 @@ import { createGoogleAuth, type GoogleAuthDeps } from '../src/auth/google'
 import { hashSessionToken } from '../src/auth/session'
 import { createDb } from '../src/db'
 import { loginSessions, users } from '../src/db/schema'
+import { createStudent } from './helpers'
 
 const START = '/api/v2/auth/google'
 const CALLBACK = '/api/v2/auth/google/callback'
@@ -95,7 +96,15 @@ function callback(app: Hono<{ Bindings: Env }>, query: string, cookie?: string) 
 }
 
 // 전체 흐름: 시작 → Google 복귀
+// 처음 온 계정은 학생 줄을 만들지 않는다(D-074, #109 전까지) → 로그인 시험은 이미 있는 계정으로
 async function loginAs(sub: string) {
+  if (!(await createDb(env.DB).select().from(users).where(eq(users.googleSub, sub)).get()))
+    await createStudent(sub)
+  return loginFresh(sub)
+}
+
+// 계정을 미리 만들지 않고 Google에서 돌아옴
+async function loginFresh(sub: string) {
   const ctx = buildApp((nonce) => signIdToken({ sub, nonce }))
   const login = await startLogin(ctx.app)
   ctx.setNonce(login.nonce)
@@ -165,17 +174,31 @@ describe('GET /api/v2/auth/google/callback', () => {
     }
   })
 
-  it('로그인만으로 AI 전송 동의를 켜지 않는다', async () => {
+  it('[AC-4.1] 처음 온 계정은 학생 줄과 세션 없이 signup_not_ready로 돌려보낸다', async () => {
+    const sub = `sub-${crypto.randomUUID()}`
+    const before = await totalSessions()
+
+    const { res } = await loginFresh(sub)
+
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('/login?error=signup_not_ready')
+    expect(cookieValue(res, SESSION_COOKIE)).toBeUndefined()
+    // 동의 없는 학생 줄이 생기지 않음(D-074) — 이유까지: 줄 0개, 세션 수 그대로
+    expect(await sessionsOf(sub)).toEqual({ userCount: 0, sessions: [] })
+    expect(await totalSessions()).toBe(before)
+  })
+
+  it('[AC-1.5] 로그인하면 세션 시각이 epoch 밀리초로 저장된다', async () => {
     const sub = `sub-${crypto.randomUUID()}`
     await loginAs(sub)
-    const row = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?')
-      .bind(sub)
-      .first<Record<string, unknown>>()
-    expect(row).not.toBeNull()
-    // 동의 관련 값이 생기더라도 로그인 시점에는 꺼져 있어야 함
-    for (const [key, value] of Object.entries(row!)) {
-      if (/consent/i.test(key)) expect(value).toBeFalsy()
-    }
+    const user = await createDb(env.DB).select().from(users).where(eq(users.googleSub, sub)).get()
+    const row = await env.DB.prepare(
+      'SELECT created_at, last_used_at, expires_at FROM login_sessions WHERE user_id = ?',
+    )
+      .bind(user!.id)
+      .first<Record<string, number>>()
+    // 초 단위(10자리)면 7일이 7,000일이 된다(DC-32)
+    for (const value of Object.values(row!)) expect(value).toBeGreaterThanOrEqual(1_600_000_000_000)
   })
 
   describe('세션을 만들지 않는 경우', () => {

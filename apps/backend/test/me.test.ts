@@ -7,16 +7,14 @@ import { createLoginSession, hashSessionToken } from '../src/auth/session'
 import { ownedNotFound, requireSession, type AuthEnv } from '../src/auth/require-session'
 import { createDb } from '../src/db'
 import { loginSessions, users } from '../src/db/schema'
+import { studentValues } from './helpers'
 
 const SESSION_COOKIE = '__Host-miru_session'
 const db = createDb(env.DB)
 
 // 가상 사용자 + 세션 하나 만들고 브라우저가 보낼 쿠키 헤더를 돌려줌
 async function createUserWithSession() {
-  const [user] = await db
-    .insert(users)
-    .values({ googleSub: `sub-${crypto.randomUUID()}`, createdAt: new Date() })
-    .returning()
+  const [user] = await db.insert(users).values(studentValues()).returning()
   const token = await createLoginSession(db, env, user.id)
   return { userId: user.id, token, cookie: `${SESSION_COOKIE}=${token}` }
 }
@@ -63,10 +61,16 @@ describe('GET /api/v2/me', () => {
 
     it('만료된 세션', async () => {
       const { token, cookie } = await createUserWithSession()
-      // 시간을 앞당기는 대신 만료 시각을 과거로 바꿈
+      // 시간을 앞당기는 대신 만료 시각을 과거로 바꿈.
+      // 만든 때·마지막 사용도 함께 당긴다: DB가 만료 시각 >= 만든 때를 본다(0002 CHECK). 마지막 사용은 한도 안
+      const past = Date.now() - 2000
       await db
         .update(loginSessions)
-        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .set({
+          createdAt: new Date(past),
+          lastUsedAt: new Date(past),
+          expiresAt: new Date(past + 1000),
+        })
         .where(eq(loginSessions.tokenHash, await hashSessionToken(token)))
 
       await expect401(await get('/api/v2/me', cookie))
