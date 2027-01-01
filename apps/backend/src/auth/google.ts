@@ -50,19 +50,13 @@ const defaultDeps: GoogleAuthDeps = {
   jwks: createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs')),
 }
 
-// 이 브라우저에 남은 다른 학생의 흔적: 세션(로그아웃 없이 떠남)은 끊고 쿠키를 지운다.
-// keepSignup이 아니면 가입하다 만 가입 대기 쿠키도 지운다(그대로 두면 다음 사람이 그 계정으로 동의할 수 있다)
-async function dropLeftovers(
-  c: Context<AppEnv>,
-  db: ReturnType<typeof createDb>,
-  { keepSignup = false }: { keepSignup?: boolean } = {},
-) {
+// 이 브라우저에 남은 다른 학생의 세션(로그아웃 없이 떠남)을 끊고 쿠키를 지운다.
+// 쿠키 먼저: 폐기가 DB 오류로 실패해 500이 나가도 이 브라우저에는 앞 학생의 번호가 남지 않게(스펙 21 AC-1.6)
+async function dropLeftoverSession(c: Context<AppEnv>, db: ReturnType<typeof createDb>) {
   const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
-  if (leftover) {
-    await revokeSession(db, leftover)
-    clearSessionCookie(c)
-  }
-  if (!keepSignup && hasSignupCookie(c)) clearSignupCookie(c)
+  if (!leftover) return
+  clearSessionCookie(c)
+  await revokeSession(db, leftover)
 }
 
 export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
@@ -75,7 +69,10 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     //    다른 사이트가 보낸 이동이면 그대로 둔다 — GET이라 위조 방지 값이 없어, 링크 하나로 로그아웃시킬 수 있다(AC-2.1).
     //    헤더가 없으면 끊는다(AC-2.2): 로그인 상태를 잃는 쪽이 남의 글이 보이는 쪽보다 싸다
     if (c.req.header('sec-fetch-site') !== 'cross-site') {
-      await dropLeftovers(c, createDb(c.env.DB))
+      // 가입하다 만 가입 대기도 지운다: 두면 다음 사람이 앞 사람의 Google 계정으로 동의할 수 있다(AC-1.3).
+      // 세션보다 먼저 — 폐기가 실패해도 지워지게
+      if (hasSignupCookie(c)) clearSignupCookie(c)
+      await dropLeftoverSession(c, createDb(c.env.DB))
     }
 
     const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } = c.env
@@ -175,7 +172,9 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     const db = createDb(c.env.DB)
     if (!invited) {
       // 공용 PC: 다른 Google 계정이 이 브라우저에 왔다 → 남은 다른 학생 흔적을 지운다(스펙 07 AC-2.7, 04 AC-1.5와 같은 규칙)
-      await dropLeftovers(c, db)
+      // 가입 대기 쿠키는 SameSite=Strict라 Google에서 돌아온 이 요청에는 실려 오지 않는다 → 묻지 않고 늘 지운다(스펙 21 AC-2.4)
+      clearSignupCookie(c)
+      await dropLeftoverSession(c, db)
       c.set('result', 'NOT_INVITED')
       return c.redirect('/login?error=not_invited')
     }
@@ -193,7 +192,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     if (!user) {
       // 공용 PC: 앞 학생이 로그아웃 없이 떠났으면 그 세션이 이 브라우저에 남아 있다.
       // 두면 동의 요청이 앞 학생의 계정으로 들어간다(큰일 1, I6·I7) → 끊고 지운 뒤 가입 대기로(스펙 04 AC-1.5)
-      await dropLeftovers(c, db, { keepSignup: true })
+      await dropLeftoverSession(c, db)
       if (!(await issueSignupCookie(c, googleSub, readNow()))) {
         c.set('result', 'SIGNUP_NOT_CONFIGURED')
         return c.redirect('/login?error=signup_not_ready')
@@ -209,7 +208,7 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
     if (leftover) await revokeSession(db, leftover)
     const token = await createLoginSession(db, c.env, user.id)
     setSessionCookie(c, token)
-    if (hasSignupCookie(c)) clearSignupCookie(c) // 다른 계정으로 가입하다 만 흔적
+    clearSignupCookie(c) // 다른 계정으로 가입하다 만 흔적. 보이지 않아도 늘 지운다(AC-2.4)
 
     return c.redirect('/')
   })

@@ -183,6 +183,29 @@ describe('GET /api/v2/auth/google/callback', () => {
     expect(given).toHaveLength(1)
   })
 
+  // 가입 대기 쿠키는 SameSite=Strict라 Google에서 돌아오는 요청에 실려 오지 않는다 → 여기서도 붙이지 않는다
+  it('[AC-2.4] 가입 대기 쿠키가 요청에 실려 오지 않아도 이미 가입한 학생과 목록 밖 계정에는 지우는 쿠키를 준다', async () => {
+    const student = await loginAs(`sub-${crypto.randomUUID()}`)
+    expect(student.res.headers.get('location')).toBe('/')
+
+    const { app, setNonce } = buildApp((nonce) =>
+      signIdToken({ sub: `sub-${crypto.randomUUID()}`, nonce }),
+    )
+    const login = await startLogin(app)
+    setNonce(login.nonce)
+    const notInvited = await app.request(
+      `${CALLBACK}?code=fake-code&state=${login.state}`,
+      { headers: { cookie: login.cookie } },
+      { ...env, TESTER_EMAIL_SHA256: '' }, // 목록이 비면 모두 목록 밖(스펙 07 AC-2.5)
+    )
+    expect(notInvited.headers.get('location')).toBe('/login?error=not_invited')
+
+    for (const res of [student.res, notInvited]) {
+      const cleared = res.headers.getSetCookie().find((c) => c.startsWith('__Host-miru_signup='))
+      expect(cleared).toMatch(/Max-Age=0/i)
+    }
+  })
+
   it('세션 쿠키는 보호 속성을 갖고 세션 번호 외의 정보를 담지 않는다', async () => {
     const sub = `sub-${crypto.randomUUID()}`
     const { res } = await loginAs(sub)

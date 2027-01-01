@@ -77,6 +77,22 @@ describe('로그인 시작 (API-01) — 이 브라우저에 남은 흔적', () =
     expect(setCookie(res, SESSION_COOKIE)).toMatch(/Max-Age=0/i)
     expect(res.headers.get('clear-site-data')).toBeNull()
   })
+
+  it('[AC-1.6] 세션 폐기가 DB 오류로 실패해도 이 브라우저의 세션 쿠키는 지운다', async () => {
+    const a = await loginAs(await createStudent())
+    const broken = {
+      prepare() {
+        throw new Error('D1 실패(시험)')
+      },
+    } as unknown as D1Database
+
+    const res = await start({ cookie: a.cookie }, { ...env, DB: broken })
+
+    // 실패를 숨기고 Google로 보내지 않는다
+    expect(res.status).toBe(500)
+    expect(setCookie(res, SESSION_COOKIE)).toMatch(/Max-Age=0/i)
+    expect((await sessionRow(a.token))?.revokedAt).toBeNull()
+  })
 })
 
 describe('다른 사이트가 보낸 시작 요청 (2027-01-01 우영 결정)', () => {
