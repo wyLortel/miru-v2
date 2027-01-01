@@ -62,7 +62,8 @@ export async function createLoginSession(db: Db, env: Env, userId: string) {
 }
 
 // 세션 번호만 담은 보호된 쿠키 발급 (학생 글, 이메일은 넣지 않음)
-export function setSessionCookie(c: Context<{ Bindings: Env }>, token: string) {
+// E: 요청마다 다른 값(Variables)이 더 있는 환경도 받게
+export function setSessionCookie<E extends { Bindings: Env }>(c: Context<E>, token: string) {
   const isDev = c.env.APP_ENV === 'development'
 
   setCookie(c, sessionCookieName(c.env.APP_ENV), token, {
@@ -75,7 +76,7 @@ export function setSessionCookie(c: Context<{ Bindings: Env }>, token: string) {
 }
 
 // 로그아웃: 브라우저 쿠키 삭제 (서버 세션 취소는 revokeSession)
-export function clearSessionCookie(c: Context<{ Bindings: Env }>) {
+export function clearSessionCookie<E extends { Bindings: Env }>(c: Context<E>) {
   deleteCookie(c, sessionCookieName(c.env.APP_ENV), {
     path: '/',
     secure: c.env.APP_ENV !== 'development',

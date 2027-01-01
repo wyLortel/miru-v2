@@ -49,7 +49,8 @@ describe('GET /api/v2/me', () => {
     async function expect401(res: Response) {
       expect(res.status).toBe(401)
       expect(res.headers.get('cache-control')).toBe('no-store')
-      expect(await res.json()).toEqual({ error: 'unauthorized' })
+      // 5-4 오류 모양(2026-12-31 우영 결정)
+      expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
     }
 
     it('쿠키 없음', async () => {

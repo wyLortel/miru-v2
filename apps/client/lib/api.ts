@@ -21,7 +21,8 @@ export async function apiWrite(
       cache: 'no-store',
       headers: {
         [CSRF_HEADER]: csrfToken,
-        ...(body !== undefined && { 'content-type': 'application/json' }),
+        // 본문이 없어도(로그아웃·탈퇴) 늘 붙인다 — 서버는 JSON이 아닌 쓰기를 415로 막는다(BR-110, 2026-12-28 우영 결정)
+        'content-type': 'application/json',
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
