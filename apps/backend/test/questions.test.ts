@@ -209,6 +209,11 @@ describe('GET /api/v2/questions', () => {
     expect((await list(d)).resume_code).toBe(Q1.code)
     await run('UPDATE answer_sentences SET edited_at = ? WHERE id = ?', now, s)
     expect((await list(d)).resume_code).toBe(Q2.code)
+    // 완료하면 더 최근에 고쳤어도 하다 만 Q1이 먼저다(우영 결정 2027-01-01)
+    await run('UPDATE answers SET completed_at = ? WHERE user_id = ?', now - 1000, d.userId)
+    const l = await list(d)
+    expect(card(l, Q2.code).card_state).toBe('클리어·고쳐 씀')
+    expect(l.resume_code).toBe(Q1.code)
   })
 
   it('[I10] 7일째 밤 12시가 지난 대화는 청소 전에도 목록과 안쪽 화면에 없다', async () => {

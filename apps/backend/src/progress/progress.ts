@@ -64,13 +64,16 @@ export function filledSlots(q: Question, f: Facts): number {
 }
 
 // [이어서 하기](D-064): 먼저 지워질 대화부터 알려야 학생이 이야기를 잃지 않는다.
-// 쉬는 대화가 없으면 가장 최근 글의 문항. questions는 문항 파일 순이라 같으면 앞 문항이 남는다.
+// 쉬는 대화가 없으면 하다 만 문항 중 가장 최근, 그것도 없으면 가장 최근 문항(우영 결정 2027-01-01) —
+// 끝낸 답변의 글자 하나를 고쳤다고 하다 만 문항이 안내에서 밀리지 않게.
+// questions는 문항 파일 순이라 같으면 앞 문항이 남는다.
 export function pickResume(
   questions: readonly Question[],
   facts: ReadonlyMap<string, Facts>,
 ): string | null {
   let resting: { code: string; at: number } | null = null
-  let recent: { code: string; at: number } | null = null
+  let unfinished: { code: string; at: number } | null = null
+  let finished: { code: string; at: number } | null = null
   for (const q of questions) {
     const f = facts.get(q.code)
     if (!f) continue
@@ -79,9 +82,11 @@ export function pickResume(
       if (!resting || at < resting.at) resting = { code: q.code, at }
     }
     // 은퇴 문항은 새 대화를 못 연다(BR-417). 남은 글은 목록의 지난 문항에서 연다(스펙 14 정한 것 6)
-    if (f.lastTextAt !== null && canStartNew(q) && (!recent || f.lastTextAt > recent.at)) {
-      recent = { code: q.code, at: f.lastTextAt }
-    }
+    if (f.lastTextAt === null || !canStartNew(q)) continue
+    const here = { code: q.code, at: f.lastTextAt }
+    if (questionState(f) === '작성 완료') {
+      if (!finished || here.at > finished.at) finished = here
+    } else if (!unfinished || here.at > unfinished.at) unfinished = here
   }
-  return (resting ?? recent)?.code ?? null
+  return (resting ?? unfinished ?? finished)?.code ?? null
 }

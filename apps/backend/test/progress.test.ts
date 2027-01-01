@@ -104,6 +104,31 @@ describe('이어서 하기', () => {
     expect(pickResume(all, new Map())).toBeNull()
   })
 
+  it('[AC-14.7] 쉬는 대화가 없으면 방금 고친 클리어 문항보다 하다 만 문항을 고른다', () => {
+    const cleared = facts({ sentences: 1, completedAt: T, lastTextAt: T + DAY })
+    const edited = { ...cleared, lastEditAfterComplete: true }
+    // 하다 만 문항 = 작성 완료가 아닌 것: 초안만 있거나 저장만 한 것
+    for (const open of [
+      facts({ drafts: 1, lastTextAt: T }),
+      facts({ sentences: 1, lastTextAt: T }),
+    ]) {
+      const f = new Map([
+        [q1.code, cleared],
+        [q2.code, open],
+        [q3.code, edited],
+      ])
+      expect(pickResume(all, f)).toBe(q2.code)
+    }
+  })
+
+  it('[AC-14.7] 하다 만 문항이 여럿이면 그중 최근 것, 모두 클리어면 가장 최근 것이다', () => {
+    const cleared = (lastTextAt: number) => facts({ sentences: 1, completedAt: T, lastTextAt })
+    const open = (lastTextAt: number) => facts({ drafts: 1, lastTextAt })
+    const pick = (...fs: Facts[]) => pickResume(all, new Map(fs.map((f, i) => [all[i].code, f])))
+    expect(pick(open(T), open(T + 1), cleared(T + 2))).toBe(q2.code)
+    expect(pick(cleared(T), cleared(T + 2), cleared(T + 1))).toBe(q2.code)
+  })
+
   it('[AC-14.10] 은퇴 문항은 쉬는 대화가 있을 때만 이어서 하기가 된다', () => {
     const retired: Question = { ...q1, retired: true }
     const text = facts({ drafts: 1, lastTextAt: T + DAY })
