@@ -15,10 +15,26 @@
 ## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
 
 - 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.
-- 상태: PR (feat/121-about-ask → dev), 🔴. 검증 전부 통과(백엔드 174·화면 109·스토리 55, harness:check). harness:screen 310·375·310-font120 ✓, 1280은 셸 7개만 ✗(#104). invariant-reviewer(Opus 5.6) 중 3·하 2, screen-evaluator(Sonnet 5.6) 중 1·하 3 모두 고침. 앞 학생 세션이 남는 뿌리는 #179.
-- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #121 체크. 문의 메일을 정하면 `CONTACT_EMAIL` 한 줄 + 스펙 01 AC-2.2(푸터 링크)·`/ask` 공개 여부를 함께.
+- 상태: PR (feat/121-about-ask → dev), 🔴. dev(#118·#125)를 합친 뒤 검증 전부 통과(백엔드 349·화면 109·스토리 55, harness:check). harness:screen 310·375·310-font120 ✓, 1280은 셸 7개만 ✗(#104). invariant-reviewer(Opus 5.6) 중 3·하 2, screen-evaluator(Sonnet 5.6) 중 1·하 3 모두 고침. 앞 학생 세션이 남는 뿌리는 #179. 우영 결정 2027-01-01: 꾸러미 1~5 모두 추천대로.
+- 다음: 우영 확인(이해 확인 3문제). #179에서 남은 세션을 끊는다. 합쳐지면 #157에서 #121 체크. 문의 메일을 정하면 `CONTACT_EMAIL` 한 줄 + 스펙 01 AC-2.2(푸터 링크)·`/ask` 공개 여부를 함께.
 - 발견: ① 손글씨 서브셋(`miru-hand-subset.woff2`·`hw-glyphs.txt`)은 병렬 PR이 함께 고치면 충돌한다 — `hw-text.txt`를 합친 뒤 스크립트를 다시 돌릴 것. ② 이 컴퓨터의 python3는 fonttools가 x86이라 안 돌아 venv로 만들었다. ③ `harness:screen`은 전체 캡처라 `loading="lazy"` 그림이 빈 자리로 찍힌다. 또 움직임 줄이기로만 찍어 그려지는 선의 결함을 못 본다. ④ 1280 껍데기 44px 미만 7개(#104, 다섯 번째). ⑤ 가짜 fetch로 가드 배선을 보는 법은 `about.stories.tsx` Wired…를 본뜨면 된다(#113·#114·#116 발견의 답). 단 `meta.story(…)`를 도우미 함수 안에서 만들면 Storybook이 세지 않아 조용히 안 돈다 — 시험 개수를 볼 것. ⑥ 스토리 시험은 `pnpm test`·CI(unit만)에 들어 있지 않다 — 공개 화면의 로그아웃 배선을 지키는 시험이 CI에서 안 돈다. 넣을지 `/miru-reflect`에서.
+- 물을 것: 없음(꾸러미 1~5 정함).
+
+## 2027-01-01 · #125 · turnPolicy 순수 함수 — 칸 닫기·턴 종류·연속 질문 상한·단계
+
+- 한 것: `src/turnPolicy/` — `limits`(칸 닫기), `turnKind`(`allowedTurnKinds` 허용 → `classifyTurn` 판정 → `settleTurn` 어기면 코드가 바꿈), `counters`, `phase`, `wrapupSuggest`, `progressSignal`, 숫자는 `devices.ts` 한 곳. 스펙 16. 부르는 차례는 스펙 16에 있다.
+- 상태: PR (feat/125-turn-policy → dev). 검증·리뷰 결과는 PR 본문.
+- 다음: #123(한 턴 진행)·#126(넘기기)·#139(글 붙이기)가 이 함수를 부른다. `lastKind`에는 늦음 안내(`delay`)를 건너뛴 바로 앞 턴을 넘긴다.
+- 발견: ① **옮긴 문장을 구별할 자료가 DB에 없다** — 단계 계산(BR-416)은 "학생이 옮긴 문장"을 빼야 하는데 옮기기(#127)는 `slot_drafts.slot_key`만 바꾼다. 칸을 하나 더하거나 다른 방법이 필요하다(#123·#127). ② [넘길게요] 뒤 코드가 내는 준비된 물음은 질문 3번 뒤에도 나갈 수 있어 4번째 질문이 된다 — 원본이 정하지 않음(#126). ③ 중간 정리(D-056)가 나가는 때를 맡은 이슈가 "할 일"에 없다 — #139에서 함께 할지.
 - 물을 것: PR 꾸러미.
+
+## 2027-01-01 · #118 · 진행 상태 계산과 질문 리스트 API (GET /questions · GET /question)
+
+- 한 것: `progress/progress.ts`(순수: `cardState`·`questionState`·`filledSlots`·`pickResume`), `progress/progress.repo.ts`(`loadFacts` — 수·시각만 읽는 SELECT 셋을 batch 하나로), `cleanup/expiry.ts`(`expiresAt`·`isExpired`, 7일째 밤 12시 KST), `questions/questions.service.ts`, `routes/questions.ts`. 마이그레이션 없음. 스펙 14.
+- 상태: PR (feat/118-progress-questions → dev), 🔴(repo·cleanup 경로). 결과는 PR 본문. 넣어 본 결함 24개 모두 빨강. invariant-reviewer(Opus 5.6) 중 3·하 2 — 3개 고침, 2개는 꾸러미 → 우영 결정 2027-01-01(1~4 추천대로, 1번은 코드에 넣음).
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #118 체크. #119(SC-04): `resume_code: null`이 곧 첫 방문은 아니다 — 첫 방문은 모든 카드가 `시작 전`일 때. #122·#123·#129는 기한을 `cleanup/expiry.ts`에서 가져다 쓴다(SQL에 쓸 `cutoffFor(now)`도 거기에).
+- 발견: ① 맨 `pnpm`이 없는 셸에서 커밋 훅이 실패해 `/tmp/pnpm-shim`을 또 씀(여덟 번째). ② `X-Question-Code` 헤더가 Cloudflare 플랫폼 기록에 남는지는 확인하지 못했다 — 배포 전 점검 때 볼 것(P1, D-045). ③ "쉬는 대화가 없을 때 [이어서 하기]"가 원본끼리 다르다(API-07 "가장 최근에 말한 문항" / #120 "가장 최근 이야기 중") → 우영 결정: 하다 만 문항 먼저. #120도 이 규칙(`resume_code`)을 쓴다.
+- 물을 것: 꾸러미 5번(스펙 14 원본 절 공개).
 
 ## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
 
