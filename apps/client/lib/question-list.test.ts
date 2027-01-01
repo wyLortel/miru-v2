@@ -77,6 +77,11 @@ describe('질문 리스트 규칙', () => {
     expect(deadlineDay(iso)).toBe(day)
   })
 
+  it('[AC-18.5] 날짜는 UTC가 아니라 한국 날짜로 읽는다', () => {
+    // 한국 12월 30일 새벽 5시 — UTC로는 아직 29일
+    expect(deadlineDay('2026-12-29T20:00:00.000Z')).toBe('12월 30일(수)')
+  })
+
   it('[AC-18.6] 더 보기는 이어서 하기 문항을 빼고 먼저 지워질 순서다', () => {
     const data = list(
       [
