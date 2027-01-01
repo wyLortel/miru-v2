@@ -61,7 +61,8 @@ export async function agree(form: ConsentForm, deps: ConsentDeps): Promise<Outco
     // 처음 가입의 401 = 가입 대기 10분 지남·쿠키 없음 → SC-01에서 다시(09 SC-03 상태)
     return {
       kind: 'go',
-      to: form.mode === 'signup' ? '/login?error=signup_expired' : '/login?error=session_expired',
+      // 새 판의 401 = 세션 만료 → SC-02 만료(OV-03, 스펙 08 AC-5.3)
+      to: form.mode === 'signup' ? '/login?error=signup_expired' : '/logged-out?state=expired',
     }
   }
   return { kind: 'failed', message: SAVE_FAILED[form.mode] }
@@ -72,8 +73,10 @@ export async function leave(form: ConsentForm, deps: ConsentDeps): Promise<Outco
   const result = await deps.write('/api/v2/logout', { method: 'POST', csrfToken: csrfOf(form) })
   // 401 = 지울 쿠키·세션이 이미 없음 → 나간 것과 같다
   if (result.ok || result.reason === 'expired') {
-    if (form.mode === 'renew') deps.broadcastLogout()
-    return { kind: 'go', to: '/login' }
+    // 처음 가입은 계정이 없어 로그인 화면으로. 새 판은 로그아웃이라 SC-02(스펙 08 AC-5.3)
+    if (form.mode === 'signup') return { kind: 'go', to: '/login' }
+    deps.broadcastLogout()
+    return { kind: 'go', to: '/logged-out' }
   }
   // 공용 PC: 가입 대기 쿠키가 남은 채 떠나면 다음 사람이 10분 안에 [동의하고 시작하기]로
   // 앞 사람의 Google 계정으로 가입할 수 있다 → 실패를 숨기지 않는다

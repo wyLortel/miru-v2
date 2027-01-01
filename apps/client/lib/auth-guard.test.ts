@@ -315,3 +315,36 @@ describe('AuthGate가 어디로 보내나 (docs/spec/06-consent-screen.md)', () 
     expect(t.visible()).toBe(true)
   })
 })
+
+describe('로그아웃·만료 뒤 어디로 보내나 (docs/spec/08-login-logout-screens.md)', () => {
+  it('[AC-5.1] 로그아웃이 성공하면 /logged-out으로 보낸다', async () => {
+    for (const r of ['ok', 'expired'] as const) {
+      const t = setup()
+      await t.signIn(A)
+      t.setLogout(r)
+      await t.guard.logout()
+      expect(redirectTarget(t.guard.getState())).toBe('/logged-out')
+    }
+    // 실패하면 완료로 보내지 않는다(#111)
+    const f = setup()
+    await f.signIn(A)
+    f.setLogout('failed')
+    await f.guard.logout()
+    expect(redirectTarget(f.guard.getState())).toBeNull()
+  })
+
+  it('[AC-5.2] 쓰던 중 401이면 /logged-out?state=expired로, 처음부터 로그인 안 했으면 /login으로 보낸다', async () => {
+    const t = setup()
+    await t.signIn(A)
+    const p = t.guard.verify()
+    await t.answer(1, signedOut)
+    await p
+    expect(redirectTarget(t.guard.getState())).toBe('/logged-out?state=expired')
+
+    const fresh = setup()
+    const q = fresh.guard.verify()
+    await fresh.answer(0, signedOut)
+    await q
+    expect(redirectTarget(fresh.guard.getState())).toBe('/login')
+  })
+})

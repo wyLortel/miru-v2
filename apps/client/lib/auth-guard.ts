@@ -48,8 +48,11 @@ export type GuardDeps = {
 // 동의 뒤 '/'로 돌아와 verify()가 막 checking을 넣었는데 옛 needs-consent로 다시 보내지 않게(#110 리뷰 [1])
 export function redirectTarget(state: GuardState): string | null {
   if (state.phase === 'needs-consent') return '/consent'
+  // 로그아웃·쓰던 중 만료는 SC-02(09 SC-02·OV-03, 스펙 08 AC-5.1·5.2). 처음부터 로그인 안 한 사람만 SC-01
   if (state.phase === 'signed-out') {
-    return state.reason === 'expired' ? '/login?error=session_expired' : '/login'
+    if (state.reason === 'expired') return '/logged-out?state=expired'
+    if (state.reason === 'logged-out') return '/logged-out'
+    return '/login'
   }
   return null
 }
