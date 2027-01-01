@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #118 · 진행 상태 계산과 질문 리스트 API (GET /questions · GET /question)
+
+- 한 것: `progress/progress.ts`(순수: `cardState`·`questionState`·`filledSlots`·`pickResume`), `progress/progress.repo.ts`(`loadFacts` — 수·시각만 읽는 SELECT 셋을 batch 하나로), `cleanup/expiry.ts`(`expiresAt`·`isExpired`, 7일째 밤 12시 KST), `questions/questions.service.ts`, `routes/questions.ts`. 마이그레이션 없음. 스펙 14.
+- 상태: PR (feat/118-progress-questions → dev), 🔴(repo·cleanup 경로). 결과는 PR 본문. 넣어 본 결함 20개 모두 빨강. invariant-reviewer(Opus 5.6) 중 3·하 2 — 3개 고침, 2개는 꾸러미.
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #118 체크. #119(SC-04): `resume_code: null`이 곧 첫 방문은 아니다 — 첫 방문은 모든 카드가 `시작 전`일 때. #122·#123·#129는 기한을 `cleanup/expiry.ts`에서 가져다 쓴다(SQL에 쓸 `cutoffFor(now)`도 거기에).
+- 발견: ① 맨 `pnpm`이 없는 셸에서 커밋 훅이 실패해 `/tmp/pnpm-shim`을 또 씀(여덟 번째). ② `X-Question-Code` 헤더가 Cloudflare 플랫폼 기록에 남는지는 확인하지 못했다 — 배포 전 점검 때 볼 것(P1, D-045). ③ "쉬는 대화가 없을 때 [이어서 하기]"가 원본끼리 다르다(API-07 "가장 최근에 말한 문항" / #120 "가장 최근 이야기 중").
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
 
 - 한 것: `src/catalog/` — `types.ts`(모양), `questions.v1.ts`(07 2장 표 36문항 + 유형별 기본 칸·공통 물음, 판 1), `catalog.ts`(`buildCatalog`·`getQuestion(code, version?)`·`listQuestions`·`canStartNew`·`preparedQuestions`). 칸 키 과거형 `trigger·action·reason·meaning` / 미래형 `future_scene·now_doing·criteria·ahead`(우영). 준비된 물음 = 유형별 공통(과거형은 원본 문장, 미래형 8문장 Claude 초안) + 앞일·다른 뜻 칸 13곳 전용(Claude 초안, 우영). 첫 물음은 시안 `questions.js`의 `first`. v1 전체 스냅샷. 스펙 13.

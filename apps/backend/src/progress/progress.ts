@@ -78,7 +78,7 @@ export function pickResume(
       const at = expiresAt(f.restingTalk.lastStudentAt)
       if (!resting || at < resting.at) resting = { code: q.code, at }
     }
-    // 은퇴 문항은 새 대화를 못 열어 눌러도 이어 갈 곳이 없다(BR-417)
+    // 은퇴 문항은 새 대화를 못 연다(BR-417). 남은 글은 목록의 지난 문항에서 연다(스펙 14 정한 것 6)
     if (f.lastTextAt !== null && canStartNew(q) && (!recent || f.lastTextAt > recent.at)) {
       recent = { code: q.code, at: f.lastTextAt }
     }

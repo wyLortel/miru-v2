@@ -132,6 +132,35 @@ describe('GET /api/v2/questions', () => {
     expect(card(await list(d), Q1.code).card_state).toBe('클리어·고쳐 씀')
   })
 
+  it('[AC-14.2] 여러 칸 중 한 칸만 고쳐도 클리어·고쳐 씀이다', async () => {
+    const d = await newStudent()
+    const a = await answer(d.userId, Q1.code)
+    const ids = []
+    for (const slot of Q1.slots) ids.push(await sentence(a, d.userId, slot.key))
+    const done = Date.now()
+    await run('UPDATE answers SET completed_at = ? WHERE id = ?', done, a)
+    // 어느 칸을 고쳐도 같아야 한다 — 칸마다 나눠 읽은 줄의 순서에 기대지 않게
+    for (const id of ids) {
+      await run('UPDATE answer_sentences SET edited_at = ? WHERE id = ?', done + 1, id)
+      expect(card(await list(d), Q1.code).card_state).toBe('클리어·고쳐 씀')
+      await run('UPDATE answer_sentences SET edited_at = NULL WHERE id = ?', id)
+    }
+    expect(card(await list(d), Q1.code).card_state).toBe('클리어')
+  })
+
+  it('[AC-14.3] 저장한 문장이 있는 칸도 채운 칸으로 세고 초안과 겹치면 한 번만 센다', async () => {
+    const d = await newStudent()
+    const [k1, k2, k3] = Q1.slots.map((s) => s.key)
+    const a = await answer(d.userId, Q1.code)
+    await sentence(a, d.userId, k1)
+    await sentence(a, d.userId, k2)
+    expect(card(await list(d), Q1.code)).toMatchObject({ filled: 2, drafts_left: 0 })
+    await draft(d.userId, { question_code: Q1.code, slot_key: k2 })
+    expect(card(await list(d), Q1.code)).toMatchObject({ filled: 2, drafts_left: 1 })
+    await draft(d.userId, { question_code: Q1.code, slot_key: k3 })
+    expect(card(await list(d), Q1.code)).toMatchObject({ filled: 3, drafts_left: 2 })
+  })
+
   it('[AC-14.4] 문항 목록 응답에 학생 글이 0자다', async () => {
     const d = await newStudent()
     // 암호문 칸에 이 시험만의 글자를 넣어, 잠긴 채로라도 새면 잡는다
@@ -182,9 +211,9 @@ describe('GET /api/v2/questions', () => {
     expect((await list(d)).resume_code).toBe(Q2.code)
   })
 
-  it('[AC-14.6] 끝난 대화는 없는 것으로 보이지만 조회가 지우지는 않는다', async () => {
+  it('[I10] 7일째 밤 12시가 지난 대화는 청소 전에도 목록과 안쪽 화면에 없다', async () => {
     const d = await newStudent()
-    const t = await talkAt(d.userId, Q1.code, Date.now() - 9 * DAY)
+    await talkAt(d.userId, Q1.code, Date.now() - 9 * DAY)
     // 말 없이 연 채 지난 대화도 같다
     await talk(d.userId, { question_code: Q2.code, created_at: Date.now() - 9 * DAY })
 
@@ -195,7 +224,17 @@ describe('GET /api/v2/questions', () => {
       expect(card(l, code)).not.toHaveProperty('expires_at')
     }
     expect((await inside(d, Q1.code)).mine).toMatchObject({ state: '미작성', talk: 'none' })
+  })
+
+  it('[AC-14.6] 조회는 끝난 대화의 줄을 지우지 않는다', async () => {
+    const d = await newStudent()
+    const old = Date.now() - 9 * DAY
+    const t = await talkAt(d.userId, Q1.code, old)
+    await message(t, d.userId, { created_at: old })
+    await list(d)
+    await inside(d, Q1.code)
     expect(await count('talks', 'id = ?', t)).toBe(1)
+    expect(await count('talk_messages', 'talk_id = ?', t)).toBe(1)
   })
 
   it('[AC-14.5] 한마디도 안 한 대화는 연 때부터 세어 쉬는 대화로 보인다', async () => {
