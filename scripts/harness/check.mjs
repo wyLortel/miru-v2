@@ -388,10 +388,30 @@ const PARENT_TABLES = [
   'answer_sentences',
   'graph_scenes',
 ]
-const DROP_PARENT = new RegExp(
-  `\\bDROP\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?[\`"\\[]?(?:main\\.)?(${PARENT_TABLES.join('|')})\\b`,
-  'i',
-)
+// 표 이름: main. · "main". · [main]. 같은 접두와 ` " [ ] 따옴표를 허용한다(#106 리뷰 [1])
+const NAME = `(?:[\`"\\[]?main[\`"\\]]?\\s*\\.\\s*)?[\`"\\[]?(${PARENT_TABLES.join('|')})[\`"\\]]?(?![\\w])`
+const FORBIDDEN = [
+  [
+    new RegExp(`\\bDROP\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${NAME}`, 'gi'),
+    (t) =>
+      `부모 표 ${t}를 DROP TABLE 하면 D1이 CASCADE로 자식 줄을 모두 지운다(05 14-0 M3) → 칸 더하기(ALTER TABLE … ADD COLUMN)나 새 표만 쓴다. 구조를 꼭 바꿔야 하면 옮기는 절차를 따로 설계하고 우영에게 묻는다`,
+  ],
+  [
+    // RENAME 뒤 옛 이름 표를 DROP하면 자식 FK가 옛 이름을 따라가 CASCADE로 지워진다(손으로 쓰는 "표 다시 만들기")
+    new RegExp(`\\bALTER\\s+TABLE\\s+${NAME}\\s+RENAME\\b`, 'gi'),
+    (t) =>
+      `부모 표 ${t}의 이름·칸 이름을 바꾸지 않는다 — RENAME 뒤 DROP은 자식 줄을 지우고(14-0 M3), 칸 이름 바꾸기는 더하기만 규칙(M5) 밖이다`,
+  ],
+  [
+    new RegExp(`\\bDELETE\\s+FROM\\s+${NAME}`, 'gi'),
+    (t) =>
+      `마이그레이션에서 ${t} 줄을 지우지 않는다 — 학생 글을 지우는 길은 네 곳뿐이다(I2). 정리가 꼭 필요하면 우영에게 묻는다`,
+  ],
+  [
+    /\bALTER\s+TABLE\s+\S+\s+DROP\s+COLUMN\b()/gi,
+    () => `칸을 지우지 않는다 — DB와 API는 더하기만(05 14-0 M5, DC-22)`,
+  ],
+]
 if (run('migrations')) {
   for (const file of files) {
     if (!MIGRATION.test(file) || file === M2_EXCEPTION) continue
@@ -401,20 +421,13 @@ if (run('migrations')) {
     } catch {
       continue
     }
-    // 주석(-- …, /* … */)은 실행되지 않으니 빼고 본다. 줄 수는 그대로 남긴다
-    text
-      .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-      .split('\n')
-      .forEach((line, i) => {
-        const m = DROP_PARENT.exec(line.replace(/--.*$/, ''))
-        if (m)
-          report(
-            'migrations',
-            file,
-            i + 1,
-            `부모 표 ${m[1]}를 DROP TABLE 하면 D1이 CASCADE로 자식 줄을 모두 지운다(05 14-0 M3) → 칸 더하기(ALTER TABLE … ADD COLUMN)나 새 표만 쓴다. 구조를 꼭 바꿔야 하면 옮기는 절차를 따로 설계하고 우영에게 묻는다`,
-          )
-      })
+    // 주석(-- …, /* … */)은 실행되지 않으니 뺀다. 줄을 바꿔 써도 잡히게 파일 전체를 공백 하나로 합쳐 본다
+    const sql = text
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/--[^\n]*/g, ' ')
+      .replace(/\s+/g, ' ')
+    for (const [pattern, why] of FORBIDDEN)
+      for (const m of sql.matchAll(pattern)) report('migrations', file, 0, why(m[1]))
   }
   // MIGRATIONS_BASE: 시험에서 비교 대상을 바꿀 때만 쓴다
   const base = process.env.MIGRATIONS_BASE ?? 'origin/dev'

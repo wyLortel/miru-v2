@@ -60,6 +60,38 @@ const cases = [
     withMigration('-- DROP TABLE users;\n/* DROP TABLE talks; */\nSELECT 1;\n', () => check()),
     0,
   ],
+  // #106 리뷰 [1]: 우회하던 꼴
+  [
+    '부모 표를 RENAME한 뒤 DROP하면 실패한다',
+    withMigration(
+      'ALTER TABLE users RENAME TO users_old;\nCREATE TABLE users (id TEXT);\nDROP TABLE users_old;\n',
+      () => check(),
+    ),
+    1,
+  ],
+  ['"main"."users"도 잡는다', withMigration('DROP TABLE "main"."users";\n', () => check()), 1],
+  ['[main].[talks]도 잡는다', withMigration('DROP TABLE [main].[talks];\n', () => check()), 1],
+  ['줄을 바꾼 DROP도 잡는다', withMigration('DROP TABLE\n  answers;\n', () => check()), 1],
+  [
+    '마이그레이션의 DELETE FROM 부모 표는 실패한다',
+    withMigration('DELETE FROM talks;\n', () => check()),
+    1,
+  ],
+  [
+    '칸 지우기(DROP COLUMN)는 실패한다',
+    withMigration('ALTER TABLE settings DROP COLUMN updated_at;\n', () => check()),
+    1,
+  ],
+  [
+    '이름이 비슷한 다른 표(users_old)의 DROP은 통과',
+    withMigration('DROP TABLE users_old;\n', () => check()),
+    0,
+  ],
+  [
+    '부모 표에 칸 더하기는 통과',
+    withMigration('ALTER TABLE users ADD COLUMN nickname_enc TEXT;\n', () => check()),
+    0,
+  ],
   [
     '이미 있는 마이그레이션 파일을 고치면 실패한다',
     withEdited(

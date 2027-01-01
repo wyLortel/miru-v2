@@ -23,9 +23,13 @@ const run = (sql: string, ...args: unknown[]) =>
 async function rejected(p: Promise<unknown>, rule: RegExp) {
   await expect(p).rejects.toThrow(rule)
 }
-const CHECK = /CHECK constraint failed/
+// D1 메시지에는 걸린 CHECK 식·UNIQUE 칸이 들어간다 → 어느 칸의 규칙이 막았는지까지 본다(#106 리뷰 [6]).
+// 도우미 기본값이 다른 규칙에 걸리게 바뀌어도 엉뚱한 이유로 초록이 되지 않는다. FK 메시지에는 칸이 없다.
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const CHECK = (expr: string) => new RegExp(`CHECK constraint failed: ${esc(expr)}`)
+const ENC = (col: string) => CHECK(`${col} GLOB 'v[1-9]*:*'`)
 const FK = /FOREIGN KEY constraint failed/
-const UNIQUE = /UNIQUE constraint failed/
+const UNIQUE = (cols: string) => new RegExp(`UNIQUE constraint failed: ${esc(cols)}`)
 
 async function count(table: string, where = '1=1', ...args: unknown[]) {
   const row = await DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${where}`)
@@ -214,17 +218,20 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
   it('[AC-2.1] 학생 글 칸에 평문을 넣으면 DB가 거절한다', async () => {
     const u = await student()
     const t = await talk(u)
-    await rejected(message(t, u, { body_enc: '엄마랑 싸운 이야기' }), CHECK) // R1
-    await rejected(message(t, u, { body_enc: 'v1:hello world this is plain text padding' }), CHECK) // R2 띄어쓰기
+    await rejected(message(t, u, { body_enc: '엄마랑 싸운 이야기' }), ENC('body_enc')) // R1
+    await rejected(
+      message(t, u, { body_enc: 'v1:hello world this is plain text padding' }),
+      ENC('body_enc'),
+    ) // R2 띄어쓰기
     expect(await count('talk_messages', 'talk_id = ?', t)).toBe(0)
   })
 
   it('[AC-2.2] 패딩·표준 base64·40자 암호문은 거절하고 41자는 받는다', async () => {
     const u = await student()
     const t = await talk(u)
-    await rejected(message(t, u, { body_enc: enc(2) + '==' }), CHECK)
-    await rejected(message(t, u, { body_enc: enc(2) + '+/' }), CHECK)
-    await rejected(message(t, u, { body_enc: enc(-1) }), CHECK) // 40자
+    await rejected(message(t, u, { body_enc: enc(2) + '==' }), ENC('body_enc'))
+    await rejected(message(t, u, { body_enc: enc(2) + '+/' }), ENC('body_enc'))
+    await rejected(message(t, u, { body_enc: enc(-1) }), ENC('body_enc')) // 40자
     await message(t, u, { body_enc: enc() }) // 41자
     expect(await count('talk_messages', 'talk_id = ?', t)).toBe(1)
   })
@@ -251,7 +258,10 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
     const t = await talk(u)
     const send = uuid()
     await message(t, u, { client_send_id: send })
-    await rejected(message(t, u, { client_send_id: send, position: 1 }), UNIQUE) // R5 UK②
+    await rejected(
+      message(t, u, { client_send_id: send, position: 1 }),
+      UNIQUE('talk_messages.talk_id, talk_messages.client_send_id'),
+    ) // R5 UK②
     expect(await count('talk_messages', 'talk_id = ?', t)).toBe(1)
   })
 
@@ -260,13 +270,13 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
     const t = await talk(u)
     const m = await message(t, u)
     await aiReply(t, u, m)
-    await rejected(aiReply(t, u, m), UNIQUE) // R6 UK③
+    await rejected(aiReply(t, u, m), UNIQUE('talk_messages.talk_id, talk_messages.reply_to')) // R6 UK③
     expect(await count('talk_messages', "talk_id = ? AND role = 'ai'", t)).toBe(1)
   })
 
   it('[AC-2.7] 시각 칸에 초 단위 값이나 ISO 글자를 넣으면 DB가 거절한다', async () => {
     const u = await student()
-    await rejected(talk(u, { created_at: 1_765_119_500 }), CHECK) // R7 초
+    await rejected(talk(u, { created_at: 1_765_119_500 }), CHECK('created_at >= 1600000000000')) // R7 초
     await rejected(
       talk(u, { created_at: '2026-12-24T15:00:00Z' }),
       /cannot store TEXT value in INTEGER column/,
@@ -277,12 +287,18 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
   it('[AC-2.8] 탐색 대화에 되묻기 대상을 넣으면 DB가 거절한다', async () => {
     const u = await student()
     const s = await sentence(await answer(u), u)
-    await rejected(talk(u, { kind: 'explore', target_sentence_id: s }), CHECK) // R10
+    await rejected(
+      talk(u, { kind: 'explore', target_sentence_id: s }),
+      CHECK("(kind = 'probe') = (target_sentence_id IS NOT NULL)"),
+    ) // R10
     expect(await count('talks', 'user_id = ?', u)).toBe(0)
   })
 
   it('[AC-2.9] settings에 두 번째 줄을 넣으면 DB가 거절한다', async () => {
-    await rejected(run(`INSERT INTO settings (id, ai_calls_enabled) VALUES (2, 1)`), CHECK) // R11
+    await rejected(
+      run(`INSERT INTO settings (id, ai_calls_enabled) VALUES (2, 1)`),
+      CHECK('id = 1'),
+    ) // R11
     expect(await count('settings')).toBe(1)
   })
 
@@ -297,8 +313,14 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
   it('[AC-2.11] 전송 번호 칸에 아무 글이나 대문자 UUID를 넣으면 DB가 거절한다', async () => {
     const u = await student()
     const t = await talk(u)
-    await rejected(message(t, u, { client_send_id: 'my secret story' }), CHECK) // R13
-    await rejected(message(t, u, { client_send_id: uuid().toUpperCase() }), CHECK)
+    await rejected(
+      message(t, u, { client_send_id: 'my secret story' }),
+      CHECK('client_send_id IS NULL OR'),
+    ) // R13
+    await rejected(
+      message(t, u, { client_send_id: uuid().toUpperCase() }),
+      CHECK('client_send_id IS NULL OR'),
+    )
     expect(await count('talk_messages', 'talk_id = ?', t)).toBe(0)
   })
 
@@ -315,7 +337,7 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
         position: 1,
         turn_kind: 'Bad Value',
       }),
-      CHECK,
+      CHECK('turn_kind IS NULL OR'),
     ) // R14
     expect(await count('talk_messages', "talk_id = ? AND role = 'ai'", t)).toBe(0)
   })
@@ -330,7 +352,7 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
         T0,
         T0,
       ),
-      CHECK,
+      CHECK('email IS NULL'),
     ) // R15
     expect(await count('users', 'id = ?', id)).toBe(0)
   })
@@ -338,11 +360,11 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
   it('[AC-2.14] 같은 학생·문항에 대화를 두 개 넣으면 DB가 거절한다', async () => {
     const u = await student()
     await talk(u, { question_code: 'q_self_pr' })
-    await rejected(talk(u, { question_code: 'q_self_pr' }), UNIQUE) // UK① — 종류가 달라도
+    await rejected(talk(u, { question_code: 'q_self_pr' }), UNIQUE("index 'uk_talks_q'")) // UK① — 종류가 달라도
     const s = await sentence(await answer(u, 'q_self_pr'), u)
     await rejected(
       talk(u, { question_code: 'q_self_pr', kind: 'probe', target_sentence_id: s }),
-      UNIQUE,
+      UNIQUE("index 'uk_talks_q'"),
     )
     expect(await count('talks', "user_id = ? AND question_code = 'q_self_pr'", u)).toBe(1)
 
@@ -359,14 +381,14 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
     )
     const sceneTalk = { question_code: 'graph_scene', kind: 'scene', scene_id: scene }
     await talk(u, sceneTalk)
-    await rejected(talk(u, sceneTalk), UNIQUE)
+    await rejected(talk(u, sceneTalk), UNIQUE("index 'uk_talks_q'"))
     expect(await count('talks', 'scene_id = ?', scene)).toBe(1)
   })
 
   it('[AC-2.15] 같은 학생·문항에 답변을 두 개 넣으면 DB가 거절한다', async () => {
     const u = await student()
     await answer(u, 'q_motive')
-    await rejected(answer(u, 'q_motive'), UNIQUE) // UK④
+    await rejected(answer(u, 'q_motive'), UNIQUE('answers.user_id, answers.question_code')) // UK④
     expect(await count('answers', "user_id = ? AND question_code = 'q_motive'", u)).toBe(1)
   })
 
@@ -374,7 +396,7 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
     const id = uuid()
     await rejected(
       run(`INSERT INTO users (id, google_sub, created_at) VALUES (?, ?, ?)`, id, `sub-${id}`, T0),
-      /NOT NULL constraint failed/,
+      /NOT NULL constraint failed: users\.ai_consent_version/,
     )
     await rejected(
       run(
@@ -384,7 +406,18 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
         T0,
         T0,
       ),
-      CHECK,
+      CHECK("ai_consent_version <> ''"),
+    )
+    // 동의 시각도 초 단위면 거절(DC-32)
+    await rejected(
+      run(
+        `INSERT INTO users (id, google_sub, ai_consent_version, ai_consent_at, created_at) VALUES (?, ?, 'v1', ?, ?)`,
+        id,
+        `sub-${id}`,
+        1_767_000_000,
+        T0,
+      ),
+      CHECK('ai_consent_at >= 1600000000000'),
     )
     expect(await count('users', 'id = ?', id)).toBe(0)
   })

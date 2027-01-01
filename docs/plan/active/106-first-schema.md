@@ -81,3 +81,7 @@ I1 · I2 · I3 · I4 · I5 · I6 · I8 · I13
 - 2027-01-01 기존 시험 고침(우영 허락, 결정 2): 학생 줄 만들기를 `studentValues()`(동의 칸 채움)로 모음, 콜백 로그인 시험은 계정을 먼저 만듦, "로그인만으로 AI 전송 동의를 켜지 않는다" → [AC-4.1]로 바뀌어 testids-baseline에서 그 줄 뺌(목록은 줄어드는 쪽). me "만료된 세션"은 새 CHECK(`expires_at >= created_at`) 때문에 세 시각을 함께 과거로.
 - 2027-01-01 줄이 있는 옛 DB에서 0000→0003 적용(sqlite3, foreign_keys=ON): 오류 없음, users 1→0, foreign_key_check 0건.
 - 2027-01-01 넣어 본 결함 5개 모두 빨개짐: 암호문 CHECK 빼기→AC-2.1·2.2 / 답장 복합 FK→단일→AC-2.3 / schema.ts NOT NULL 빼기→AC-1.2 / 콜백이 처음 계정 만들기→AC-4.1 / 초안 SET NULL→CASCADE→AC-3.2. 되돌림.
+- 2027-01-01 독립 리뷰(invariant-reviewer, claude-opus-5-5) "고치고 합침", 상 0·중 1·하 6:
+  [1]중 migrations 검사 우회(RENAME 뒤 DROP, "main"."users", 줄바꿈, DELETE FROM) → 고침: 주석 뺀 파일 전체를 한 줄로 보고 접두·따옴표 허용, RENAME·DELETE FROM 부모 표·DROP COLUMN도 막음, 시험 8개 더함.
+  [2] `db:generate` 살아 있음 → 고침: 이유를 알리고 실패하게. [3] staging 적용 순서 → PR 꾸러미(우영). [4] signup_not_ready 안내 문구 → 고침(login-error.tsx).
+  [5] idle 만료 시험 없음 → 고치지 않음: `logout.test.ts:138`이 이미 가짜 시계로 본다. [6] 거절 시험이 칸까지 안 봄 → 고침: D1 메시지의 CHECK 식·UNIQUE 칸으로 좁히고, 동의 시각 초 단위 거절을 더함. [7] CI 비교 대상 → 고침: `MIGRATIONS_BASE=origin/<base_ref>`.
