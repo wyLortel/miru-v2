@@ -11,7 +11,11 @@ import { AppShellView } from './app-shell'
 const meta = preview.meta({
   title: 'Screens/SC-13 Account',
   component: AccountView,
-  parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
+  // 헤더가 실제 화면처럼 켜지게 주소를 준다(스토리북 기본은 '/' → "자기분석"이 켜져 보인다)
+  parameters: {
+    layout: 'fullscreen',
+    nextjs: { appDirectory: true, navigation: { pathname: '/account' } },
+  },
   args: { onLogoutAll: fn() },
   render: (args) => (
     <AppShellView onLogout={fn()}>

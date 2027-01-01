@@ -46,7 +46,8 @@ export function AccountView({ onLogoutAll }: { onLogoutAll: () => void }) {
                 학교 PC 등 다른 곳에 로그인이 남았을까 걱정되면 눌러 주세요. 이 기기도 로그아웃돼요.
               </span>
             </div>
-            <Button variant="outline" onClick={onLogoutAll}>
+            {/* PC 기본 40px → 누르는 칸 44px(design-system 3절, harness:screen) */}
+            <Button variant="outline" className="min-h-11" onClick={onLogoutAll}>
               <LogOut aria-hidden="true" />
               모든 기기에서 로그아웃
             </Button>
@@ -56,7 +57,7 @@ export function AccountView({ onLogoutAll }: { onLogoutAll: () => void }) {
 
       {/* 아래 멀리(09 SC-13). 빨강은 SC-14의 버튼 하나뿐이라 여기는 회색 글자 버튼(09 화면 규칙 3) */}
       <div className="mt-10 text-center">
-        <Button asChild variant="ghost" className="font-semibold text-fg-2">
+        <Button asChild variant="ghost" className="min-h-11 font-semibold text-fg-2">
           <Link href={ACCOUNT_DELETE_HREF}>탈퇴와 전체 삭제</Link>
         </Button>
       </div>
