@@ -2,23 +2,26 @@
 // 거절 여부만 보지 않고 거절한 규칙(CHECK·FOREIGN KEY·UNIQUE·STRICT·NOT NULL)까지 본다:
 // 다른 이유로 실패해도 통과하는 시험은 아무것도 지키지 않는다.
 // 학생 글은 합성만(D-048-4). 암호문 칸에는 꼴만 맞춘 가짜 값을 넣는다.
-import { env } from 'cloudflare:workers'
 import { is } from 'drizzle-orm'
 import { SQLiteTable, getTableConfig } from 'drizzle-orm/sqlite-core'
 import { describe, expect, it } from 'vitest'
 import * as schema from '../src/db/schema'
-
-const DB = env.DB
-const T0 = 1_767_000_000_000 // epoch ms(DC-32)
-
-const uuid = () => crypto.randomUUID()
-// 'v1:' + base64url 38자 = 41자(평문 0바이트, 05 14절 하한)
-const enc = (extra = 0) => 'v1:' + 'A'.repeat(38 + extra)
-
-const run = (sql: string, ...args: unknown[]) =>
-  DB.prepare(sql)
-    .bind(...args)
-    .run()
+import {
+  DB,
+  T0,
+  aiReply,
+  answer,
+  count,
+  draft,
+  enc,
+  fullStudent,
+  message,
+  run,
+  sentence,
+  student,
+  talk,
+  uuid,
+} from './rows'
 
 async function rejected(p: Promise<unknown>, rule: RegExp) {
   await expect(p).rejects.toThrow(rule)
@@ -30,125 +33,6 @@ const CHECK = (expr: string) => new RegExp(`CHECK constraint failed: ${esc(expr)
 const ENC = (col: string) => CHECK(`${col} GLOB 'v[1-9]*:*'`)
 const FK = /FOREIGN KEY constraint failed/
 const UNIQUE = (cols: string) => new RegExp(`UNIQUE constraint failed: ${esc(cols)}`)
-
-async function count(table: string, where = '1=1', ...args: unknown[]) {
-  const row = await DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${where}`)
-    .bind(...args)
-    .first<{ n: number }>()
-  return row!.n
-}
-
-// ───── 합성 줄 만들기 ─────
-async function student() {
-  const id = uuid()
-  await run(
-    `INSERT INTO users (id, google_sub, ai_consent_version, ai_consent_at, created_at) VALUES (?, ?, 'v1', ?, ?)`,
-    id,
-    `sub-${id}`,
-    T0,
-    T0,
-  )
-  return id
-}
-
-async function talk(userId: string, over: Record<string, unknown> = {}) {
-  const row = {
-    id: uuid(),
-    user_id: userId,
-    question_code: `q_${uuid().slice(0, 8)}`,
-    kind: 'explore',
-    target_sentence_id: null,
-    scene_id: null,
-    question_version: 1,
-    prompt_version: 1,
-    created_at: T0,
-    ...over,
-  }
-  const cols = Object.keys(row)
-  await run(
-    `INSERT INTO talks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-    ...Object.values(row),
-  )
-  return row.id as string
-}
-
-async function message(talkId: string, userId: string, over: Record<string, unknown> = {}) {
-  const row = {
-    id: uuid(),
-    talk_id: talkId,
-    user_id: userId,
-    position: 0,
-    role: 'student',
-    body_enc: enc(4),
-    client_send_id: uuid(),
-    created_at: T0,
-    ...over,
-  }
-  const cols = Object.keys(row)
-  await run(
-    `INSERT INTO talk_messages (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-    ...Object.values(row),
-  )
-  return row.id as string
-}
-
-const aiReply = (talkId: string, userId: string, replyTo: string) =>
-  message(talkId, userId, {
-    role: 'ai',
-    client_send_id: null,
-    ai_kind: 'reply',
-    reply_to: replyTo,
-    position: 1,
-  })
-
-async function answer(userId: string, questionCode = `q_${uuid().slice(0, 8)}`) {
-  const id = uuid()
-  await run(
-    `INSERT INTO answers (id, user_id, question_code, created_at) VALUES (?, ?, ?, ?)`,
-    id,
-    userId,
-    questionCode,
-    T0,
-  )
-  return id
-}
-
-async function sentence(answerId: string, userId: string) {
-  const id = uuid()
-  await run(
-    `INSERT INTO answer_sentences (id, answer_id, user_id, slot_key, position, body_enc, question_version, prompt_version, created_at)
-     VALUES (?, ?, ?, 'episode', 0, ?, 1, 1, ?)`,
-    id,
-    answerId,
-    userId,
-    enc(4),
-    T0,
-  )
-  return id
-}
-
-async function draft(userId: string, over: Record<string, unknown> = {}) {
-  const row = {
-    id: uuid(),
-    user_id: userId,
-    question_code: 'q_draft',
-    slot_key: 'episode',
-    position: 0,
-    body_enc: enc(4),
-    source_message_id: null,
-    source_fragment_no: null,
-    question_version: 1,
-    prompt_version: 1,
-    created_at: T0,
-    ...over,
-  }
-  const cols = Object.keys(row)
-  await run(
-    `INSERT INTO slot_drafts (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-    ...Object.values(row),
-  )
-  return row.id as string
-}
 
 const FIRST_TABLES = [
   'users',
@@ -433,54 +317,6 @@ describe('DB가 거절해야 하는 것 (스펙 03 2절, 05 15-2)', () => {
 })
 
 describe('지우기 (스펙 03 3절, 05 15-3)', () => {
-  // 학생 한 명이 가진 모든 종류의 줄
-  async function fullStudent() {
-    const u = await student()
-    await run(
-      `INSERT INTO login_sessions (id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)`,
-      uuid(),
-      u,
-      'a'.repeat(64 - 36) + uuid().replaceAll('-', '').padEnd(36, '0'),
-      T0 + 1000,
-      T0,
-      T0,
-    )
-    const a = await answer(u)
-    const s = await sentence(a, u)
-    const t = await talk(u)
-    const m = await message(t, u)
-    await aiReply(t, u, m)
-    await run(
-      `INSERT INTO talk_slot_states (talk_id, slot_key, user_id) VALUES (?, 'episode', ?)`,
-      t,
-      u,
-    )
-    await draft(u, { source_message_id: m, source_fragment_no: 0 })
-    await talk(u, { kind: 'probe', target_sentence_id: s })
-    const scene = uuid()
-    await run(
-      `INSERT INTO graph_scenes (id, user_id, point_enc, client_send_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-      scene,
-      u,
-      enc(4),
-      uuid(),
-      T0,
-      T0,
-    )
-    await talk(u, { question_code: 'graph_scene', kind: 'scene', scene_id: scene })
-    await draft(u, { question_code: 'graph_scene', scene_id: scene })
-    await run(
-      `INSERT INTO graph_reflections (id, user_id, kind, body_enc, created_at, updated_at) VALUES (?, ?, 'rise', ?, ?, ?)`,
-      uuid(),
-      u,
-      enc(4),
-      T0,
-      T0,
-    )
-    await run(`INSERT INTO ai_usage (user_id, day_kst, count) VALUES (?, '2027-01-01', 3)`, u)
-    return u
-  }
-
   const OWNED = [
     'users',
     'login_sessions',

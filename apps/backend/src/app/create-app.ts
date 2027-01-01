@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { sql } from 'drizzle-orm'
+import { account } from '../account/account'
 import { createDb } from '../db'
 import { googleAuth } from '../auth/google'
 import { logout } from '../auth/logout'
@@ -39,6 +40,7 @@ export function createApp(register?: (api: Hono<AppEnv>) => void) {
   api.route('/auth', googleAuth)
   api.route('/me/consent', consentRoute)
   api.route('/me', me)
+  api.route('/me', account) // API-25 탈퇴
   api.route('/logout', logout)
   api.route('/ops', ops)
   register?.(api)
