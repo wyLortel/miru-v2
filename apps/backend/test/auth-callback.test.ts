@@ -14,7 +14,7 @@ import { createGoogleAuth, type GoogleAuthDeps } from '../src/auth/google'
 import { hashSessionToken } from '../src/auth/session'
 import { createDb } from '../src/db'
 import { loginSessions, users } from '../src/db/schema'
-import { createStudent } from './helpers'
+import { TESTER_EMAIL, createStudent } from './helpers'
 
 const START = '/api/v2/auth/google'
 const CALLBACK = '/api/v2/auth/google/callback'
@@ -51,7 +51,12 @@ async function signIdToken(claims: Claims, key: CryptoKey = googleKey) {
     exp: now + 3600,
     ...claims,
   }
-  const jwt = new SignJWT({ ...(full.nonce !== undefined && { nonce: full.nonce }) })
+  // 허용 목록(스펙 07)에 든 합성 이메일 — 없으면 콜백이 not_invited로 돌려보낸다
+  const jwt = new SignJWT({
+    ...(full.nonce !== undefined && { nonce: full.nonce }),
+    email: TESTER_EMAIL,
+    email_verified: true,
+  })
     .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
     .setIssuer(full.iss)
     .setAudience(full.aud)
