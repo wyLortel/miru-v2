@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #111 · 로그아웃 /auth/logout · 모든 기기 로그아웃 API-04 · 세션 쿠키 Max-Age 뺌
+
+- 한 것: #116을 시작하다 API-04가 없는 것을 찾음 — #111은 PR 없이 닫혀 있었다 → 다시 열고 먼저(우영). `POST /api/v2/auth/logout-all`(requireSession → requireCsrf, 내 세션 모두 `revoked_at`, 204 + 쿠키 지우기 + Clear-Site-Data). API-03을 `/auth/logout`으로 옮김(우영: 원본대로, 스펙 02의 12-31 "지금 코드 경로"를 바꿈), 옛 `/logout`은 404. 로그아웃 204(가입 대기만 있어도)에 Clear-Site-Data. `setSessionCookie`에서 `maxAge` 뺌(D-041). 화면 호출 2곳 경로. 스펙 11, 스펙 02·04·06·09 경로·글 맞춤.
+- 상태: PR (feat/111-logout-all → dev), 🔴. 검증 전부 통과(백엔드 162·화면 84). 넣어 본 결함 8개 모두 빨강. invariant-reviewer(Opus 5.5) 중 2·하 3 모두 고침.
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #111 체크 → #116(SC-13·SC-14). #116 정한 것(댓글): SC-13 동의 줄은 시안대로 날짜·판 없이. [모든 기기에서 로그아웃]은 `/api/v2/auth/logout-all`(JSON 헤더 + 위조 방지 값), 204·401 모두 끝난 것으로 보고 `/logged-out`으로.
+- 발견: ① 셸 명령 속 `env` 글자를 비밀값 훅이 또 막음(두 번째, #109) — 시험 파일 편집은 편집 도구로. `/miru-reflect`에서 훅이 명령 글자가 아니라 읽는 파일 이름을 보게 할지. ② `/tmp/pnpm-shim` 또 씀(여섯 번째). ③ 아래 2026-12-28 하네스 구축 기록의 "로그아웃 경로가 `/api/v2/logout`" 발견은 이것으로 해결.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #115 · 탈퇴 API-25 — 한 줄 DELETE, FK가 모든 학생 표를 지움
 
 - 한 것: `src/account/account.ts`(`deleteAccount` = `DELETE FROM users` 한 줄, 나머지는 ON DELETE CASCADE — 5-9) + `DELETE /api/v2/me`(requireSession → requireCsrf, 204 + Clear-Site-Data + 쿠키 지우기, 판 검사 없음 — D-074). 시험은 학생 표를 D1에서 읽고(`pragma_table_list`), 학생 번호 없는 표는 목록으로 못 박아 분류 안 된 새 표·주인 칸만 비우는 표를 잡는다. 합성 줄 도우미를 `schema.test.ts` → `test/rows.ts`로 옮김(글자 그대로). 스펙 10.

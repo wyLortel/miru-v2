@@ -41,7 +41,7 @@ I6 — 진짜 D1에서 세션 줄을 본다.
 2. [x] 시험 먼저 → 빨간 이유 기록 — 검증: 새 시험이 빨강, 이유 한 줄씩
 3. [x] 서버: 경로 옮기기 + logout-all + Clear-Site-Data + maxAge 뺌 — 검증: 새 시험·기존 logout/server-skeleton/signup-consent 초록, 경로 목록 시험 초록
 4. [x] 화면: 호출 경로 2곳 + 시험 — 검증: client 시험 초록
-5. [ ] 전체 검증 → pr-risk → invariant-reviewer(opus) → 넣어 본 결함 → PR
+5. [x] 전체 검증 → pr-risk → invariant-reviewer(opus) → 넣어 본 결함 → PR
 
 ## 물을 것
 
@@ -53,3 +53,10 @@ I6 — 진짜 D1에서 세션 줄을 본다.
 - 빨간 이유(구현 전): 새 시험 AC-11.1 `404 대신 204`(옛 경로가 아직 살아 있음), AC-11.2~11.7 `204/401/403 대신 404`(경로 없음), AC-11.8 세션 쿠키에 `Max-Age`가 붙음. 경로 목록 시험은 `POST /api/v2/logout`이 목록 밖이라 빨강. AC-11.7 중 "Origin 없음"·"다른 사이트 Origin" 두 줄은 바깥 originCheck가 어느 POST든 막아 처음부터 초록 — 퇴행 막기용으로 둔다.
 - 기존 시험(logout·signup-consent·server-skeleton)은 경로 글자만 바꿈, 단언은 그대로. 옛 이름 시험은 baseline에 그대로 있다(it 제목은 안 바꿈).
 - 가입 대기 쿠키만 있는 로그아웃(SC-03 나가기)에도 204라서 `Clear-Site-Data`를 붙였다(API-03 응답 칸은 204를 가르지 않음).
+- 넣어 본 결함(커밋 뒤, 모두 빨강 → 되돌림): ① revokeAllSessions 주인 조건 뺌 → 11.5 ② logout-all이 이 기기만 끊음 → 11.3·11.6 ③ requireCsrf 뺌 → 11.7(세 줄) ④ logout-all Clear-Site-Data 뺌 → 11.4 ⑤ 가입 대기만 204의 Clear-Site-Data 뺌 → 04 AC-4.1 ⑥ 세션 로그아웃 Clear-Site-Data 뺌 → 11.2 ⑦ maxAge 되살림 → 11.8 ⑧ 옛 `/logout` 되살림 → 11.1·경로 목록.
+- invariant-reviewer(Opus 5.5) 상 0·중 2·하 3, 사람에게 넘길 것 없음:
+  - [1] 중 가입 대기만 204의 Clear-Site-Data 시험 없음 → 고침: 04 AC-4.1에 단언 한 줄(결함 ⑤로 확인).
+  - [2] 중 넣어 본 결함 기록 없음 → 고침: 위 8개. `isNull(revokedAt)`를 뺀 경우(이미 끊긴 줄의 시각을 덮음)는 해가 작아 시험 안 더함.
+  - [3] 하 "204에는 Clear-Site-Data 없음" 전제의 글(idle.ts 주석, 스펙 09 정한 것 1) → 고침.
+  - [4] 하 401·403 시험이 상태만 봄 → 고침: 오류 코드까지.
+  - [5] 하 BR-110 순서 시험에 logout-all 없음 → 고침: 403 줄·415 줄에 경로 더함.
