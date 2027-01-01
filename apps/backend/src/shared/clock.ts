@@ -3,3 +3,10 @@
 export function readNow() {
   return Date.now()
 }
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+
+// 한국 날짜 'YYYY-MM-DD'. UTC로 세면 1교시 중인 오전 9시에 한도가 초기화된다(D-048)
+export function dayKst(now: number): string {
+  return new Date(now + KST_OFFSET_MS).toISOString().slice(0, 10)
+}

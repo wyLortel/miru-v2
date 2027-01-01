@@ -9,3 +9,11 @@ export type ConsentState = 'current' | 'outdated'
 export function consentState(version: string | null | undefined): ConsentState {
   return version === CONSENT_VERSION ? 'current' : 'outdated'
 }
+
+// 지금 판 동의가 없는 학생의 글을 밖으로 보내려 할 때. 공통 오류 처리가 403 CONSENT_NEEDED로 바꾼다 —
+// 결과 값으로 주면 AI를 부르는 API마다 403을 챙겨야 하고, 하나가 빠뜨려도 드러나지 않는다(스펙 17)
+export class ConsentNeededError extends Error {
+  constructor() {
+    super('consent needed')
+  }
+}
