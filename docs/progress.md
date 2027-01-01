@@ -14,7 +14,7 @@
 
 ## 2027-01-01 · #125 · turnPolicy 순수 함수 — 칸 닫기·턴 종류·연속 질문 상한·단계
 
-- 한 것: `src/turnPolicy/` — `limits`(칸 닫기), `turnKind`(`allowedTurnKinds` 허용 → `classifyTurn` 판정 → `settleTurn` 어기면 코드가 바꿈), `counters`, `phase`, `wrapupSuggest`, `progressSignal`, 숫자는 `devices.ts` 한 곳. 스펙 16. 부르는 차례는 `decideLimits` → `classifyTurn` → `settleTurn` → `nextCounters`.
+- 한 것: `src/turnPolicy/` — `limits`(칸 닫기), `turnKind`(`allowedTurnKinds` 허용 → `classifyTurn` 판정 → `settleTurn` 어기면 코드가 바꿈), `counters`, `phase`, `wrapupSuggest`, `progressSignal`, 숫자는 `devices.ts` 한 곳. 스펙 16. 부르는 차례는 스펙 16에 있다.
 - 상태: PR (feat/125-turn-policy → dev). 검증·리뷰 결과는 PR 본문.
 - 다음: #123(한 턴 진행)·#126(넘기기)·#139(글 붙이기)가 이 함수를 부른다. `lastKind`에는 늦음 안내(`delay`)를 건너뛴 바로 앞 턴을 넘긴다.
 - 발견: ① **옮긴 문장을 구별할 자료가 DB에 없다** — 단계 계산(BR-416)은 "학생이 옮긴 문장"을 빼야 하는데 옮기기(#127)는 `slot_drafts.slot_key`만 바꾼다. 칸을 하나 더하거나 다른 방법이 필요하다(#123·#127). ② [넘길게요] 뒤 코드가 내는 준비된 물음은 질문 3번 뒤에도 나갈 수 있어 4번째 질문이 된다 — 원본이 정하지 않음(#126). ③ 중간 정리(D-056)가 나가는 때를 맡은 이슈가 "할 일"에 없다 — #139에서 함께 할지.

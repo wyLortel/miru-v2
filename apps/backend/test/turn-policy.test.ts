@@ -222,6 +222,9 @@ describe('AI 말의 종류 판정(classifyTurn)', () => {
     ['처음 시작할 때, 막혔을 때, 끝났을 때 중 어느 쪽이 떠올라요?', [], 'choice'],
     ['수업 때였어요 아니면 집에서였어요?', [], 'choice'],
     ['셋 중 어느 쪽이 먼저 떠올라요?', [], 'choice'],
+    ['셋 중에 어느 쪽이 먼저 떠올라요?', [], 'choice'],
+    ['그때 뭐부터 했어요? 천천히 적어 주세요.', [], 'question'],
+    ['‘무엇부터 했어요?’', [], 'question'],
     ['공부 중에 제일 막힌 곳은 어디였어요?', [], 'question'],
   ] as const)('[AC-16.8] "%s" (담긴 칸 %j) → %s', (text, placed, kind) => {
     expect(classify(text, [...placed]).kind).toBe(kind)
@@ -249,6 +252,11 @@ describe('AI 말의 종류 판정(classifyTurn)', () => {
 
   it('[AC-16.4] 연달아 나온 확인 꼴은 질문으로 센다', () => {
     expect(classify('그런 뜻이에요?', ['reason'], { lastKind: 'confirm' }).kind).toBe('question')
+  })
+
+  it('[AC-16.1] [AC-16.4] 넘긴 칸은 확인 턴으로 되묻지 않는다', () => {
+    const slots = past({ reason: skipped })
+    expect(classify('그런 뜻이에요?', ['reason'], { slots }).kind).toBe('question')
   })
 
   it('[AC-16.9] 초대 턴에는 대상 칸이 없다', () => {
@@ -307,6 +315,49 @@ describe('실제로 내보낼 턴(settleTurn)', () => {
       by: 'code',
     })
     expect(settle({ aiKind: 'invite', lastKind: 'question' })).toEqual({ kind: 'invite', by: 'ai' })
+  })
+
+  it('[AC-16.7] 확인 턴 뒤 "네"에 AI가 초대하면 준비된 물음이 나간다', () => {
+    const allowed = allow({ lastKind: 'confirm', recentStudentTexts: ['네'] })
+    expect(settle({ aiKind: 'invite', lastKind: 'confirm', allowed })).toEqual({
+      kind: 'fallback',
+      by: 'code',
+    })
+  })
+
+  it('[AC-16.5] 확인 턴 뒤라도 학생이 길게 말했으면 초대가 그대로 나간다', () => {
+    const allowed = allow({ lastKind: 'confirm', recentStudentTexts: ['가'.repeat(100)] })
+    expect(settle({ aiKind: 'invite', lastKind: 'confirm', allowed })).toEqual({
+      kind: 'invite',
+      by: 'ai',
+    })
+  })
+
+  it.each([
+    '그때 뭐부터 했어요?',
+    '그때 뭐부터 했어요? 천천히 적어 주세요.',
+    '집에서였어요, 아니면 학교에서였어요?',
+    '그런 뜻이에요?',
+  ])('[AC-16.3] AI 글을 판정부터 이어 돌려도 물음표 있는 말은 4번 이어지지 않는다: %s', (text) => {
+    // 이유 칸의 확인은 이미 썼다 — 확인 꼴로 상한을 피해 갈 수 없어야 한다.
+    const slots = past({ reason: { confirmUsed: true }, meaning: { confirmUsed: true } })
+    let lastKind: SpokenKind | null = null
+    let consecutiveQuestions = 0
+    const fromAi: boolean[] = []
+    for (let turn = 0; turn < 8; turn++) {
+      const allowed = allow({ consecutiveQuestions, lastKind, slots })
+      const ai = classify(text, ['reason'], { slots, lastKind: lastKind ?? undefined })
+      const sent = settle({ aiKind: ai.kind, allowed, lastKind })
+      fromAi.push(sent.by === 'ai')
+      consecutiveQuestions = nextCounters(
+        consecutiveQuestions,
+        sent.kind,
+        ai.slot,
+        slots,
+      ).consecutiveQuestions
+      lastKind = sent.kind
+    }
+    expect(fromAi).toEqual([true, true, true, false, true, true, true, false])
   })
 
   it('[AC-16.3] 질문 턴이 3번 이어지면 다음 턴은 질문이 아니다', () => {
@@ -481,6 +532,14 @@ describe('마무리 제안(wrapupSuggestion)', () => {
       0,
       0,
       true,
+    ],
+    [
+      '모두 넘겨서 담긴 말이 없음',
+      4,
+      past({ trigger: skipped, action: skipped, reason: skipped, meaning: skipped }),
+      0,
+      0,
+      false,
     ],
     ['"모르겠어요" 2번', 4, past(), 2, 0, false],
     ['"모르겠어요" 3번', 4, past(), 3, 0, true],

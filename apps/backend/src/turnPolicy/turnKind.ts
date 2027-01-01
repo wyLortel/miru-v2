@@ -54,10 +54,11 @@ export function allowedTurnKinds(input: AllowInput): AiTurnKind[] {
   return kinds
 }
 
-const ENDS_WITH_QUESTION = /[?？]$/
+// 초대는 물음표가 없는 말이다(06 4-1). 끝만 보면 "뭐부터 했어요? 천천히 적어 주세요."가 상한을 빠져나간다.
+const HAS_QUESTION = /[?？]/
 const CONFIRM_SHAPE = /(뜻이에요|거예요|맞아요)[?？]$/
-// 보기 꼴(02 4-2): 쉼표 · "A, B 중 어느 쪽" · "아니면". "공부 중에"는 보기가 아니다.
-const CHOICE_SHAPE = /[,，、]|아니면|중(에서)?\s+(어느|어떤|뭐|무엇|하나)/
+// 보기 꼴(02 4-2): 쉼표 · "A, B 중 어느 쪽" · "아니면". "공부 중에 제일"은 보기가 아니다.
+const CHOICE_SHAPE = /[,，、]|아니면|중(에서|에)?\s+(어느|어떤|뭐|무엇|하나)/
 
 export interface ClassifyInput {
   text: string // AI의 question 글
@@ -70,11 +71,11 @@ export interface ClassifyInput {
 // AI에게 종류를 묻지 않고 글의 모양으로 판정한다(06 4-1). 규칙은 거칠다 — 첫 실사용에서 다시 본다.
 export function classifyTurn(input: ClassifyInput): { kind: AiTurnKind; slot: SlotKey | null } {
   const text = input.text.trim()
-  if (!ENDS_WITH_QUESTION.test(text)) return { kind: 'invite', slot: null }
+  if (!HAS_QUESTION.test(text)) return { kind: 'invite', slot: null }
 
   if (CONFIRM_SHAPE.test(text) && input.lastKind !== 'confirm') {
     const target = input.slots.find(
-      (s) => input.placed.includes(s.key) && isReasonOrMeaning(s) && !s.confirmUsed,
+      (s) => input.placed.includes(s.key) && isOpen(s) && isReasonOrMeaning(s) && !s.confirmUsed,
     )
     if (target) return { kind: 'confirm', slot: target.key }
   }
@@ -102,6 +103,9 @@ export function settleTurn(input: SettleInput): { kind: SpokenKind; by: 'ai' | '
   const choiceOnly = canAsk && !allowed.includes('question')
   if (choiceOnly && aiKind !== 'choice') return { kind: 'choice_prepared', by: 'code' }
   if (aiKind === null) return { kind: 'fallback', by: 'code' }
-  if (aiKind === 'invite' && input.lastKind === 'invite') return { kind: 'fallback', by: 'code' }
+  // 초대가 두 번 이어지거나, 확인에 "네"만 온 뒤 또 물음이 없으면 대화가 멈춘다(06 STEP 5).
+  const stalls =
+    input.lastKind === 'invite' || (input.lastKind === 'confirm' && !allowed.includes('invite'))
+  if (aiKind === 'invite' && stalls) return { kind: 'fallback', by: 'code' }
   return { kind: aiKind, by: 'ai' }
 }
