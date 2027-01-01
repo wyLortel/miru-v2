@@ -240,9 +240,14 @@ describe('열쇠 확인값 (스펙 05 2절, BR-517)', () => {
       [
         '32바이트가 아닌 열쇠',
         async () => {
-          const short = btoa('short-key')
-          await setCanary(freshKey())
-          writeKey = short
+          // 16바이트는 AES-128로는 맞는 열쇠라 가져오기가 성공한다 → 길이 검사만 막는다
+          const bytes = crypto.getRandomValues(new Uint8Array(16))
+          writeKey = btoa(String.fromCharCode(...bytes))
+          // 그 열쇠로 확인값을 만들 수 있다면(길이 검사가 빠졌다면) 만든다 → 503은 길이 검사 때문이어야 한다
+          await expect(loadKeyring({ TEXT_KEY_V1: writeKey })).rejects.toThrow(
+            expect.objectContaining({ name: 'KeyError' }),
+          )
+          await setCanary(writeKey).catch(() => setCanary(null))
         },
       ],
     ]
@@ -282,11 +287,13 @@ describe('열쇠 확인값 (스펙 05 2절, BR-517)', () => {
   it('[AC-2.3] 확인값이 한 번 통과하면 같은 isolate에서는 다시 읽지 않고, 실패는 다음 요청이 다시 확인한다', async () => {
     const raw = freshKey()
     const secrets = { TEXT_KEY_V1: raw }
-    // 실패는 기억하지 않는다: 줄이 없어 실패 → 줄을 넣으면 다음 확인은 통과
+    // 실패는 기억하지 않는다: 줄이 없어 실패 → 다시 불러도 실패(실패가 통과로 바뀌지 않음) → 줄을 넣으면 다음 확인은 통과
     await setCanary(null)
-    await expect(sealKeyFor(secrets, DB)).rejects.toThrow(
-      expect.objectContaining({ name: 'KeyError' }),
-    )
+    for (let i = 0; i < 2; i++) {
+      await expect(sealKeyFor(secrets, DB)).rejects.toThrow(
+        expect.objectContaining({ name: 'KeyError' }),
+      )
+    }
     await setCanary(raw)
     await sealKeyFor(secrets, DB)
     // 통과는 기억한다: 줄을 지워도 같은 열쇠는 다시 읽지 않는다(CPU 10ms, 02 Q-L6)
