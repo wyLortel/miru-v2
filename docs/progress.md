@@ -15,10 +15,26 @@
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
 - 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
-- 상태: PR (feat/138-ai-gateway → dev), 🔴. 검증 전부 통과. invariant-reviewer(Claude Opus 5.6) 중 4·하 3 — 5 고침, 2는 꾸러미.
-- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가른다.
+- 상태: PR (feat/138-ai-gateway → dev), 🔴. 검증 전부 통과. invariant-reviewer(Claude Opus 5.6) 중 4·하 3 — 5 고침, 2는 꾸러미 → 우영 결정 2027-01-01(1~4 추천대로).
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가르고, 옛 판 동의는 409가 아니라 **403** `CONSENT_NEEDED`로 준다. #128은 월 한도(`total_month`)면 "다음 달 1일"로 안내한다. #139는 `callAI`에 `assertEligible`을 더한다.
 - 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다.
+- 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+
+## 2027-01-01 · #125 · turnPolicy 순수 함수 — 칸 닫기·턴 종류·연속 질문 상한·단계
+
+- 한 것: `src/turnPolicy/` — `limits`(칸 닫기), `turnKind`(`allowedTurnKinds` 허용 → `classifyTurn` 판정 → `settleTurn` 어기면 코드가 바꿈), `counters`, `phase`, `wrapupSuggest`, `progressSignal`, 숫자는 `devices.ts` 한 곳. 스펙 16. 부르는 차례는 스펙 16에 있다.
+- 상태: PR (feat/125-turn-policy → dev). 검증·리뷰 결과는 PR 본문.
+- 다음: #123(한 턴 진행)·#126(넘기기)·#139(글 붙이기)가 이 함수를 부른다. `lastKind`에는 늦음 안내(`delay`)를 건너뛴 바로 앞 턴을 넘긴다.
+- 발견: ① **옮긴 문장을 구별할 자료가 DB에 없다** — 단계 계산(BR-416)은 "학생이 옮긴 문장"을 빼야 하는데 옮기기(#127)는 `slot_drafts.slot_key`만 바꾼다. 칸을 하나 더하거나 다른 방법이 필요하다(#123·#127). ② [넘길게요] 뒤 코드가 내는 준비된 물음은 질문 3번 뒤에도 나갈 수 있어 4번째 질문이 된다 — 원본이 정하지 않음(#126). ③ 중간 정리(D-056)가 나가는 때를 맡은 이슈가 "할 일"에 없다 — #139에서 함께 할지.
 - 물을 것: PR 꾸러미.
+
+## 2027-01-01 · #118 · 진행 상태 계산과 질문 리스트 API (GET /questions · GET /question)
+
+- 한 것: `progress/progress.ts`(순수: `cardState`·`questionState`·`filledSlots`·`pickResume`), `progress/progress.repo.ts`(`loadFacts` — 수·시각만 읽는 SELECT 셋을 batch 하나로), `cleanup/expiry.ts`(`expiresAt`·`isExpired`, 7일째 밤 12시 KST), `questions/questions.service.ts`, `routes/questions.ts`. 마이그레이션 없음. 스펙 14.
+- 상태: PR (feat/118-progress-questions → dev), 🔴(repo·cleanup 경로). 결과는 PR 본문. 넣어 본 결함 24개 모두 빨강. invariant-reviewer(Opus 5.6) 중 3·하 2 — 3개 고침, 2개는 꾸러미 → 우영 결정 2027-01-01(1~4 추천대로, 1번은 코드에 넣음).
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 합쳐지면 #157에서 #118 체크. #119(SC-04): `resume_code: null`이 곧 첫 방문은 아니다 — 첫 방문은 모든 카드가 `시작 전`일 때. #122·#123·#129는 기한을 `cleanup/expiry.ts`에서 가져다 쓴다(SQL에 쓸 `cutoffFor(now)`도 거기에).
+- 발견: ① 맨 `pnpm`이 없는 셸에서 커밋 훅이 실패해 `/tmp/pnpm-shim`을 또 씀(여덟 번째). ② `X-Question-Code` 헤더가 Cloudflare 플랫폼 기록에 남는지는 확인하지 못했다 — 배포 전 점검 때 볼 것(P1, D-045). ③ "쉬는 대화가 없을 때 [이어서 하기]"가 원본끼리 다르다(API-07 "가장 최근에 말한 문항" / #120 "가장 최근 이야기 중") → 우영 결정: 하다 만 문항 먼저. #120도 이 규칙(`resume_code`)을 쓴다.
+- 물을 것: 꾸러미 5번(스펙 14 원본 절 공개).
 
 ## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
 

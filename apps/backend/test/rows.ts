@@ -97,14 +97,15 @@ export async function answer(userId: string, questionCode = `q_${uuid().slice(0,
   return id
 }
 
-export async function sentence(answerId: string, userId: string) {
+export async function sentence(answerId: string, userId: string, slotKey = 'episode') {
   const id = uuid()
   await run(
     `INSERT INTO answer_sentences (id, answer_id, user_id, slot_key, position, body_enc, question_version, prompt_version, created_at)
-     VALUES (?, ?, ?, 'episode', 0, ?, 1, 1, ?)`,
+     VALUES (?, ?, ?, ?, 0, ?, 1, 1, ?)`,
     id,
     answerId,
     userId,
+    slotKey,
     enc(4),
     T0,
   )
