@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { callAI, type GatewayCtx } from '../src/aiGateway/gateway'
 import { createApp } from '../src/app/create-app'
 import { CONSENT_VERSION } from '../src/consent/consent'
-import { dayKst, LIMITS } from '../src/limits/usage'
+import { LIMITS } from '../src/limits/usage'
+import { dayKst } from '../src/shared/clock'
 import { CANARY } from './helpers'
 import { count, DB, run, uuid } from './rows'
 
@@ -91,9 +92,9 @@ const brokenDb = (pattern: RegExp) =>
   })
 
 // 막힌 호출은 세 가지가 함께 참이다: 이유가 맞고, 외부 호출 0번, 세지 않음
-async function expectBlocked(c: GatewayCtx, reason: string) {
+async function expectBlocked(c: GatewayCtx, reason: string, limit?: string) {
   const before = [await studentCount(c.userId), await totalCount()]
-  expect(await callAI(c, REQ)).toEqual({ ok: false, reason })
+  expect(await callAI(c, REQ)).toEqual({ ok: false, reason, ...(limit && { limit }) })
   expect(fetchMock).not.toHaveBeenCalled()
   expect([await studentCount(c.userId), await totalCount()]).toEqual(before)
 }
@@ -171,7 +172,7 @@ describe('호출 한도', () => {
     await used(u, 49)
     expect(await callAI(ctx(u), REQ)).toMatchObject({ ok: true }) // 50번째는 된다
     fetchMock.mockClear()
-    await expectBlocked(ctx(u), 'limit')
+    await expectBlocked(ctx(u), 'limit', 'student_day')
     expect(await studentCount(u)).toBe(50)
   })
 
@@ -179,7 +180,7 @@ describe('호출 한도', () => {
     await usedTotal(299)
     expect(await callAI(ctx(await student()), REQ)).toMatchObject({ ok: true }) // 300번째
     fetchMock.mockClear()
-    await expectBlocked(ctx(await student()), 'limit')
+    await expectBlocked(ctx(await student()), 'limit', 'total_day')
     expect(await totalCount()).toBe(300)
   })
 
@@ -190,10 +191,10 @@ describe('호출 한도', () => {
     const u = await student()
     expect(await callAI(ctx(u), REQ)).toMatchObject({ ok: true }) // 8,000번째
     fetchMock.mockClear()
-    await expectBlocked(ctx(await student()), 'limit') // 오늘 줄이 있을 때
+    await expectBlocked(ctx(await student()), 'limit', 'total_month') // 오늘 줄이 있을 때
     await run('DELETE FROM ai_usage_total WHERE day_kst = ?', TODAY)
     await run(`UPDATE ai_usage_total SET count = 577 WHERE day_kst = '2027-01-01'`) // 합 8,000
-    await expectBlocked(ctx(await student()), 'limit') // 오늘 첫 줄일 때
+    await expectBlocked(ctx(await student()), 'limit', 'total_month') // 오늘 첫 줄일 때
     expect(await count('ai_usage_total', 'day_kst = ?', TODAY)).toBe(0)
   })
 
@@ -201,7 +202,7 @@ describe('호출 한도', () => {
     const u = await student()
     await used(u, LIMITS.studentDay)
     await usedTotal(120)
-    await expectBlocked(ctx(u), 'limit')
+    await expectBlocked(ctx(u), 'limit', 'student_day')
     expect(await totalCount()).toBe(120)
   })
 
@@ -228,7 +229,7 @@ describe('호출 한도', () => {
     const u = await student()
     await used(u, 50, '2027-01-31')
     const late = ctx(u, {}, Date.UTC(2027, 0, 31, 14, 59))
-    expect(await callAI(late, REQ)).toEqual({ ok: false, reason: 'limit' })
+    expect(await callAI(late, REQ)).toEqual({ ok: false, reason: 'limit', limit: 'student_day' })
     const next = ctx(u, {}, Date.UTC(2027, 0, 31, 15))
     expect(await callAI(next, REQ)).toMatchObject({ ok: true })
     expect(await studentCount(u, '2027-02-01')).toBe(1)
@@ -301,11 +302,14 @@ describe('부르기', () => {
   const err = (code: string | null, type = 'x') => ({ error: { code, type, message: CANARY } })
   const text = (t: string) => aiBody(t)
   const cases: [string, unknown, number, string][] = [
-    ['열쇠 틀림', err(null), 401, 'provider_down'],
+    ['열쇠 틀림', err(null), 401, 'auth_error'],
     ['잔액 없음', err('credit_balance_exhausted'), 429, 'provider_down'],
     ['지출 한도', err('project_spend_limit_exceeded'), 429, 'provider_down'],
     ['잔액(종류로만 옴)', err(null, 'insufficient_quota'), 429, 'provider_down'],
     ['잠깐 몰림', err('slow_down', 'rate_limit_error'), 429, 'error'],
+    ['모양 거절', err('invalid_json_schema'), 400, 'error'],
+    ['권한 없음', err(null), 403, 'error'],
+    ['모델 이름 틀림', err(null), 404, 'error'],
     ['서버 오류', err(null), 500, 'error'],
     ['다른 주소로 보냄', {}, 302, 'error'],
     ['응답이 실패 상태', { ...text(CANARY), status: 'failed' }, 200, 'error'],
@@ -369,7 +373,7 @@ describe('부르기', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect([await studentCount(u), await totalCount()]).toEqual([1, 1])
     await run('UPDATE ai_usage SET count = 50 WHERE user_id = ?', u)
-    await expectBlocked(ctx(u, mock), 'limit')
+    await expectBlocked(ctx(u, mock), 'limit', 'student_day')
     await expect(callAI(ctx(await student('2020-01-01'), mock), REQ)).rejects.toThrow('consent')
     await run('UPDATE settings SET ai_calls_enabled = 0')
     await expectBlocked(ctx(await student(), mock), 'switch_off')

@@ -1,22 +1,24 @@
+import { dayKst } from '../shared/clock'
+
 // 호출 한도(I12, D-026). 숫자는 추정이라 첫 달 청구서로 다시 정한다(DC-27 10)
 export const LIMITS = { studentDay: 50, totalDay: 300, totalMonth: 8000 } as const
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+// 어느 한도에 닿았나 — 다시 쓸 수 있는 때가 내일인지 다음 달인지 달라진다(D-075)
+export type LimitHit = 'student_day' | 'total_day' | 'total_month'
 
-// 한국 날짜 'YYYY-MM-DD'. UTC로 세면 1교시 중인 오전 9시에 한도가 초기화된다(D-048)
-export function dayKst(now: number): string {
-  return new Date(now + KST_OFFSET_MS).toISOString().slice(0, 10)
-}
-
-// 부르기 전에 한 자리를 잡는다. false = 한도에 닿음.
+// 부르기 전에 한 자리를 잡는다. null = 잡았음, 아니면 닿은 한도.
 // 읽고 나서 쓰면 마지막 한 자리를 여러 요청이 함께 통과한다 → 조건을 SQL 안에 두고 바뀐 줄 수로 판정한다.
 // 세 문장은 D1 묶음 하나(= 한 트랜잭션)라, 중간에 끊겨 전체 수만 늘어난 채 남지 않는다
-export async function reserveAiCall(db: D1Database, userId: string, now: number): Promise<boolean> {
+export async function reserveAiCall(
+  db: D1Database,
+  userId: string,
+  now: number,
+): Promise<LimitHit | null> {
   const day = dayKst(now)
   const month = day.slice(0, 7)
   const token = crypto.randomUUID() // 뒤 문장이 "앞 문장이 이번에 통과했나"를 알아보는 표시(DC-37)
 
-  const [, student] = await db.batch([
+  const [total, student] = await db.batch([
     // ① 전체 +1. 오늘 첫 줄(INSERT)도 월 한도를 본다
     db
       .prepare(
@@ -49,5 +51,12 @@ export async function reserveAiCall(db: D1Database, userId: string, now: number)
       )
       .bind(day, token, userId),
   ])
-  return student.meta.changes === 1
+  if (student.meta.changes === 1) return null
+  if (total.meta.changes === 1) return 'student_day'
+  // 전체에서 막힘: 이미 정해진 뒤에 안내용으로만 읽는다(통과 판정에는 쓰지 않는다)
+  const today = await db
+    .prepare('SELECT count FROM ai_usage_total WHERE day_kst = ?')
+    .bind(day)
+    .first<number>('count')
+  return (today ?? 0) >= LIMITS.totalDay ? 'total_day' : 'total_month'
 }

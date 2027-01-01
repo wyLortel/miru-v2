@@ -11,7 +11,7 @@ const MODEL = {
 } as const
 const TIMEOUT_MS = 4_000 // BR-304
 
-export type OpenAiFailure = 'provider_down' | 'timeout' | 'error' | 'shape'
+export type OpenAiFailure = 'auth_error' | 'provider_down' | 'timeout' | 'error' | 'shape'
 export type OpenAiReply = { ok: true; text: string } | { ok: false; reason: OpenAiFailure }
 
 // 다시 보내도 안 될 429. 잠깐 몰린 429(slow_down 등)와 갈라야 학생에게 [다시 보내기]를 맞게 보여 준다
@@ -69,7 +69,8 @@ export async function callOpenAi(
       redirect: 'manual', // 학생 글이 다른 주소로 따라가지 않게
       signal,
     })
-    if (res.status === 401) return { ok: false, reason: 'provider_down' }
+    // 학생에게는 provider_down과 같지만, 열쇠 고장은 운영 점검이 따로 세어야 알아챈다(ai_auth_error)
+    if (res.status === 401) return { ok: false, reason: 'auth_error' }
     if (res.status === 429) {
       const { code, type } = errorBody.parse(await res.json()).error
       const down = OUT_OF_MONEY.has(code ?? '') || OUT_OF_MONEY.has(type ?? '')

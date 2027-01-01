@@ -36,9 +36,9 @@ const ROUTE_DB_IMPORTS = {
 
 // aiGateway 안의 부품을 밖에서 바로 부르면 동의·스위치·한도를 건너뛴다
 const GATEWAY_INNER_IMPORTS = {
-  group: ['**/aiGateway/openai', '**/limits/usage', '**/settings/settings'],
+  group: ['**/aiGateway/openai*', '**/limits/usage*'],
   message:
-    'OpenAI 호출·한도 예약·비상 스위치는 aiGateway/gateway.ts의 callAI로만 쓴다. ' +
+    'OpenAI 호출·한도 예약은 aiGateway/gateway.ts의 callAI로만 쓴다. ' +
     '왜: 따로 부르면 동의·스위치·한도 중 하나를 건너뛸 수 있다(I7, I12, BR-609). ' +
     '고치는 법: callAI를 부르고 결과의 reason을 본다.',
 }

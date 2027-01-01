@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
+
+- 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
+- 상태: PR (feat/138-ai-gateway → dev), 🔴. 검증 전부 통과. invariant-reviewer(Claude Opus 5.6) 중 4·하 3 — 5 고침, 2는 꾸러미.
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가른다.
+- 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #117 · 문항 파일 v1 — 36문항·칸 정의·준비된 물음(catalog)
 
 - 한 것: `src/catalog/` — `types.ts`(모양), `questions.v1.ts`(07 2장 표 36문항 + 유형별 기본 칸·공통 물음, 판 1), `catalog.ts`(`buildCatalog`·`getQuestion(code, version?)`·`listQuestions`·`canStartNew`·`preparedQuestions`). 칸 키 과거형 `trigger·action·reason·meaning` / 미래형 `future_scene·now_doing·criteria·ahead`(우영). 준비된 물음 = 유형별 공통(과거형은 원본 문장, 미래형 8문장 Claude 초안) + 앞일·다른 뜻 칸 13곳 전용(Claude 초안, 우영). 첫 물음은 시안 `questions.js`의 `first`. v1 전체 스냅샷. 스펙 13.

@@ -1,5 +1,5 @@
 import { ConsentNeededError, consentState } from '../consent/consent'
-import { reserveAiCall } from '../limits/usage'
+import { reserveAiCall, type LimitHit } from '../limits/usage'
 import { aiCallsEnabled } from '../settings/settings'
 import { callOpenAi, type OpenAiFailure } from './openai'
 import { OUTPUTS, type CallKind, type OutputOf } from './schemas'
@@ -14,9 +14,11 @@ export type GatewayReq<K extends CallKind = CallKind> = {
 }
 
 export type GatewayFailure =
-  'switch_off' | 'consent_unavailable' | 'limit' | 'limit_unavailable' | OpenAiFailure
+  'switch_off' | 'consent_unavailable' | 'limit_unavailable' | OpenAiFailure
 export type GatewayResult<K extends CallKind = CallKind> =
-  { ok: true; output: OutputOf<K> } | { ok: false; reason: GatewayFailure }
+  | { ok: true; output: OutputOf<K> }
+  | { ok: false; reason: GatewayFailure }
+  | { ok: false; reason: 'limit'; limit: LimitHit }
 
 // 기다리던 동의 기록을 못 읽은 것('unavailable')과 옛 판('outdated')은 다르다:
 // 앞은 잠깐의 고장이라 멈춤 안내, 뒤는 학생이 새 판을 봐야 풀리는 일이라 403
@@ -53,7 +55,8 @@ export async function callAI<K extends CallKind>(
   }
 
   try {
-    if (!(await reserveAiCall(env.DB, userId, now))) return { ok: false, reason: 'limit' }
+    const hit = await reserveAiCall(env.DB, userId, now)
+    if (hit) return { ok: false, reason: 'limit', limit: hit }
   } catch {
     return { ok: false, reason: 'limit_unavailable' }
   }
