@@ -55,6 +55,8 @@
   background: var(--lp-ink);
 }
 .lp-label .en {
+  flex: none; /* 310px·글꼴 120%에서 TALK가 끊기지 않게 */
+  white-space: nowrap;
   line-height: 1;
 }
 .lp-label .hw {
@@ -1118,6 +1120,10 @@
    휴대폰 (310~767)
    ========================================================= */
 @media (max-width: 767px) {
+  /* 굵기를 고정한 선은 작은 글자에서 두꺼워 보인다(겹밑줄이 뭉침) */
+  .lp .lp-mk > svg:not(.lp-star) {
+    stroke-width: 2;
+  }
   .lp {
     --lp-sec-y: 3.5rem;
     --lp-pad-x: 1.25rem;
@@ -1172,7 +1178,7 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     margin: 0 calc(var(--lp-pad-x) * -1);
-    padding: 2px var(--lp-pad-x) 6px;
+    padding: 6px var(--lp-pad-x); /* 포커스 링(3+2px)이 잘리지 않게 */
     scrollbar-width: none;
   }
   .lp-toc ol::-webkit-scrollbar {

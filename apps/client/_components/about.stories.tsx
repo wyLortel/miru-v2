@@ -183,7 +183,7 @@ const guestServer = server(() => new Response(null, { status: 401 }))
 const MINUTE = 60_000
 
 export const WiredGuest = meta.story({
-  name: '[AC-15.1] 401이어도 글을 읽고, 어디로도 보내지지 않고, 시계를 건드리지 않는다',
+  name: '[AC-15.1] 401이어도 글을 읽고, 어디로도 보내지지 않고, 시계를 건드리지 않는다 [AC-15.7] /me만 부른다',
   render: screen,
   beforeEach: () => guestServer.start(Date.now() - MINUTE)(),
   play: async ({ canvasElement }) => {
@@ -197,6 +197,31 @@ export const WiredGuest = meta.story({
     await expect(localStorage.getItem(IDLE_KEY)).toBe(before)
     // AC-15.7
     await expect(new Set(guestServer.calls)).toEqual(new Set(['/api/v2/me']))
+  },
+})
+
+// 앞 학생이 로그아웃하지 않고 떠난 자리: 세션은 살아 있고 시계는 끝났다. 첫 로그아웃 요청은 서버가 실패한다
+let leftSession = true
+const leftServer = server((path) => {
+  if (!path.endsWith('/logout')) return leftSession ? ok(ME) : new Response(null, { status: 401 })
+  const first = leftServer.calls.filter((p) => p.endsWith('/logout')).length === 1
+  if (!first) leftSession = false
+  return new Response(null, { status: first ? 500 : 204 })
+})
+export const WiredLeftSession = meta.story({
+  name: '[AC-15.6] 시계가 끝난 앞 학생의 세션은 끊고, 실패하면 한 번 더 시도한다 — 앞 학생의 헤더는 보이지 않는다',
+  render: screen,
+  beforeEach: () => {
+    leftSession = true
+    return leftServer.start(Date.now() - 16 * MINUTE)()
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await waitFor(() => expect(leftSession).toBe(false), { timeout: 4000 })
+    await expect(leftServer.calls.filter((p) => p.endsWith('/logout'))).toHaveLength(2)
+    await expect(c.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(c.queryByRole('button', { name: '로그아웃' })).toBeNull()
+    await expect(getRouter().replace).not.toHaveBeenCalled()
   },
 })
 
@@ -229,6 +254,38 @@ export const WiredOutdated = meta.story({
     await expect(getRouter().replace).not.toHaveBeenCalled()
   },
 })
+
+// 다른 곳에서 세션이 끊긴 뒤 이 화면으로 돌아온 경우
+let alive = true
+const returnServer = server(() => (alive ? ok(ME) : new Response(null, { status: 401 })))
+const returning = (name: string, comeBack: () => void) =>
+  meta.story({
+    name,
+    render: screen,
+    beforeEach: () => {
+      alive = true
+      return returnServer.start(Date.now())()
+    },
+    play: async ({ canvasElement }) => {
+      await within(canvasElement).findByRole('button', { name: '로그아웃' })
+      await waitFor(() => expect(returnServer.calls).toContain('/api/v2/me'))
+      await new Promise((r) => setTimeout(r, 100))
+      alive = false
+      comeBack()
+      await waitFor(() =>
+        expect(getRouter().replace).toHaveBeenCalledWith('/logged-out?state=expired'),
+      )
+      await expect(within(canvasElement).queryByRole('button', { name: '로그아웃' })).toBeNull()
+    },
+  })
+export const WiredTabReturn = returning(
+  '[AC-15.5] 탭으로 돌아왔을 때 로그인이 끝나 있으면 SC-02로 보낸다',
+  () => document.dispatchEvent(new Event('visibilitychange')),
+)
+export const WiredBackForward = returning(
+  '[AC-15.5] 뒤로 가기로 복원됐을 때 로그인이 끝나 있으면 SC-02로 보낸다',
+  () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+)
 
 let logoutStatus = 500
 const memberServer = server((path) =>

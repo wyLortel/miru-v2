@@ -59,7 +59,10 @@ export function AskView({ email }: { email: string | null }) {
         {/* 시안의 "AI 이용 동의 켜고 끄기"는 뺐다 — 끄기가 없다(D-074, AC-15.14) */}
         <p className="text-fs-16 leading-7 text-fg-2">
           모든 기기에서 로그아웃, 탈퇴와 전체 삭제는{' '}
-          <Link href={ACCOUNT_HREF} className="text-primary-700 underline underline-offset-2">
+          <Link
+            href={ACCOUNT_HREF}
+            className="whitespace-nowrap text-primary-700 underline underline-offset-2"
+          >
             내 계정
           </Link>
           에서 바로 할 수 있어요.

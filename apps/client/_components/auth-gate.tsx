@@ -147,7 +147,7 @@ function useIdleWatch(g: AuthGuard, enabled = true) {
 
 // 로그인이 확인될 때까지 개인 화면을 가림
 // 탭이 숨겨지거나 페이지를 떠날 때도 가리고, 돌아오면 가린 채로 다시 확인
-// allowOutdatedConsent: 동의서 판이 옛것인 학생도 여는 화면(SC-14 탈퇴 확인만 — 스펙 06 정한 것 2, 스펙 12 AC-12.6).
+// allowOutdatedConsent: 동의서 판이 옛것인 학생도 여는 화면(AuthGate 중에는 SC-14 탈퇴 확인만 — 스펙 06 정한 것 2, 스펙 12 AC-12.6).
 // 가드는 탭마다 하나라 화면이 붙을 때마다 확인 전에 정한다(다른 화면은 false로 되돌린다)
 export function AuthGate({
   children,
@@ -233,6 +233,8 @@ export function AuthGate({
   )
 }
 
+const RECHECK_MS = 1_000
+
 // 로그인 전에도 여는 화면의 문(SC-15, 스펙 15). 학생 글이 없는 화면에만 쓴다 —
 // 확인하는 동안에도 글을 가리지 않고, 로그인하지 않은 사람을 내보내지 않는다.
 export function PublicGate({
@@ -270,6 +272,20 @@ export function PublicGate({
     const to = publicRedirect(g.getState(), sawMember.current)
     if (to) router.replace(to)
   }, [state, router, g])
+
+  // 앞 학생의 세션을 15분 시계로 끊었는데 요청이 실패했을 수 있다(응답은 기다리지 않는다, 스펙 09 AC-3.2).
+  // 다른 화면은 SC-02가 /me를 다시 보지만 여기는 머무르므로 한 번 더 확인한다 — 살아 있으면 가드가 다시 끊는다.
+  // 그래도 남는 틈(서버가 계속 실패)은 #179(로그인 시작 때 남은 세션 끊기)가 막는다
+  const rechecked = useRef(false)
+  useEffect(() => {
+    if (state.phase !== 'signed-out' || state.reason !== 'auto') return
+    if (sawMember.current || rechecked.current) return
+    const timer = setTimeout(() => {
+      rechecked.current = true
+      void g.verify()
+    }, RECHECK_MS)
+    return () => clearTimeout(timer)
+  }, [state, g])
 
   const covered = coversPublic(state)
   const warning = state.me !== null && !covered && idle.status.phase === 'warning'
