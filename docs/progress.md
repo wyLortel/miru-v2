@@ -15,7 +15,7 @@
 ## 2027-01-01 · #109 · 가입 동의 흐름 — 동의 전에는 학생 줄 0, 서명한 가입 대기 쿠키
 
 - 한 것: 콜백은 처음 온 계정에 학생 줄·세션 없이 `__Host-miru_signup`(HMAC 서명 Google 번호 + 만료, Max-Age 없음, SameSite=Strict) + 302 `/consent`. 이 브라우저에 남은 앞 학생 세션은 끊고 지움. `PUT /me/consent {version}`: 가입 대기면 D1 batch 한 번(학생 줄 `ON CONFLICT(google_sub)` + 세션), 세션이면 판·시각만(CSRF), 둘이 함께 오면 401. `/me` = `{loggedIn, consent: current|outdated, csrfToken}`. 로그아웃이 가입 대기 쿠키도 지움. `CONSENT_VERSION='2026-12-28'`. 스펙 `docs/spec/04-signup-consent.md`.
-- 상태: PR (feat/109-signup-consent → dev), 🔴. 검증 전부 통과(백엔드 120·화면 35). 넣어 본 결함 11개 모두 빨개짐. 독립 리뷰(opus) 상 1·중 2 고침(우영 결정), 하 2개 남김(이유 계획에).
+- 상태: PR #171 (feat/109-signup-consent-2 → dev), 🔴. #170은 첫 커밋의 시험용 가짜 비밀값을 CI gitleaks가 잡아 닫고 커밋 하나로 다시 올림(force push 금지). 검증 전부 통과(백엔드 120·화면 35). 넣어 본 결함 11개 모두 빨개짐. 독립 리뷰(opus) 상 1·중 2 고침(우영 결정), 하 2개 남김(이유 계획에).
 - 다음: **`SIGNUP_COOKIE_SECRET`(32자 이상)은 초대 허용 목록(D-048)과 SC-03 화면이 합쳐진 뒤에 staging·운영에 넣는다(우영).** 그 전까지 새 계정은 `signup_not_ready`로 닫혀 있다. `secrets.required`에 이름을 더해서 배포 때 빠진 값을 wrangler가 막는지는 확인 못 함. 합쳐지면 #157에서 #109 체크 → #110·#112·#138.
 - 발견: ① 세션 쿠키가 `maxAge`(7일)를 가진다 — API-02 발췌는 "Max-Age 없음(D-041)". 세션 이슈에서 볼 것. ② 화면 `login-error.tsx`의 `signup_not_ready` 문구("아직 새 계정을 만들 수 없어요…")는 이제 비밀값이 없을 때만 나온다 — SC-03 이슈에서 다시 볼 것. ③ 가입 대기 쿠키 하나로 10분 안 세션 여러 개 가능(값을 빼내야 함, 과해서 둠). ④ 셸 명령 속 `env` 글자를 비밀값 훅이 막아 시험 파일 편집은 편집 도구로(우회 안 함). 커밋 훅의 `pnpm` PATH 문제는 그대로(/tmp shim).
 - 물을 것: PR 꾸러미.
