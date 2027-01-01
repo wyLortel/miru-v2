@@ -1,5 +1,5 @@
 import type { Context } from 'hono'
-import { KeyError } from '../crypto/keyring'
+import { KeyError } from '../crypto/canary'
 import { errorResponse } from '../shared/errors'
 
 // 표준 오류 이름만 기록한다. 원래 메시지는 버린다 —
@@ -16,7 +16,8 @@ const STANDARD_NAMES = new Set([
 ])
 
 export function safeErrors(err: Error, c: Context) {
-  // 열쇠가 없거나 틀림: 쓰기를 멈춘다(BR-517). 서비스가 잡지 않아도 여기서 503
+  // 잠글 열쇠를 못 얻음: 학생 글 쓰기를 멈춘다(BR-517). 서비스가 잡지 않아도 여기서 503.
+  // 풀기 쪽 오류(KeyringError·TextOpenError)는 여기서 바꾸지 않는다 — 읽기 문구는 읽기 API 이슈에서(리뷰 [3])
   if (err instanceof KeyError) {
     c.set('result', 'KEY_UNAVAILABLE')
     return errorResponse(c, 'KEY_UNAVAILABLE')

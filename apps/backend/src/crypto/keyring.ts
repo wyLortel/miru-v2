@@ -4,11 +4,12 @@
 export type KeyVersion = 'v1'
 export const CURRENT_KEY_VERSION: KeyVersion = 'v1'
 
-// 열쇠가 없거나 틀렸다 → 학생 글 쓰기는 503(BR-517). 메시지에 비밀값·이유를 넣지 않는다(DC-21)
-export class KeyError extends Error {
-  override name = 'KeyError'
+// 열쇠 비밀값이 없거나 32바이트가 아니다. 메시지에 비밀값·이유를 넣지 않는다(DC-21).
+// 응답은 부르는 쪽이 정한다: 쓰기는 canary.ts가 KeyError(503 "저장되지 않았어요")로, 읽기는 읽기 API 이슈에서(리뷰 [3])
+export class KeyringError extends Error {
+  override name = 'KeyringError'
   constructor() {
-    super('key unavailable')
+    super('keyring unavailable')
   }
 }
 
@@ -24,15 +25,15 @@ export type Keyring = {
 const imported = new Map<string, Promise<CryptoKey>>()
 
 function decodeKey(raw: string | undefined): Uint8Array<ArrayBuffer> {
-  if (!raw) throw new KeyError()
+  if (!raw) throw new KeyringError()
   let bytes: Uint8Array<ArrayBuffer>
   try {
     bytes = Uint8Array.from(atob(raw.trim()), (c) => c.charCodeAt(0))
   } catch {
-    throw new KeyError()
+    throw new KeyringError()
   }
   // AES-256 = 32바이트. 짧은 열쇠를 조용히 받으면 AES-128로 잠기게 된다
-  if (bytes.length !== 32) throw new KeyError()
+  if (bytes.length !== 32) throw new KeyringError()
   return bytes
 }
 
@@ -53,7 +54,7 @@ export async function loadKeyring(secrets: KeySecrets): Promise<Keyring> {
   try {
     v1 = await importKey(secrets.TEXT_KEY_V1)
   } catch {
-    throw new KeyError()
+    throw new KeyringError()
   }
   return { current: CURRENT_KEY_VERSION, keys: new Map([['v1', v1]]) }
 }

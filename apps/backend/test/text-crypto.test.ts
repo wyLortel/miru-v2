@@ -172,15 +172,27 @@ describe('잠그기·풀기 (스펙 05 1절, BR-512·513)', () => {
     expect(row!.n).toBe(3)
   })
 
-  it('[AC-1.7] 저장소 자리에 그냥 문자열을 넣으면 타입 검사가 막는다', async () => {
-    // 저장소가 받는 모양(예): 잠근 글 타입만. test:typecheck가 아래 @ts-expect-error를 지킨다
-    const repoInsert = (body: Sealed) => body
+  it('[AC-1.7] 저장소 자리에 그냥 문자열이나 다른 칸용 암호문을 넣으면 타입 검사가 막는다', async () => {
+    // 저장소가 받는 모양(예): 자기 칸용으로 잠근 글만. test:typecheck가 아래 @ts-expect-error를 지킨다
+    const draftRepo = (body: Sealed<'slot_drafts.body_enc'>) => body
+    const sentenceRepo = (body: Sealed<'answer_sentences.body_enc'>) => body
     const { seal } = await keys()
+    const draft = await sealText(seal, draftPlace(uuid()), CANARY)
     // @ts-expect-error — 평문 string은 Sealed가 아니다
-    repoInsert(CANARY)
+    draftRepo(CANARY)
     // @ts-expect-error — DB에서 읽은 string도 Sealed가 아니다(다시 잠그지 않고 옮기지 못하게)
-    repoInsert('v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
-    expect(repoInsert(await sealText(seal, draftPlace(uuid()), CANARY))).toMatch(/^v1:/)
+    draftRepo('v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+    // @ts-expect-error — 칸 초안용으로 잠근 글을 답변 문장 칸에 넣지 못한다(풀어서 새 자리로 다시 잠가야, BR-513)
+    sentenceRepo(draft)
+    const scene = await sealText(
+      seal,
+      { owner: uuid(), table: 'graph_scenes', rowId: uuid(), column: 'line_enc' },
+      CANARY,
+    )
+    const nameRepo = (body: Sealed<'graph_scenes.name_enc'>) => body
+    // @ts-expect-error — 같은 표의 다른 열용 암호문도 막는다(AC-1.5와 같은 약속)
+    nameRepo(scene)
+    expect(draftRepo(draft)).toMatch(/^v1:/)
   })
 })
 
@@ -245,7 +257,7 @@ describe('열쇠 확인값 (스펙 05 2절, BR-517)', () => {
           writeKey = btoa(String.fromCharCode(...bytes))
           // 그 열쇠로 확인값을 만들 수 있다면(길이 검사가 빠졌다면) 만든다 → 503은 길이 검사 때문이어야 한다
           await expect(loadKeyring({ TEXT_KEY_V1: writeKey })).rejects.toThrow(
-            expect.objectContaining({ name: 'KeyError' }),
+            expect.objectContaining({ name: 'KeyringError' }),
           )
           await setCanary(writeKey).catch(() => setCanary(null))
         },
@@ -300,6 +312,16 @@ describe('열쇠 확인값 (스펙 05 2절, BR-517)', () => {
     await setCanary(null)
     await expect(sealKeyFor(secrets, DB)).resolves.toBeDefined()
   })
+
+  it('[AC-2.3] 같은 열쇠 비밀값으로 여러 번 불러도 열쇠 가져오기는 한 번이다', async () => {
+    // workerd의 crypto.subtle은 스파이로 못 가로챈다 → 같은 CryptoKey 객체가 돌아오는지(가져오기를 다시 하면 새 객체)로 본다
+    const raw = freshKey()
+    const a = await loadKeyring({ TEXT_KEY_V1: raw })
+    const b = await loadKeyring({ TEXT_KEY_V1: raw })
+    expect(a.keys.get('v1')).toBe(b.keys.get('v1'))
+    const other = await loadKeyring({ TEXT_KEY_V1: freshKey() })
+    expect(other.keys.get('v1')).not.toBe(a.keys.get('v1'))
+  })
 })
 
 describe('기록 (스펙 05 3절, BR-514 ④)', () => {
@@ -343,5 +365,23 @@ describe('기록 (스펙 05 3절, BR-514 ④)', () => {
         expect(text).not.toContain(secret)
       }
     }
+
+    // 꼴이 깨진 암호문(':' 없음·모르는 판)에서도 암호문 조각이 판 번호 자리로 가지 않는다(리뷰 [4])
+    lines.length = 0
+    const noColon = enc.replace(':', '')
+    await expect(openText(ring, place, noColon)).rejects.toThrow(
+      expect.objectContaining({ name: 'TextOpenError' }),
+    )
+    await expect(openText(ring, place, 'v9' + enc.slice(2))).rejects.toThrow(
+      expect.objectContaining({ name: 'TextOpenError' }),
+    )
+    expect(lines).toHaveLength(2)
+    expect(JSON.parse(lines[0])).toEqual({ result: 'TEXT_OPEN_FAILED', table: 'slot_drafts' })
+    expect(JSON.parse(lines[1])).toEqual({
+      result: 'TEXT_OPEN_FAILED',
+      table: 'slot_drafts',
+      key_version: 'v9',
+    })
+    for (const line of lines) expect(line).not.toContain(enc.slice(3, 20))
   })
 })

@@ -4,10 +4,6 @@
 import { log } from '../logging/log'
 import type { Keyring, KeyVersion } from './keyring'
 
-// 잠근 글만 저장소로 간다(08 2-1). sealText만 만든다 — DB에서 읽은 string도 Sealed가 아니다:
-// 글을 다른 자리로 옮길 때는 풀어서 새 자리의 AAD로 다시 잠가야 하기 때문(BR-513).
-export type Sealed = string & { readonly __brand: 'Sealed' }
-
 // 확인값(canary.ts)을 통과한 잠글 열쇠. 확인 없이 잠그는 길을 타입으로 막는다(BR-517, 스펙 05 AC-2.2)
 declare const checked: unique symbol
 export type SealKey = {
@@ -37,6 +33,21 @@ export type Place = {
     column: (typeof SEALED_COLUMNS)[T][number]
   }
 }[SealedTable]
+
+// 'slot_drafts.body_enc' 같은 표.열 이름
+export type SealedAt = {
+  [T in SealedTable]: `${T}.${(typeof SEALED_COLUMNS)[T][number]}`
+}[SealedTable]
+
+// 잠근 글만 저장소로 간다(08 2-1). sealText만 만든다 — DB에서 읽은 string도 Sealed가 아니다:
+// 글을 다른 자리로 옮길 때는 풀어서 새 자리의 AAD로 다시 잠가야 하기 때문(BR-513).
+// 표·열까지 타입에 담는다: 다른 칸용으로 잠근 글을 넣으면 AAD가 달라 영영 안 열린다(큰일 2, #107 리뷰 [2]).
+// 저장소는 Sealed<'answer_sentences.body_enc'>처럼 자기 칸을 적고, 줄 id·주인은 place와 INSERT에 같은 변수를 쓴다.
+export type Sealed<At extends SealedAt> = string & { readonly __sealedAt: At }
+// 자리(place)에서 표.열 이름을 뽑는다. 조건부 타입으로 나눠야 표와 다른 표의 열이 섞이지 않는다
+type AtOf<P extends Place> = P extends Place
+  ? Extract<`${P['table']}.${P['column']}`, SealedAt>
+  : never
 
 // 풀기 실패. 메시지에 자리·글을 넣지 않는다(BR-514 ④)
 export class TextOpenError extends Error {
@@ -78,7 +89,11 @@ function fromBase64url(s: string): Uint8Array<ArrayBuffer> {
 const IV_BYTES = 12
 const TAG_BYTES = 16
 
-export async function sealText(key: SealKey, place: Place, plain: string): Promise<Sealed> {
+export async function sealText<const P extends Place>(
+  key: SealKey,
+  place: P,
+  plain: string,
+): Promise<Sealed<AtOf<P>>> {
   // 같은 열쇠로 같은 IV를 두 번 쓰면 안 된다 → 매번 새 무작위 96비트(MDN AesGcmParams)
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES))
   const ct = await crypto.subtle.encrypt(
@@ -89,12 +104,13 @@ export async function sealText(key: SealKey, place: Place, plain: string): Promi
   const out = new Uint8Array(IV_BYTES + ct.byteLength)
   out.set(iv)
   out.set(new Uint8Array(ct), IV_BYTES)
-  return `${key.version}:${toBase64url(out)}` as Sealed
+  return `${key.version}:${toBase64url(out)}` as Sealed<AtOf<P>>
 }
 
 export async function openText(keyring: Keyring, place: Place, sealed: string): Promise<string> {
   const colon = sealed.indexOf(':')
-  const version = sealed.slice(0, colon)
+  // ':'가 없으면 판 번호도 없다 — 암호문 조각이 판 번호 자리로 가 기록에 닿지 않게(#107 리뷰 [4])
+  const version = colon < 0 ? '' : sealed.slice(0, colon)
   const key = keyring.keys.get(version as KeyVersion)
   try {
     if (colon < 0 || !key) throw new TextOpenError()
