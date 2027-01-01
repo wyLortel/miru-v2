@@ -58,7 +58,7 @@ gh issue view <번호>
 
 - 이슈 범위만. 범위 밖에서 발견한 것은 `docs/progress.md` "발견"에 적고 손대지 않는다.
 - 코드 주석은 **왜**만 짧게(D/BR 번호). 무엇은 코드가 말한다.
-- DB 변경: `pnpm db:generate`로 **새** 마이그레이션 파일. 적용된 파일은 고치지 않는다. 칸은 더하기만(NULL 허용·기본값).
+- DB 변경: `apps/backend/drizzle/`에 **새 번호의 SQL 파일**을 손으로 쓰고 `src/db/schema.ts`를 같이 고친다. `pnpm db:generate`는 쓰지 않는다 — STRICT·CHECK를 못 만들고, D1에서 표를 다시 만들면 CASCADE로 자식 줄이 지워진다(05 14-0, 스펙 03 정한 것 4). 둘의 일치는 `test/schema.test.ts` [AC-1.2], 부모 표 DROP·적용된 파일 고치기는 `harness:check migrations`가 막는다. 칸은 더하기만(NULL 허용·기본값).
 - API: `.design/02_내부설계/01_API_목록.md`의 경로·요청·응답·오류 모양 그대로. Zod `strict()`.
 
 ## 4. 검증 (모두 통과해야 PR)

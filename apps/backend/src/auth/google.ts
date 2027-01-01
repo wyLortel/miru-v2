@@ -130,21 +130,18 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
       return c.redirect('/login?error=google_verification_failed')
     }
 
-    // 5. 모든 검사를 통과한 뒤에만 사용자를 찾거나 만듦 (sub 하나 = 사용자 하나)
-    //    로그인만으로 AI 전송 동의를 켜지 않음
+    // 5. 모든 검사를 통과한 뒤에만 이미 있는 학생을 찾음 (sub 하나 = 사용자 하나)
+    //    처음 온 계정은 만들지 않는다: 학생 줄은 동의해야 생긴다(D-074, users 동의 칸 NOT NULL).
+    //    가입 대기 쿠키 + 동의 화면은 #109 — 그 전까지는 학생 줄·세션 없이 돌려보낸다(스펙 03 AC-4.1).
     const db = createDb(c.env.DB)
-    await db
-      .insert(users)
-      .values({ googleSub, createdAt: new Date() })
-      .onConflictDoNothing({ target: users.googleSub })
     const user = await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.googleSub, googleSub))
       .get()
     if (!user) {
-      c.set('result', 'GOOGLE_USER_MISSING')
-      return c.redirect('/login?error=google_verification_failed')
+      c.set('result', 'SIGNUP_NOT_READY')
+      return c.redirect('/login?error=signup_not_ready')
     }
 
     // 6. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만

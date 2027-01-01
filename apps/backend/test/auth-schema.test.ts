@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createDb } from '../src/db'
 import { loginSessions, users } from '../src/db/schema'
+import { studentValues } from './helpers'
 
 const db = createDb(env.DB)
 
@@ -17,7 +18,7 @@ async function createUser() {
   const [user] = await db
     //users 테이블에 데이터를 넣겠다
     .insert(users)
-    .values({ googleSub: `google-${crypto.randomUUID()}`, createdAt: new Date() })
+    .values(studentValues())
     //넣은 행을 그래로 돌려줄것
     .returning()
   return user
@@ -33,6 +34,7 @@ async function createSession(userId: string) {
       tokenHash: await sha256(rawToken),
       expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7), // 7일 후
       createdAt: new Date(),
+      lastUsedAt: new Date(),
     })
     .returning()
   return { session, rawToken }
@@ -46,13 +48,13 @@ describe('users / login_sessions 스키마', () => {
     const googleSub = `google-${crypto.randomUUID()}`
 
     //첫번쨰 사용자 저장
-    await db.insert(users).values({ googleSub, createdAt: new Date() })
+    await db.insert(users).values(studentValues(googleSub))
 
     //동일한 사용자 다시 지정
     //expect(실행할_비동기_작업).rejects.toThrow() 오류가 발생하는지 확인
     //.rejects	Promise가 실패하는지 확인
     //.toThrow()	오류가 발생했는지 확인
-    await expect(db.insert(users).values({ googleSub, createdAt: new Date() })).rejects.toThrow()
+    await expect(db.insert(users).values(studentValues(googleSub))).rejects.toThrow()
 
     //데이터 베이스 조회
     const rows = await db.select().from(users).where(eq(users.googleSub, googleSub))

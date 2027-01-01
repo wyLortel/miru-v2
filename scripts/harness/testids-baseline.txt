@@ -3,7 +3,6 @@
 apps/backend/test/auth-callback.test.ts	같은 계정으로 두 번 로그인하면 사용자는 하나, 세션은 매번 새로 생긴다
 apps/backend/test/auth-callback.test.ts	세션 쿠키는 보호 속성을 갖고 세션 번호 외의 정보를 담지 않는다
 apps/backend/test/auth-callback.test.ts	콜백이 끝나면 일회용 로그인 쿠키를 지운다
-apps/backend/test/auth-callback.test.ts	로그인만으로 AI 전송 동의를 켜지 않는다
 apps/backend/test/auth-callback.test.ts	학생이 계정 선택을 취소하면 Google에 코드를 제출하지 않는다
 apps/backend/test/auth-callback.test.ts	state가 다르면 중단한다
 apps/backend/test/auth-callback.test.ts	이미 쓴 로그인 시도(쿠키가 지워진 상태)로 다시 돌아오면 중단한다
