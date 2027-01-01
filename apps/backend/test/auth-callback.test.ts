@@ -11,10 +11,10 @@ import {
   type JWTVerifyGetKey,
 } from 'jose'
 import { createGoogleAuth, type GoogleAuthDeps } from '../src/auth/google'
-import { hashSessionToken } from '../src/auth/session'
+import { createLoginSession, hashSessionToken } from '../src/auth/session'
 import { createDb } from '../src/db'
 import { loginSessions, users } from '../src/db/schema'
-import { TESTER_EMAIL, createStudent } from './helpers'
+import { TESTER_EMAIL, createStudent, sessionRow } from './helpers'
 
 const START = '/api/v2/auth/google'
 const CALLBACK = '/api/v2/auth/google/callback'
@@ -156,6 +156,31 @@ describe('GET /api/v2/auth/google/callback', () => {
     expect(hashes).toEqual([await hashSessionToken(token1), await hashSessionToken(token2)].sort())
     expect(hashes).not.toContain(token1)
     expect(hashes).not.toContain(token2)
+  })
+
+  // 처음 온 계정(스펙 04 AC-1.5)·목록 밖 계정(스펙 07 AC-2.7)과 같은 규칙.
+  // 다른 사이트가 시작시킨 로그인은 시작 때 끊지 않으므로(스펙 21 AC-2.1) 콜백이 마지막 자리다
+  it('[AC-2.3] 이미 가입한 학생으로 로그인해도 이 브라우저에 남은 앞 학생 세션을 끊는다', async () => {
+    const leftByA = await createLoginSession(createDb(env.DB), env, await createStudent())
+    const sub = `sub-${crypto.randomUUID()}`
+    await createStudent(sub)
+    const { app, setNonce } = buildApp((nonce) => signIdToken({ sub, nonce }))
+    const login = await startLogin(app)
+    setNonce(login.nonce)
+
+    const res = await callback(
+      app,
+      `code=fake-code&state=${login.state}`,
+      `${login.cookie}; ${SESSION_COOKIE}=${leftByA}`,
+    )
+
+    expect(res.headers.get('location')).toBe('/')
+    expect((await sessionRow(leftByA))?.revokedAt).toBeTruthy()
+    // B의 새 세션은 살아 있고, 쿠키는 한 번만 준다(지우는 쿠키와 섞이지 않게)
+    const token = cookieValue(res, SESSION_COOKIE)!
+    expect((await sessionRow(token))?.revokedAt).toBeNull()
+    const given = res.headers.getSetCookie().filter((c) => c.startsWith(`${SESSION_COOKIE}=`))
+    expect(given).toHaveLength(1)
   })
 
   it('세션 쿠키는 보호 속성을 갖고 세션 번호 외의 정보를 담지 않는다', async () => {

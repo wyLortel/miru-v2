@@ -68,7 +68,16 @@ async function dropLeftovers(
 export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
   const googleAuth = new Hono<AppEnv>()
 
-  googleAuth.get('/google', (c) => {
+  googleAuth.get('/google', async (c) => {
+    // 0. 공용 PC: 앞 학생이 남긴 세션·가입 대기를 여기서 끊는다(스펙 21 AC-1.1, BR-108).
+    //    시작 버튼이 15분 시계를 새로 걸어서, 콜백까지 미루면 Google 화면에서 뒤로 가기만 해도 앞 학생 화면이 열린다.
+    //    설정 확인보다 먼저: 오류로 돌려보낼 때도 시계는 이미 걸렸다(AC-1.4). Clear-Site-Data는 그 시계를 지워서 안 붙인다(AC-1.5)
+    //    다른 사이트가 보낸 이동이면 그대로 둔다 — GET이라 위조 방지 값이 없어, 링크 하나로 로그아웃시킬 수 있다(AC-2.1).
+    //    헤더가 없으면 끊는다(AC-2.2): 로그인 상태를 잃는 쪽이 남의 글이 보이는 쪽보다 싸다
+    if (c.req.header('sec-fetch-site') !== 'cross-site') {
+      await dropLeftovers(c, createDb(c.env.DB))
+    }
+
     const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } = c.env
 
     // 1. 필수 설정 확인: 없으면 Google로 보내지 않고 로그인 화면에 이유 전달
@@ -195,6 +204,9 @@ export function createGoogleAuth(deps: GoogleAuthDeps = defaultDeps) {
 
     // 8. 로그인마다 새 세션 발급 → 보호된 쿠키에는 세션 번호만.
     //    동의서 판이 옛 판이어도 세션은 준다 — /me가 outdated를 알려 화면이 SC-03 새 판 동의로 보낸다(D-074-6)
+    // 이 브라우저에 남은 앞 세션은 끊는다(스펙 21 AC-2.3). 쿠키는 아래에서 새 값으로 덮으니 따로 지우지 않는다
+    const leftover = getCookie(c, sessionCookieName(c.env.APP_ENV))
+    if (leftover) await revokeSession(db, leftover)
     const token = await createLoginSession(db, c.env, user.id)
     setSessionCookie(c, token)
     if (hasSignupCookie(c)) clearSignupCookie(c) // 다른 계정으로 가입하다 만 흔적
