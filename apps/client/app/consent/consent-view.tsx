@@ -117,7 +117,7 @@ export function ConsentView({
         className="rounded-card border border-line bg-background p-6 shadow-card max-md:p-4"
       >
         <p className="mb-1.5 text-fs-13 text-fg-mute">시작하기 전에 한 번만 읽어 주세요</p>
-        <h1 id="consent-title" className="text-fs-24 font-bold tracking-tight text-fg">
+        <h1 id="consent-title" className="text-fs-24 font-bold text-fg">
           MIRU는 교수님(AI)과 이야기하는 서비스예요
         </h1>
         {/* D-055-5: AI임을 화면에서 한 번 밝힌다 */}
@@ -183,11 +183,18 @@ export function ConsentView({
 
         <p className="mt-6 text-fs-14 text-fg-3">{REFUSE_LINE[mode]}</p>
 
-        {/* 모바일: 위아래로 쌓고 주 버튼이 맨 아래(엄지 쪽), 화면 아래에 붙는다(09 SC-03 📱, AC-5.1) */}
+        {/* 모바일: 위아래로 쌓아 화면 아래에 붙는다(AC-5.1). 순서는 시안 app.css(column-reverse)대로 주 버튼이 맨 위 —
+            09 SC-03 📱의 "주 버튼이 아래(엄지 쪽)"와 다르다. 우영 확인 대기(PR 꾸러미) */}
         <div className="mt-3 flex flex-wrap justify-end gap-2.5 max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:flex-col-reverse max-md:border-t max-md:border-line max-md:bg-background max-md:px-4 max-md:pt-2.5 max-md:pb-[calc(var(--sp-2)+env(safe-area-inset-bottom))] max-md:[&>*]:w-full">
           {renew ? (
             <>
-              <Button asChild variant="ghost" size="lg" aria-disabled={busy || undefined}>
+              <Button
+                asChild
+                variant="ghost"
+                size="lg"
+                className="font-medium text-fg-2"
+                aria-disabled={busy || undefined}
+              >
                 <Link href={WITHDRAW_HREF} onClick={busy ? (e) => e.preventDefault() : undefined}>
                   탈퇴하기
                 </Link>

@@ -44,6 +44,16 @@ export type GuardDeps = {
   resetData: () => void
 }
 
+// AuthGate가 어디로 보낼지. 그리기 때 잡아 둔 값이 아니라 가드의 지금 상태로 정한다 —
+// 동의 뒤 '/'로 돌아와 verify()가 막 checking을 넣었는데 옛 needs-consent로 다시 보내지 않게(#110 리뷰 [1])
+export function redirectTarget(state: GuardState): string | null {
+  if (state.phase === 'needs-consent') return '/consent'
+  if (state.phase === 'signed-out') {
+    return state.reason === 'expired' ? '/login?error=session_expired' : '/login'
+  }
+  return null
+}
+
 export const INITIAL_STATE: GuardState = { phase: 'checking', me: null, reason: 'none' }
 
 export class AuthGuard {

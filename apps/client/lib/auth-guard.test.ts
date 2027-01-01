@@ -7,6 +7,7 @@ import {
   type LogoutResult,
   type Me,
   type MeResult,
+  redirectTarget,
 } from './auth-guard'
 
 const A: Me = { loggedIn: true, consent: 'current', csrfToken: 'session-a' }
@@ -288,5 +289,29 @@ describe('동의서 판이 바뀐 학생 (docs/spec/06-consent-screen.md)', () =
     expect(t.guard.getState().me).toBeNull()
     expect(t.visible()).toBe(false)
     expect(t.resetData).toHaveBeenCalled()
+  })
+})
+
+describe('AuthGate가 어디로 보내나 (docs/spec/06-consent-screen.md)', () => {
+  it('[AC-4.1] AuthGate는 needs-consent면 /consent로 보낸다', async () => {
+    const t = setup()
+    const p = t.guard.verify()
+    await t.answer(0, authed({ ...A, consent: 'outdated' }))
+    await p
+    expect(redirectTarget(t.guard.getState())).toBe('/consent')
+  })
+
+  it("[AC-2.3] 새 판 동의 뒤 '/'에 돌아오면 /consent로 다시 보내지 않는다", async () => {
+    const t = setup()
+    const first = t.guard.verify()
+    await t.answer(0, authed({ ...A, consent: 'outdated' }))
+    await first
+    // 동의 화면에서 동의하고 '/'로 돌아와 AuthGate가 다시 붙는다 → 확인부터(탭의 가드는 needs-consent를 들고 있다)
+    const again = t.guard.verify()
+    expect(redirectTarget(t.guard.getState())).toBeNull()
+    await t.answer(1, authed(A))
+    await again
+    expect(redirectTarget(t.guard.getState())).toBeNull()
+    expect(t.visible()).toBe(true)
   })
 })

@@ -13,6 +13,7 @@ import {
   type AuthMessage,
   type Me,
   type MeResult,
+  redirectTarget,
 } from '@/lib/auth-guard'
 
 const CHANNEL_NAME = 'miru-auth'
@@ -121,15 +122,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [g])
 
   // 로그인 필요 → 로그인 화면으로. 쓰던 중 만료됐으면 안내 문구와 함께
-  // 동의서 판이 옛것 → SC-03 새 판 동의로(D-074-6, docs/spec/06 AC-4.1)
+  // 로그인 필요 → 로그인 화면, 동의서 판이 옛것 → SC-03 새 판 동의(D-074-6, docs/spec/06 AC-4.1).
+  // 위 effect의 verify()가 먼저 상태를 바꿨을 수 있어 g.getState()로 다시 읽는다(리뷰 [1])
   useEffect(() => {
-    if (state.phase === 'needs-consent') {
-      router.replace('/consent')
-      return
-    }
-    if (state.phase !== 'signed-out') return
-    router.replace(state.reason === 'expired' ? '/login?error=session_expired' : '/login')
-  }, [state.phase, state.reason, router])
+    const to = redirectTarget(g.getState())
+    if (to) router.replace(to)
+  }, [state.phase, state.reason, router, g])
 
   const { phase, me } = state
   const visible = phase === 'ready' && me !== null

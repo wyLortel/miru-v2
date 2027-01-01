@@ -41,8 +41,10 @@
 `apps/client/lib/auth-guard.test.ts`
 
 - [AC-4.1] outdated 학생은 본인 확인이 끝나도 개인 화면을 열지 않고 동의 화면으로 보낸다
+- [AC-4.1] AuthGate는 needs-consent면 /consent로 보낸다 (리뷰 [3])
+- [AC-2.3] 새 판 동의 뒤 '/'에 돌아오면 /consent로 다시 보내지 않는다 (리뷰 [1])
 
-스토리(`app/consent/consent-view.stories.tsx`, 상태별 캡처 + play 검사)
+스토리(`_components/consent.stories.tsx` — 스토리북은 `_components`·`components`만 읽는다, 상태별 캡처 + play 검사)
 
 - [AC-1.5] 처음 가입 모양은 시안 문구와 버튼 둘을 보인다
 - [AC-1.2] 새 판 모양은 안내와 버튼 셋, 탈퇴는 /account/delete 링크다 (AC-3.4 함께)
@@ -59,7 +61,7 @@
 4. [x] AuthGuard `needs-consent` + AuthGate 돌려보내기 — 검증: auth-guard.test
 5. [x] `/consent` 페이지·보기 부품·스토리, `signup_expired` 문구 — 검증: typecheck, storybook play
 6. [x] `harness:screen` SC-03 두 상태(스토리 iframe) ✓, 시안과 나란히 — 검증: 캡처 비교표
-7. [ ] 전체 검증 → pr-risk → 리뷰(등급만큼 + screen-evaluator) → PR
+7. [x] 전체 검증 → pr-risk → 리뷰(등급만큼 + screen-evaluator) → PR
 
 ## 물을 것
 
@@ -73,3 +75,7 @@
 - 2027-01-01 화면 판 상수는 서버 파일을 글자로 읽어 비교(`[AC-2.6]`). 버린 대안: 화면이 서버 파일을 가져오기 — 화면 ↔ 서버 경계를 넘는다. `/me`가 판을 주기 — 가입 대기(401)에는 줄 수 없다.
 - 2027-01-01 `apiWrite`의 `csrfToken`을 `string | null`로(선택 칸 아님) — 세션 쓰기에서 빠뜨리면 타입이 잡게.
 - 2027-01-01 화면 검사: 스토리 iframe으로 두 상태(SC-03·SC-03-renew). 310/375/310-font120 ✓, axe 0. 1280의 44px 미만 4개(로고·푸터 링크 3)는 공통 껍데기(#104) 것 — PC는 마우스 폭이라 이 이슈 밖. 모바일 카드 안쪽 여백 24 → 16(시안)으로 고침.
+- 2027-01-01 독립 리뷰(opus) 중 2·하 5. 고침: [1] 동의 뒤 '/'로 돌아오면 AuthGate effect가 그리기 때 잡은 옛 `needs-consent`로 한 번 더 /consent로 튕김 → `redirectTarget(g.getState())`(지금 상태로 정함) + 시험 2개([3] 돌려보내기 시험 없음 함께). 넣어 본 결함("needs-consent → null")으로 빨강 확인. effect가 `g.getState()`를 읽는 배선 자체는 React 시험 환경이 없어 시험 밖.
+- 남겨 둔 것: [2] 판이 바뀐 뒤 열려 있던 다른 탭·서버가 판을 안 봄 → 꾸러미(aiGateway 이슈에서 서버가 판 확인). [4] 판 올리는 배포 때 서버·화면 어긋남 422 → 판을 처음 올리는 이슈. [5] 만료 세션 쿠키 + 가입 대기에서 나가기가 403 → 콜백이 남은 세션 쿠키를 지워 보통 안 생김, 서버 logout 이슈. [6] /account/delete는 #116까지 404 — 스펙 06 "정한 것" 2. [7] `csrfToken: null`을 세션 쓰기에 넘기는 것은 타입이 못 막음 — 부르는 곳 둘뿐, 서버가 403(닫힌 쪽).
+- 2027-01-01 screen-evaluator(Sonnet): 모바일 카드 여백은 이미 16px(평가자가 고치기 전 캡처를 봄 — 계산된 값 16px 확인). 고침: [탈퇴하기] 굵기·색 낮춤(시안 btn-text gray), 제목 자간 뺌, 모바일 버튼 순서 주석. 남김: 세로 간격 3~5px(줄높이, 하).
+- 2027-01-01 09 SC-03 📱 "주 버튼이 아래(엄지 쪽)" ↔ 시안 app.css column-reverse는 주 버튼이 맨 위. 시안대로 두고 꾸러미.
