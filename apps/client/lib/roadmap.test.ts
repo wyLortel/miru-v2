@@ -207,6 +207,12 @@ describe('로드맵 색과 스타일', () => {
     }
   })
 
+  it('[AC-19.13] 움직임 줄이기면 꽃잎·낙엽·눈을 그리지 않는다', () => {
+    expect(read('app/roadmap/roadmap.css')).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.rm-fx \{\s*display: none;/,
+    )
+  })
+
   it('[AC-19.17] 로드맵 CSS의 선택자는 모두 rm- 클래스로 시작한다', () => {
     const css = read('app/roadmap/roadmap.css').replace(
       /@keyframes\s+rm-[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,

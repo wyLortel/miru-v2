@@ -26,7 +26,7 @@ import {
 
 import { Board, cardIn } from './board'
 import { BoardMobile } from './board-mobile'
-import { playBoarding, playMoment, reducedMotion, wait } from './motion'
+import { playBoarding, playMoment, reducedMotion, wait, whenShown } from './motion'
 import './roadmap.css'
 
 // SC-05 로드맵 그리기 — docs/spec/19-roadmap.md. 자료를 받아 그리기만 한다(읽기는 roadmap-screen)
@@ -115,7 +115,9 @@ function Ready({
   const cards = coreCards(rows)
   const box = useRef<HTMLDivElement>(null)
   const busy = useRef(false)
-  const [active, setActive] = useState(() => startCard(rows, list.resume_code) ?? '')
+  // 학생이 고르기 전에는 늘 지금 목록으로 정한다 — 받아 둔 옛 목록으로 먼저 그려져도 [이어서 하기]와 어긋나지 않게(AC-19.4)
+  const [picked, setActive] = useState<string>()
+  const active = picked ?? startCard(rows, list.resume_code) ?? ''
 
   // 이 화면이 본 앞 상태와 견준다(AC-19.14). 저장해 두지 않는다 — 새로 들어오면 비교할 앞이 없다
   const [seen, setSeen] = useState(rows)
@@ -135,17 +137,24 @@ function Ready({
     }
   }
   useEffect(() => {
-    if (!moment) return
+    if (!moment || !box.current) return
     const name = shortName(moment.q)
-    const id = toast(
-      moment.kind === 'cleared'
-        ? `‘${name}’ 클리어! 작성 완료한 내 답변이 생겼어요.`
-        : `‘${name}’ 저장했어요. ‘작성 완료’를 누르면 클리어예요.`,
-      { position: 'top-center' },
-    )
-    const card = cardIn(box.current, moment.q.code)
-    if (card) void playMoment(card, moment.kind, moment.before)
-    return () => void toast.dismiss(id)
+    let id: string | number | undefined
+    // 알림은 가드 밖에 뜬다 → 로그인을 확인하느라 가린 동안에는 내보내지 않는다(공용 PC)
+    const cancel = whenShown(box.current, () => {
+      id = toast(
+        moment.kind === 'cleared'
+          ? `‘${name}’ 클리어! 작성 완료한 내 답변이 생겼어요.`
+          : `‘${name}’ 저장했어요. ‘작성 완료’를 누르면 클리어예요.`,
+        { position: 'top-center' },
+      )
+      const card = cardIn(box.current, moment.q.code)
+      if (card) void playMoment(card, moment.kind, moment.before)
+    })
+    return () => {
+      cancel()
+      if (id !== undefined) toast.dismiss(id)
+    }
   }, [moment])
 
   const alive = useRef(true)
@@ -372,8 +381,11 @@ function RestLink() {
   return (
     <p className="rm-rest-link">
       <Link href="/">
-        나머지 {TOTAL_QUESTIONS - 8}문항은 질문 리스트에서 볼 수 있어요{' '}
-        <span aria-hidden="true">&nbsp;→</span>
+        {/* 한 덩어리로 감싼다 — 좁은 화면에서 두 줄이 되면 화살표만 따로 떨어진다 */}
+        <span>
+          나머지 {TOTAL_QUESTIONS - 8}문항은 질문 리스트에서 볼 수 있어요
+          <span aria-hidden="true">&nbsp;→</span>
+        </span>
       </Link>
     </p>
   )

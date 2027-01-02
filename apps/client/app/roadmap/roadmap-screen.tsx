@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { useAuth, usePrivateQuery } from '@/_components/auth-gate'
@@ -35,10 +35,13 @@ export function RoadmapScreen() {
   }, [refetch])
 
   // 세션이 끝났으면 오류 띠가 아니라 가드가 로그인 안내로 보낸다
-  const signedOut = error instanceof SignedOut
+  // 같은 401에는 한 번만: recheck는 가드가 다시 그려질 때마다 새 함수라, 그대로 기대면 확인이 끝없이 되풀이된다
+  const handled = useRef<Error | null>(null)
   useEffect(() => {
-    if (signedOut) recheck()
-  }, [signedOut, recheck])
+    if (!(error instanceof SignedOut) || handled.current === error) return
+    handled.current = error
+    recheck()
+  }, [error, recheck])
 
   return (
     <RoadmapView

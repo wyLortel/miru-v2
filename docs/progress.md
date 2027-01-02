@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-02 · #120 · SC-05 로드맵 (발차 안내판 · 계절 4종)
+
+- 한 것: `app/roadmap/`(안내판 PC·휴대폰, 전철·탑승·클리어 연출), `lib/roadmap.ts`(순수 규칙), 계절 그림 29장(`public/img/roadmap/`, `scripts/roadmap/build-scenes.mjs`가 시안에서 뽑음), 계절 토큰, 스토리(가짜 서버 배선 포함). 스펙 19. 마이그레이션·API 변경 없음.
+- 상태: PR (feat/120-roadmap → dev), 🔴(기계 규칙: 스토리의 localStorage·`fetch`·eslint 예외 한 줄). 검증·리뷰 결과는 PR 본문.
+- 다음: 우영 확인(꾸러미 + 이해 확인 3문제). #130·#135가 `roadmap-screen.tsx`의 `board` 한 곳에 이동을 잇는다(문항 코드는 주소에 넣지 않는다). #126이 `RestNote`에 [지금 지우기]를 더한다.
+- 발견: ① **`auth-gate.tsx`의 `recheck`는 그릴 때마다 새 함수**라 effect 의존값에 넣고 부르면 `/me`가 끝없이 되풀이되어 탭이 멈춘다. 로드맵은 화면에서 막았다. 뿌리는 `recheck: g.verify` 한 줄 — #119 등 같은 모양으로 쓰는 화면을 볼 것. ② 가짜 서버가 바로 답하면 이런 결함이 가려진다 — 배선 시험의 `/me`는 늦게 답하게 둔다. ③ `gcTime` 기본 5분이라 긴 대화 뒤에는 클리어 연출이 안 나온다(#130에서 정함). ④ `Toaster`가 가드 밖이라 가린 화면 위에도 알림이 뜬다 — 로드맵은 막았고, 다른 화면의 알림은 따로 볼 것. ⑤ 스토리 시험은 CI에 없다(#121 발견 ⑥과 같음). ⑥ 1280 껍데기 44px 미만 7개(#104).
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
 - 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
@@ -19,6 +27,7 @@
 - 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가르고, 옛 판 동의는 409가 아니라 **403** `CONSENT_NEEDED`로 준다. #128은 월 한도(`total_month`)면 "다음 달 1일"로 안내한다. #139는 `callAI`에 `assertEligible`을 더한다.
 - 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다. ⑦ `server-skeleton.test.ts` `[AC-5.2]`가 가끔 우연히 실패한다: 로그에 `abc`(주소의 쿼리)가 없는지 보는데 무작위 16진수 요청 번호에 `abc`가 나올 수 있다(약 140번에 한 번, PR #188 CI에서 실제로 남). 16진수에 없는 글자(예 `zzq`)로 바꾸면 된다 — #105의 시험이라 손대지 않음.
 - 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+
 ## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
 
 - 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.

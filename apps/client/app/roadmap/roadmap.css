@@ -254,9 +254,6 @@
 .rm-sway {
   animation: rm-sway 1.4s ease-in-out infinite alternate;
 }
-.rm-train.rm-moving .rm-sway {
-  animation-duration: 0.3s;
-}
 .rm-track {
   position: relative;
   height: 30px;
@@ -1639,6 +1636,11 @@
   .rm-fx {
     display: none;
   }
+}
+/* 아래에 붙은 버튼 뒤로 고른 카드·포커스가 숨지 않게 */
+.rm-mobile .rm-lrow,
+.rm-mobile .rm-card {
+  scroll-margin-bottom: 100px;
 }
 /* 휴대폰 안내판은 화면 폭을 가득 채운다(시안 .mboard) */
 .rm-mobile .rm-mboard {

@@ -194,18 +194,37 @@ export const Mobile = meta.story({
 export const MobileFirstVisit = meta.story({
   beforeEach: matchMediaFor('max-width: 767.98px'),
   globals: { viewport: { value: 'mobile1', isRotated: false } },
+  name: '[AC-19.12] 휴대폰 첫 방문은 ①이 펼쳐지고 시작하기 쉬워요가 보인다',
   args: { state: ready(FIRST), season: 'autumn' },
+  play: async ({ canvasElement }) => {
+    const open = within(canvasElement).getByRole('button', { expanded: true })
+    await expect(code(open)).toBe('why_japan')
+    await expect(open).toHaveTextContent('시작하기 쉬워요')
+  },
 })
 
-// 새 자료가 오는 순간을 단추로 흉내 낸다
-function Changing({ to, ...args }: { to: Patch } & Parameters<typeof RoadmapView>[0]) {
-  const [state, setState] = useState(ready(listOf({ why_japan: at('이야기 중', 3) }, 'why_japan')))
+// 새 자료가 오는 순간을 단추로 흉내 낸다. covered: 로그인 확인이 끝날 때까지 가린 화면(AuthGate)
+function Changing({
+  from = listOf({ why_japan: at('이야기 중', 3) }, 'why_japan'),
+  to,
+  covered = false,
+  ...args
+}: { from?: QuestionList; to: QuestionList; covered?: boolean } & Parameters<
+  typeof RoadmapView
+>[0]) {
+  const [state, setState] = useState(ready(from))
+  const [hidden, setHidden] = useState(covered)
   return (
     <>
-      <button type="button" onClick={() => setState(ready(listOf({ why_japan: to })))}>
+      <button type="button" onClick={() => setState(ready(to))}>
         새 자료
       </button>
-      <RoadmapView {...args} state={state} />
+      <button type="button" onClick={() => setHidden(false)}>
+        확인 끝
+      </button>
+      <div hidden={hidden}>
+        <RoadmapView {...args} state={state} />
+      </div>
       <Toaster />
     </>
   )
@@ -216,7 +235,7 @@ const flips = (calls: readonly unknown[][]) =>
 
 export const ClearedMoment = meta.story({
   name: '[AC-19.14] 클리어로 바뀐 것을 본 때 글자판이 뒤집히고 알린다',
-  render: (args) => <Changing {...args} to={at('클리어')} />,
+  render: (args) => <Changing {...args} to={listOf({ why_japan: at('클리어') })} />,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement)
     const animate = spyOn(Element.prototype, 'animate')
@@ -229,7 +248,7 @@ export const ClearedMoment = meta.story({
 })
 export const SavedMoment = meta.story({
   name: '[AC-19.14] 저장됨으로 바뀐 때는 뒤집지 않고 빛만 지나간다',
-  render: (args) => <Changing {...args} to={at('저장됨')} />,
+  render: (args) => <Changing {...args} to={listOf({ why_japan: at('저장됨') })} />,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement)
     const animate = spyOn(Element.prototype, 'animate')
@@ -240,10 +259,46 @@ export const SavedMoment = meta.story({
     animate.mockRestore()
   },
 })
+export const CoveredMoment = meta.story({
+  name: '[AC-19.14] 로그인을 확인하느라 가린 동안에는 알리지 않고, 보이는 때에 연출한다',
+  render: (args) => <Changing {...args} covered to={listOf({ why_japan: at('클리어') })} />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const animate = spyOn(Element.prototype, 'animate')
+    await userEvent.click(c.getByRole('button', { name: '새 자료' }))
+    await new Promise((r) => setTimeout(r, 300))
+    await expect(within(document.body).queryByText(/클리어!/)).toBeNull()
+    await expect(flips(animate.mock.calls)).toBe(0)
+    await userEvent.click(c.getByRole('button', { name: '확인 끝' }))
+    await within(document.body).findByText(/‘왜 일본’ 클리어!/)
+    await expect(flips(animate.mock.calls)).toBe(1)
+    animate.mockRestore()
+  },
+})
+export const StaleThenFresh = meta.story({
+  name: '[AC-19.4] 받아 둔 옛 목록으로 열려도 새 목록의 이어서 하기 카드가 골라진다 — 직접 고른 뒤에는 그대로',
+  render: (args) => (
+    <Changing
+      {...args}
+      from={FIRST}
+      to={listOf({ learning_struggle: at('이야기 중', 2) }, 'learning_struggle')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(code(selected(c))).toBe('why_japan')
+    await userEvent.click(c.getByRole('button', { name: '새 자료' }))
+    await expect(code(selected(c))).toBe('learning_struggle')
+    selected(c).focus()
+    await userEvent.keyboard('{Home}')
+    await userEvent.click(c.getByRole('button', { name: '새 자료' }))
+    await expect(code(selected(c))).toBe('why_japan')
+  },
+})
 export const ReducedMotion = meta.story({
   name: '[AC-19.13] 움직임 줄이기면 클리어로 바뀌어도, 타도 움직임이 하나도 없다',
   beforeEach: matchMediaFor('reduced-motion'),
-  render: (args) => <Changing {...args} to={at('클리어')} />,
+  render: (args) => <Changing {...args} to={listOf({ why_japan: at('클리어') })} />,
   play: async ({ canvasElement, args }) => {
     const c = within(canvasElement)
     const animate = spyOn(Element.prototype, 'animate')
@@ -277,7 +332,10 @@ const json = (body: unknown) =>
   })
 const ME = { loggedIn: true, consent: 'current', csrfToken: 'test' }
 
-function server(questions: () => Response, me: () => Response = () => json(ME)) {
+function server(
+  questions: () => Response,
+  me: () => Response | Promise<Response> = () => json(ME),
+) {
   const calls: string[] = []
   const start = () => {
     const real = globalThis.fetch
@@ -316,6 +374,9 @@ export const WiredBoard = meta.story({
     })
     await expect(getRouter().push).not.toHaveBeenCalled()
     await expect([location.href, ...goodServer.calls].join()).not.toContain('engineer_vision')
+    // AC-19.9: 고른 계절을 브라우저에 남기지 않는다(공용 PC)
+    const season = canvasElement.querySelector<HTMLElement>('.rm-page')!.dataset.season!
+    await expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain(season)
   },
 })
 
@@ -337,22 +398,54 @@ export const WiredRetry = meta.story({
   },
 })
 
+let down = false
+const flakyServer = server(() => (down ? new Response(null, { status: 500 }) : json(MIXED)))
+export const WiredKeepsBoard = meta.story({
+  name: '[AC-19.15] 이미 보이는 안내판은 다시 읽기에 실패해도 지우지 않는다',
+  render: wired,
+  beforeEach: () => {
+    down = false
+    return flakyServer.start()
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await c.findAllByRole('option')
+    const reads = () => flakyServer.calls.filter((p) => p.endsWith('/questions')).length
+    const before = reads()
+    down = true
+    window.dispatchEvent(new Event('visibilitychange')) // 창으로 돌아오면 다시 읽는다
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    await new Promise((r) => setTimeout(r, 200))
+    await expect(c.getAllByRole('option')).toHaveLength(8)
+    await expect(c.queryByRole('alert')).toBeNull()
+  },
+})
+
 let session = true
 const endedServer = server(
   () => {
     session = false
     return new Response(null, { status: 401 })
   },
-  () => (session ? json(ME) : new Response(null, { status: 401 })),
+  // 진짜 서버처럼 늦게 답한다 — 바로 답하면 재확인이 끝없이 도는 결함이 가려진다
+  async () => {
+    const live = session
+    await new Promise((r) => setTimeout(r, 50))
+    return live ? json(ME) : new Response(null, { status: 401 })
+  },
 )
 export const WiredSignedOut = meta.story({
-  name: '[AC-19.15] 401이면 오류 띠에 머물지 않고 로그인 상태를 다시 확인해 내보낸다',
+  name: '[AC-19.15] 401이면 /me가 늦게 와도 한 번만 다시 확인하고 내보낸다',
   render: wired,
   beforeEach: () => {
     session = true
     return endedServer.start()
   },
   play: async () => {
-    await waitFor(() => expect(getRouter().replace).toHaveBeenCalled(), { timeout: 4000 })
+    await waitFor(
+      () => expect(getRouter().replace).toHaveBeenCalledWith('/logged-out?state=expired'),
+      { timeout: 4000 },
+    )
+    await expect(endedServer.calls.filter((p) => p.endsWith('/me'))).toHaveLength(2)
   },
 })

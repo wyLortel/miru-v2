@@ -4,6 +4,22 @@
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+// 보이면 바로, 가려져 있으면(로그인 확인 중) 보이는 때에 한 번 부른다. 돌려주는 함수로 그만둔다
+export function whenShown(el: HTMLElement, run: () => void) {
+  const shown = () => el.getClientRects().length > 0
+  if (shown()) {
+    run()
+    return () => {}
+  }
+  const watch = new ResizeObserver(() => {
+    if (!shown()) return
+    watch.disconnect()
+    run()
+  })
+  watch.observe(el)
+  return () => watch.disconnect()
+}
+
 const DOOR = 270 // 앞 차량 가운데 문의 x (그림 좌표)
 const SCENE_W = 1200
 
