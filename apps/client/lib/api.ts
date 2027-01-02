@@ -2,7 +2,9 @@
 // - 위조 방지 값을 헤더에 붙임
 // - 실패해도 자동으로 다시 보내지 않음 (다시 보낼지는 학생이 정함)
 export type WriteResult =
-  { ok: true; response: Response } | { ok: false; reason: 'expired' | 'forbidden' | 'failed' }
+  | { ok: true; response: Response }
+  // response: 오류 이유(409의 종류 등)를 읽을 화면을 위해. 서버에 닿지 못했으면 없다
+  | { ok: false; reason: 'expired' | 'forbidden' | 'failed'; response?: Response }
 
 export const CSRF_HEADER = 'x-csrf-token'
 // 문항 코드는 주소가 아니라 헤더로 보낸다(P1, D-045)
@@ -42,7 +44,7 @@ export async function apiWrite(
   }
 
   if (res.ok) return { ok: true, response: res }
-  if (res.status === 401) return { ok: false, reason: 'expired' }
-  if (res.status === 403) return { ok: false, reason: 'forbidden' }
-  return { ok: false, reason: 'failed' }
+  if (res.status === 401) return { ok: false, reason: 'expired', response: res }
+  if (res.status === 403) return { ok: false, reason: 'forbidden', response: res }
+  return { ok: false, reason: 'failed', response: res }
 }

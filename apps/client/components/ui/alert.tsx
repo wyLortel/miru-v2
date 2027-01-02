@@ -13,6 +13,7 @@ const alertVariants = cva(
         // MIRU 띠 — 시안 app.css .banner.error·warn·neutral. 테두리는 같은 색을 옅게(시안의 따로 정한 테두리색은 토큰이 없다)
         error: 'border-danger/25 bg-danger-bg leading-[1.55] text-danger-ink',
         warn: 'border-warning/25 bg-warning-bg leading-[1.55] text-warning',
+        info: 'border-primary-100 bg-info-bg leading-[1.55] text-primary-800',
         neutral: 'border-line bg-(--c-gray-50) leading-[1.55] text-fg-2',
       },
     },

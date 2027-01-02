@@ -1,10 +1,12 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { useAuth, usePrivateQuery } from '@/_components/auth-gate'
 import { destinationOf, type QuestionList, type QuestionRow } from '@/lib/roadmap'
+import { pickQuestion } from '@/lib/talk-tab'
 
 import { useEraseTalk } from '../use-erase-talk'
 
@@ -19,16 +21,11 @@ async function fetchQuestions(signal: AbortSignal): Promise<QuestionList> {
   return (await res.json()) as QuestionList
 }
 
-// 대화(SC-06, #130)·내 답변(SC-08, #135) 화면이 생기면 여기서 이동한다.
-// 문항 코드는 주소에 넣지 않고 넘긴다(AC-19.16, API 원칙 P1)
-function board(q: QuestionRow) {
-  const where = destinationOf(q) === 'answer' ? '내 답변' : '대화'
-  toast(`${where} 화면은 준비하고 있어요.`, { position: 'top-center' })
-}
-
 export function RoadmapScreen() {
+  const router = useRouter()
   const { recheck } = useAuth()
-  const query = usePrivateQuery(['questions'], fetchQuestions)
+  // gcTime: 대화를 오래 하고 돌아와도 앞 상태와 비교해 클리어 연출이 나오게 로그아웃까지 들고 있는다(AC-37.20)
+  const query = usePrivateQuery(['questions'], fetchQuestions, { gcTime: Infinity })
   const { data, error, refetch } = query
   const erase = useEraseTalk()
 
@@ -45,6 +42,17 @@ export function RoadmapScreen() {
     handled.current = error
     recheck()
   }, [error, recheck])
+
+  // 문항 코드는 주소에 넣지 않고 넘긴다(AC-19.16, API 원칙 P1)
+  const board = (q: QuestionRow) => {
+    if (destinationOf(q) === 'answer') {
+      // 내 답변(SC-08, #135) 화면이 생기면 여기서 이동한다
+      toast('내 답변 화면은 준비하고 있어요.', { position: 'top-center' })
+      return
+    }
+    pickQuestion(q.code)
+    router.push('/talk')
+  }
 
   return (
     <RoadmapView

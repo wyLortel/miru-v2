@@ -2,7 +2,7 @@
 
 import { CircleAlert } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Alert } from '@/components/ui/alert'
@@ -23,6 +23,7 @@ import {
   type QuestionRow,
   type Season,
 } from '@/lib/roadmap'
+import { useMobile } from '@/lib/use-mobile'
 
 import { EraseDialog } from '../question-list-view'
 
@@ -32,19 +33,6 @@ import { playBoarding, playMoment, reducedMotion, wait, whenShown } from './moti
 import './roadmap.css'
 
 // SC-05 로드맵 그리기 — docs/spec/19-roadmap.md. 자료를 받아 그리기만 한다(읽기는 roadmap-screen)
-const MOBILE = '(max-width: 767.98px)' // design-system 기준점 768
-function useMobile() {
-  return useSyncExternalStore(
-    (notify) => {
-      const m = matchMedia(MOBILE)
-      m.addEventListener('change', notify)
-      return () => m.removeEventListener('change', notify)
-    },
-    () => matchMedia(MOBILE).matches,
-    () => false,
-  )
-}
-
 export type RoadmapState =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; list: QuestionList }
 

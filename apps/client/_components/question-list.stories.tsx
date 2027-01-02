@@ -6,6 +6,7 @@ import Home from '@/app/page'
 import { QuestionListView } from '@/app/question-list-view'
 import { Toaster } from '@/components/ui/sonner'
 import { IDLE_KEY } from '@/lib/idle'
+import { clearTalkTab, pickedQuestion } from '@/lib/talk-tab'
 
 import preview from '../.storybook/preview'
 
@@ -281,9 +282,11 @@ export const WiredLoad = meta.story({
     await expect(c.getAllByRole('button', { name: /^지금 지우기: / })).toHaveLength(3)
     const before = location.href
     await userEvent.click(cards(canvasElement)[0]!)
-    await within(canvasElement.ownerDocument.body).findByText('이 화면은 준비하고 있어요.')
+    // [AC-37.1] 문항 코드는 주소가 아니라 이 탭의 저장소로 넘긴다
+    await expect(getRouter().push).toHaveBeenCalledExactlyOnceWith('/talk')
+    await expect(pickedQuestion()).toBeTruthy()
     await expect(location.href).toBe(before)
-    await expect(getRouter().push).not.toHaveBeenCalled()
+    clearTalkTab()
     await expect(getRouter().replace).not.toHaveBeenCalled()
   },
 })
