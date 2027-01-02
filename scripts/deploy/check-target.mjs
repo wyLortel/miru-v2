@@ -80,6 +80,14 @@ export function targetProblems(target, { configs, vercel, releaseCheck }) {
       '시험과 운영이 같은 Cloudflare 계정이다(AC-27.5)',
       hostOf(rules[0]?.destination).endsWith('.invalid'),
     )
+  // 시험 주소가 자리 표시면 위 비교가 아무것도 비교하지 않는다
+  if (
+    target === 'production' &&
+    !hostOf(rulesFor(vercel, hostOf(other.vars.ALLOWED_ORIGINS))[0]?.destination).endsWith(
+      '.workers.dev',
+    )
+  )
+    bad('시험 Worker 주소가 아직 없다 → 시험 환경을 먼저 끝낸다', true)
   // 자동 배포가 켜져 있으면 승인·서버보다 화면이 먼저 나간다(06 A10)
   if (vercel.git?.deploymentEnabled !== false) bad('vercel.json git.deploymentEnabled를 끈다')
 

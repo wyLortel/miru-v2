@@ -15,12 +15,12 @@
 | ⑤    | Vercel → Git            | Deploy Hook을 만든다(브랜치 `dev`)                                                                                                                                 | Deploy Hook을 만든다(브랜치 `main`)                                           |
 | ⑥    | Google 콘솔             | 되돌아올 주소 `https://<화면 주소>/api/v2/auth/google/callback`                                                                                                    | 운영용 클라이언트를 따로 만든다                                               |
 | ⑦    | GitHub → Environments   | `staging`: Deployment branches → Selected → `dev` 하나                                                                                                             | `production`: `main` 하나 + Required reviewers에 우영 + 관리자 우회 허용 끄기. Prevent self-review는 **켜지 않는다**(혼자라 아무도 승인할 수 없다) |
-| ⑧    | 그 Environment의 Secret | `CLOUDFLARE_API_TOKEN` · `CLOUDFLARE_ACCOUNT_ID` · `VERCEL_DEPLOY_HOOK_URL`                                                                                        | 같은 이름, 새 토큰·새 Hook                                                    |
+| ⑧    | 그 Environment의 Secret | `CLOUDFLARE_API_TOKEN` · `CLOUDFLARE_ACCOUNT_ID` · `VERCEL_DEPLOY_HOOK_URL`                                                                                        | 같은 이름, 운영 계정의 토큰·계정 번호와 운영 Hook                                                    |
 | ⑨    | 저장소 PR               | `vercel.json`의 `miru-backend-staging.workers.invalid`를 진짜 Worker 주소로                                                                                        | `wrangler.jsonc`의 `SET-ME`·`miru-production.invalid`와 `vercel.json`의 운영 줄 |
 | ⑩    | GitHub → Variables      | 저장소 변수 `DEPLOY_STG` = `on`                                                                                                                                    | 없음(main에 합치면 늘 돈다)                                                   |
 
 - **Worker 비밀값**: `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `SIGNUP_COOKIE_SECRET` · `TESTER_EMAIL_SHA256` · `TEXT_KEY_V1`. 시험은 `MIRU_DEMO_SECRET`도(설정이 요구한다). 글 열쇠는 사본 두 곳을 먼저 대조한다(D-073-4).
-- **Cloudflare 토큰**: 그 계정 하나에 Workers Scripts 편집 + D1 편집만. 이 권한을 Worker·D1 하나로 좁히는 길은 문서에서 찾지 못했다 → 시험과 운영이 같은 계정이면 승인 없는 시험 토큰으로 운영을 바꿀 수 있다. 그래서 운영은 새 계정에 만들고, 배포 검사가 같은 계정이면 멈춘다(스펙 27 정한 것 5).
+- **Cloudflare 토큰**: 그 계정 하나에 Workers Scripts 편집 + D1 편집만. 이 권한을 Worker·D1 하나로 좁히는 길은 문서에서 찾지 못했다 → 시험과 운영이 같은 계정이면 승인 없는 시험 토큰으로 운영을 바꿀 수 있다. 그래서 운영은 새 계정에 만들고, 배포 검사가 같은 계정이면 멈춘다(스펙 27 정한 것 5). 검사는 토큰의 범위까지는 못 본다 → 토큰을 만들 때 Account Resources에서 **그 계정 하나만** 고른다(All accounts 금지).
 - ⑩을 켠 뒤에는 ⑨를 합칠 때 건너뛴 `deploy-stg` 실행을 Actions에서 "Re-run all jobs"로 다시 돌린다.
 - 토큰·Hook 주소·열쇠를 저장소·이슈·PR·채팅에 붙이지 않는다.
 

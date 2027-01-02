@@ -136,6 +136,10 @@ test('[AC-27.5] 시험과 운영이 같은 Cloudflare 계정이면 운영을 멈
   const same = (s) =>
     (s.vercel.rewrites[1].destination = s.vercel.rewrites[1].destination.replace('live', 'test'))
   assert.match(broken('production', same), /같은 Cloudflare 계정/)
+  // 시험 주소가 자리 표시면 비교가 헛돈다
+  const unset = (s) =>
+    (s.vercel.rewrites[0].destination = s.vercel.rewrites[0].destination.replace('.dev', '.invalid'))
+  assert.match(broken('production', unset), /시험 Worker 주소가 아직/)
 })
 
 test('[AC-27.6] 화면 주소가 다른 환경의 Worker를 부르거나 조건 없는 rewrite가 있으면 멈춘다', () => {
