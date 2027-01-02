@@ -93,7 +93,8 @@ function Talking({ code }: { code: string }) {
   // 들어올 때만 읽는다. 그 밖에는 이 화면이 필요할 때 reload로 읽는다
   const readTalk = async () => {
     const fresh = await openTalk(code, csrfToken)
-    keptInput.set(inputKey, { outdated: false })
+    // 새로 읽었으면 앞의 실패 안내는 옛말이다(그 말의 답이 이미 보일 수 있다). 글은 그대로 둔다
+    keptInput.set(inputKey, { outdated: false, failure: null })
     return fresh
   }
   const opened = usePrivateQuery(['talk', code], readTalk, {

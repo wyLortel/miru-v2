@@ -44,7 +44,8 @@ const TURN_STEPS = 2
 
 // 보낸 말과 답을 지금 대화에 붙인다. null이면 대화를 다시 불러와야 한다(AC-37.8): 답이 버려졌거나,
 // 판이 꼭 한 턴만큼 오르지 않았다 — 덜 올랐으면 이미 들어 있는 답이고(붙이면 같은 말이 두 번 보인다),
-// 더 올랐으면 그 사이 다른 창에서 한 말이 빠진다
+// 더 올랐으면 그 사이 다른 창에서 한 말이 빠진다.
+// [다시 보내기](retry, #131)에는 쓰지 않는다: 새 말 없이 안내 줄만 답으로 바뀌는데 판은 똑같이 오른다
 export function applyTurn(talk: Talk, said: string, turn: Turn): Talk | null {
   const { reply, placed } = turn
   if (!reply || turn.talk.version !== talk.version + TURN_STEPS) return null

@@ -639,6 +639,23 @@ export const WiredLeave = meta.story({
   },
 })
 
+export const WiredFresh = meta.story({
+  name: '[AC-37.7] 대화를 새로 읽었으면 앞의 실패 안내는 사라지고 쓴 글은 남는다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    onTurn = () => new Response(null, { status: 500 })
+    await userEvent.type(await ready(canvasElement), '막혔던 이야기{Enter}')
+    await c.findByText('답을 받지 못했어요.')
+    const leave = c.getByRole('button', { name: '화면 바꾸기' })
+    await userEvent.click(leave)
+    await userEvent.click(leave)
+    await waitFor(() => expect(c.queryByText('답을 받지 못했어요.')).toBeNull())
+    await expect(await ready(canvasElement)).toHaveValue('막혔던 이야기')
+  },
+})
+
 export const WiredKeep = meta.story({
   name: '[AC-37.7] 쓰던 글은 다른 화면에 다녀와도 남는다',
   render: wired,
