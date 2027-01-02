@@ -369,8 +369,11 @@ describe('동의 상태 (API-05)', () => {
       const res = await app.request('/api/v2/me', { headers: { cookie: device.cookie } }, env)
       return ((await res.json()) as { consent: string }).consent
     }
-    const versionOf = async () =>
-      (await db.select().from(users).where(eq(users.id, userId)).get())?.aiConsentVersion
+    const recordOf = async () => {
+      const row = await db.select().from(users).where(eq(users.id, userId)).get()
+      return { version: row?.aiConsentVersion, at: row?.aiConsentAt.getTime() }
+    }
+    const before = await recordOf()
 
     expect(await consentOf()).toBe('outdated')
 
@@ -380,12 +383,12 @@ describe('동의 상태 (API-05)', () => {
     expect(await stale.json()).toMatchObject({
       error: { fields: [{ field: 'version', rule: 'not_current' }] },
     })
-    expect(await versionOf()).toBe(PREVIOUS)
+    expect(await recordOf()).toEqual(before) // 판도 동의 시각도 그대로
     expect(await consentOf()).toBe('outdated')
 
     const agreed = await putConsent({ version: CONSENT_VERSION }, writeHeaders(device))
     expect(agreed.status).toBe(200)
-    expect(await versionOf()).toBe(CONSENT_VERSION)
+    expect((await recordOf()).version).toBe(CONSENT_VERSION)
     expect(await consentOf()).toBe('current')
   })
 

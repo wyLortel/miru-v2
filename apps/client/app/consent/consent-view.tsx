@@ -24,12 +24,15 @@ function List({ items, markChanged = false }: { items: readonly string[]; markCh
     <ul className="m-0 list-disc pl-4.5 text-fs-14 leading-[1.7] text-fg-2">
       {items.map((t) => (
         <li key={t}>
-          {t}
+          {/* 줄 앞에 둔다: 뒤에 붙이면 "내 답변 바뀜"으로 읽히고, 좁은 화면에서 표시만 다음 줄로 떨어진다 */}
           {markChanged && CHANGED_LINES.includes(t) && (
-            <span className="ml-1.5 inline-block rounded-full bg-info-bg px-1.5 text-fs-12 font-semibold text-primary-800">
-              바뀜
-            </span>
+            <>
+              <span className="inline-block rounded-full border border-primary-100 bg-info-bg px-1.5 text-fs-12 leading-normal font-semibold text-primary-800">
+                바뀜
+              </span>{' '}
+            </>
           )}
+          {t}
         </li>
       ))}
     </ul>
