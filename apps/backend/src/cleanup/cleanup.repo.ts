@@ -62,6 +62,22 @@ export function deleteEndedSessions(db: D1Database, endedBy: number, idleMs: num
     .bind(idleMs, endedBy)
 }
 
+// 끝났는데 아직 남은 대화 수(스펙 34 AC-34.5). 지우는 조건과 같은 상수를 써야 청소가 놓친 것만 잡힌다
+export async function countExpiredTalks(db: D1Database, cutoff: number) {
+  const n = await db
+    .prepare(`SELECT count(*) AS n FROM talks WHERE ${ENDED}`)
+    .bind(cutoff)
+    .first<number>('n')
+  return n ?? 0
+}
+
+// AI 호출 수의 보관 기간(#152). 학생별 수는 누가 언제 썼는지가 남는 자료라 더 짧다.
+// 날짜가 'YYYY-MM-DD' 글자라 글자 비교가 곧 날짜 비교다
+export const deleteUsageBefore = (db: D1Database, day: string) =>
+  db.prepare(`DELETE FROM ai_usage WHERE day_kst < ?`).bind(day)
+export const deleteTotalsBefore = (db: D1Database, day: string) =>
+  db.prepare(`DELETE FROM ai_usage_total WHERE day_kst < ?`).bind(day)
+
 // 성공 시각. 줄이 없어도 0줄 UPDATE로 조용히 지나가지 않게 넣거나 고친다
 export function beat(db: D1Database, job: 'cleanup' | 'daily', at: number, count: number | null) {
   return db

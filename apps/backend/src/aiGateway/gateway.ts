@@ -1,5 +1,6 @@
 import { ConsentNeededError, consentState } from '../consent/consent'
 import { reserveAiCall, type LimitHit } from '../limits/usage'
+import { countError } from '../ops/report-error'
 import { aiCallsEnabled } from '../settings/settings'
 import { callOpenAi, type OpenAiFailure } from './openai'
 import { OUTPUTS, type CallKind, type OutputOf } from './schemas'
@@ -59,6 +60,8 @@ export async function callAI<K extends CallKind>(
   const mode: string = env.AI_MODE
   const apiKey = env.OPENAI_API_KEY
   if (mode !== 'mock' && !(mode === 'openai' && apiKey)) {
+    // 세지 않으면 AI가 통째로 멈춰도 어제 호출이 0이라 아침 점검이 초록이다
+    await countError(env.DB, 'AI_NOT_CONFIGURED', now)
     return { ok: false, reason: 'provider_down' }
   }
 
@@ -82,12 +85,17 @@ export async function callAI<K extends CallKind>(
     mode === 'mock'
       ? ({ ok: true, text: JSON.stringify(mock(req.input)) } as const)
       : await callOpenAi(apiKey!, req)
-  if (!reply.ok) return reply
+  // 아침 묶음에 고정 이유만 센다(스펙 34). countError는 던지지 않아 학생이 받는 안내는 그대로다
+  const failed = async (reason: OpenAiFailure) => {
+    await countError(env.DB, `AI_${reason.toUpperCase()}`, now)
+    return { ok: false, reason } as const
+  }
+  if (!reply.ok) return failed(reply.reason)
 
   try {
     return { ok: true, output: schema.parse(JSON.parse(reply.text)) as OutputOf<K> }
   } catch {
     // JSON.parse 오류 메시지에는 AI가 쓴 글이 들어 있다 → 버리고 이유만
-    return { ok: false, reason: 'shape' }
+    return failed('shape')
   }
 }
