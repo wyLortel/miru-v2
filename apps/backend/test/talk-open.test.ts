@@ -410,6 +410,20 @@ describe('이어 하기 (resume)', () => {
     expect(await count('talk_slot_states', 'user_id = ? AND asked_count > 0', d.userId)).toBe(0)
   })
 
+  it('[AC-20.3] 첫마디는 messages에만 있고 새로 열 때도 다시 열 때도 응답의 칸은 talk 하나다', async () => {
+    const d = await newStudent()
+    await realDraft(d.userId, CANARY)
+    for (const res of [
+      await post(d, Q1.code, { start: 'resume' }),
+      await post(d, Q1.code, { start: 'resume' }),
+      await get(d, Q1.code),
+    ]) {
+      const body = await res.text()
+      expect(Object.keys(JSON.parse(body))).toEqual(['talk'])
+      expect(body.split('지난번에는')).toHaveLength(2) // 같은 글은 한 번만
+    }
+  })
+
   it('[AC-20.11] 초안이 없으면 지난번 문장 없이 첫 물음만 보여 준다', async () => {
     const d = await newStudent()
     const { messages } = await talkOf(await post(d, Q1.code, { start: 'resume' }))
