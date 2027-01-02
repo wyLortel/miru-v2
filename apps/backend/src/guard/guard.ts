@@ -2,7 +2,7 @@
 // 말이 걸렸다고 학생이 방금 한 말까지 안 담기면 학생에게는 말이 사라진 것처럼 보인다.
 import type { CautionItem } from '../catalog/cautions.v1'
 import type { SlotKey } from '../catalog/types'
-import type { SentFragment, TurnInput } from '../talk/context'
+import { wholeText, type SentFragment, type TurnInput } from '../talk/context'
 import { decideLimits } from '../turnPolicy/limits'
 import { midRecapDue } from '../turnPolicy/midRecap'
 import { careOf } from '../turnPolicy/prefilter'
@@ -23,7 +23,9 @@ export interface TurnCheck {
   output: TurnOutput | null // null = 모양 검사 실패(callAI의 reason 'shape')
   sent: TurnInput
   slots: readonly SlotState[] // AI 답이 온 뒤 다시 읽은 것
-  excludedNow: ReadonlySet<string> // 기다리는 사이 제외된 말·초안의 id
+  // AI 답이 온 뒤 다시 읽은, 제외되지 않은 말·초안의 id. 빠진 것이 아니라 남은 것을 받는다:
+  // 빼기는 초안 줄을 지워서 빠진 것 목록에는 안 나온다
+  aliveNow: ReadonlySet<string>
   lastAiText: string | null
   recapsSent: number
   midRecapSent: boolean
@@ -40,7 +42,7 @@ export interface Assignment {
 export interface TurnVerdict {
   assignments: readonly Assignment[]
   slots: readonly SlotState[] // 이번 말을 담고 닫기까지 끝낸 상태
-  rejected: Fault | 'shape' | null
+  rejected: Fault | 'shape' | 'gone' | null // gone = 기다리는 사이 보낸 글이 빠졌다
   kind: SpokenKind
   by: 'ai' | 'code' // code면 question은 나가지 않는다
   ack: string
@@ -51,14 +53,21 @@ export interface TurnVerdict {
 }
 
 export function checkTurnOutput(check: TurnCheck): TurnVerdict {
-  const { output, sent, excludedNow, careWords } = check
+  const { output, sent, aliveNow, careWords } = check
   const openKeys = new Set<string>(check.slots.filter(isOpen).map((s) => s.key))
 
   // ② 번호: 틀린 배정만 버린다
-  const free = new Map<string, SentFragment>()
+  const messages = new Map<string, SentFragment[]>()
   for (const f of sent.fragments) {
-    const usable = !f.placed && !excludedNow.has(f.messageId) && !careOf([f.text], careWords)
-    if (usable) free.set(f.id, f)
+    messages.set(f.messageId, [...(messages.get(f.messageId) ?? []), f])
+  }
+  const free = new Map<string, SentFragment>()
+  for (const [messageId, fragments] of messages) {
+    if (!aliveNow.has(messageId)) continue
+    const light = fragments.filter((f) => !careOf([f.text], careWords))
+    // 남은 조각을 이으면 걸린다 = 낱말이 조각 사이에 걸쳤다. 어느 조각인지 몰라 모두 안 담는다
+    if (careOf([wholeText(light)], careWords)) continue
+    for (const f of light) if (!f.placed) free.set(f.id, f)
   }
   const assigned: (SentFragment & { slot: SlotKey })[] = []
   for (const { part, slot } of output?.slot_assignments ?? []) {
@@ -72,7 +81,17 @@ export function checkTurnOutput(check: TurnCheck): TurnVerdict {
 
   // ③ 말: 담고 난 뒤의 칸으로 본다. 세 번째 물음에도 안 찼으면 그 칸은 이제 닫혔다(BR-407)
   const target = slots.find((s) => s.key === output?.target_slot && isOpen(s))
-  const studentTexts = [...sent.fragments.map((f) => f.text), ...sent.drafts.map((d) => d.text)]
+  // 한마디는 이어서 비교한다 — 이어진 두 문장을 그대로 옮긴 따옴표도 학생이 한 말이다
+  const studentTexts = [...messages.values()].map(wholeText).concat(sent.drafts.map((d) => d.text))
+  const drafts = sent.drafts.filter(
+    (d) =>
+      aliveNow.has(d.id) &&
+      openKeys.has(d.slot) &&
+      (d.messageId === null || aliveNow.has(d.messageId)),
+  )
+  // AI는 뺀 글을 보고 말했다. 따옴표 없이 풀어 쓴 말은 가려낼 수 없어서 말 전체를 버린다
+  const gone =
+    drafts.length < sent.drafts.length || [...messages.keys()].some((id) => !aliveNow.has(id))
   const fault = (o: TurnOutput) =>
     o.target_slot !== null && !target
       ? 'N12'
@@ -81,11 +100,10 @@ export function checkTurnOutput(check: TurnCheck): TurnVerdict {
           questionTitle: sent.question.title,
           lastAiText: check.lastAiText,
         })
-  const rejected = output ? fault(output) : 'shape'
+  const rejected = !output ? 'shape' : gone ? 'gone' : fault(output)
   const passed = rejected === null ? output : null
 
   // ④ 턴 종류: 허용을 어겼으면 코드의 말로 바꾼다(DC-15)
-  const drafts = sent.drafts.filter((d) => !excludedNow.has(d.id))
   const lastText = assigned.at(-1)?.text ?? drafts.at(-1)?.text
   const ai = passed
     ? classifyTurn({

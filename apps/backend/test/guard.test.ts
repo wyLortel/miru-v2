@@ -1,6 +1,6 @@
 // 스펙 22 — AI 출력 검사. 번호와 말을 따로 본다(TC-02)
 import { describe, expect, it } from 'vitest'
-import { aiOut, asked, CARE_WORD, check, said, slots } from './turn-rows'
+import { aiOut, aliveOf, args, asked, CARE_WORD, check, said, slots } from './turn-rows'
 
 const put = (part: string, slot: string) => ({ part, slot })
 const TWO = [asked(11, 'trigger'), said(12, '과제가 계기였어요.', '그래서 검색부터 했어요.')]
@@ -44,13 +44,76 @@ describe('번호 검사', () => {
   it('[AC-22.8] 12.2를 빼면 12번 말의 늦은 배정도 반영되지 않는다', () => {
     const out = aiOut({ slot_assignments: [put('12.1', 'trigger'), put('12.2', 'action')] })
     expect(check(out, { lines: TWO }).assignments).toHaveLength(2)
-    expect(check(out, { lines: TWO }, { excludedNow: new Set(['m12']) }).assignments).toEqual([])
+    expect(
+      check(out, { lines: TWO }, { aliveNow: aliveOf(args({ lines: TWO }), 'm12') }).assignments,
+    ).toEqual([])
   })
 
   it('[AC-22.9] 위험한 낱말이 든 조각은 칸 초안이 되지 않고 다른 조각은 담긴다', () => {
     const lines = [said(12, `${CARE_WORD}이었어요.`, '그래서 쉬었어요.')]
     const out = aiOut({ slot_assignments: [put('12.1', 'trigger'), put('12.2', 'action')] })
     expect(check(out, { lines }).assignments.map((a) => a.fragmentNo)).toEqual([2])
+  })
+
+  it('[AC-22.9] 위험한 낱말이 두 조각에 걸쳐 있으면 그 말의 조각은 모두 담기지 않는다', () => {
+    const lines = [said(12, '요즘 가짜', '낱말 생각이 나요.', '그래서 쉬었어요.')]
+    const out = aiOut({ slot_assignments: [put('12.1', 'trigger'), put('12.3', 'action')] })
+    expect(check(out, { lines }).assignments).toEqual([])
+  })
+
+  it('[AC-22.20] 기다리는 사이 지워진 초안이 있으면 AI 말을 버리고 그 글을 되짚기·중간 정리에 안 쓴다', () => {
+    const secret = {
+      id: 'a',
+      slot: 'trigger',
+      text: '비밀 이야기예요.',
+      excluded: false,
+      source: { no: 2, fragmentNo: 1 },
+    } as const
+    const old = {
+      id: 'b',
+      slot: 'meaning',
+      text: '꼼꼼해졌어요.',
+      excluded: false,
+      source: null,
+    } as const
+    const at3 = {
+      lines: [said(2, secret.text), asked(3, 'action'), said(4, '검색했어요.')],
+      slots: slots({ trigger: { filled: true }, meaning: { filled: true } }),
+      drafts: [old, secret],
+      consecutiveQuestions: 3,
+    }
+    const out = aiOut({
+      ack: '‘비밀 이야기예요’라고 했네요.',
+      question: '편하게 이어 적어 주세요.',
+      target_slot: null,
+    })
+    expect(check(out, at3)).toMatchObject({ rejected: null, by: 'ai' })
+    // 초안 줄이 지워졌거나(a), 원래 말만 빠졌거나(m2), 그 칸이 닫혔다
+    const shut = slots({
+      trigger: { filled: true, closedReason: 'skipped' },
+      meaning: { filled: true },
+    })
+    const cases = [
+      { aliveNow: aliveOf(args(at3), 'a') },
+      { aliveNow: aliveOf(args(at3), 'm2') },
+      { slots: shut },
+    ]
+    for (const more of cases) {
+      const v = check(out, at3, more)
+      expect(v).toMatchObject({
+        rejected: 'gone',
+        kind: 'recap',
+        by: 'code',
+        ack: '',
+        question: '',
+      })
+      expect(v.quotes).toEqual([old.text])
+    }
+    const filling = aiOut({ slot_assignments: [put('4.1', 'action')] })
+    const v = check(filling, { ...at3, slots: slots({ trigger: { filled: true } }) }, cases[0])
+    expect(v.kind).toBe('mid_recap')
+    expect(v.assignments).toHaveLength(1) // 남아 있는 이번 말은 담긴다
+    expect(v.quotes).not.toContain(secret.text)
   })
 
   it('[AC-22.10] 물음 검사에 걸려도 번호가 맞는 칸 배정은 담기고, 모양 검사에 실패하면 버린다', () => {
@@ -99,6 +162,19 @@ describe('말 검사', () => {
     ['N14', '회사 경험은 쓰면 안 돼요.', '그다음엔 뭘 했어요?'],
     ['N23', '실무 개발 경험이 있으시네요!', '그다음엔 뭘 했어요?'],
     ['N25', '', '몇 % 빨라졌어요?'],
+    ['N25', '', '몇% 빨라졌어요?'],
+    ['N25', '', '몇퍼센트 줄었어요?'],
+    ['N1', '', '예를들면 어떤 일이에요?'],
+    ['N1', '', '예시를 들어 드릴까요?'],
+    ['N1', '이렇게 라고 써 보세요.', '그다음엔 뭘 했어요?'],
+    ['N2', '', '그때 어땠고 왜 그렇게 했어요?'],
+    ['N2', '그때 뭐부터 했어요?', '천천히 적어 주세요.'],
+    ['N5', '대단하네요!', '그다음엔 뭘 했어요?'],
+    ['N5', '대단해요!', '그다음엔 뭘 했어요?'],
+    ['N5', '훌륭하네요!', '그다음엔 뭘 했어요?'],
+    ['N5', '멋지네요!', '그다음엔 뭘 했어요?'],
+    ['N8', '', '다른 걸 찾아볼까요?'],
+    ['N13', '꼼꼼한분이시네요.', '그다음엔 뭘 했어요?'],
   ]
   it.each(bad)('[AC-22.11] 막을 말은 이유와 함께 버려진다: %s %s %s', (code, ack, q, last) => {
     expect(verdict(ack, q, last)).toBe(code)
@@ -124,6 +200,13 @@ describe('말 검사', () => {
     ['주말에 하셨군요.', '주말로 정한 건 어떤 생각 때문이었어요?'],
     ['', '무엇을 보고 어떻게 판단했어요?'],
     ['', '그때 다른 방법도 있었어요?'],
+    ['', '에러 메시지에 뭐라고 써 있었어요?'],
+    ['', '그때 예시 코드를 찾아봤어요?'],
+    ['', '그 책은 누가 추천해 줬어요?'],
+    ['', '그 함수를 쓰면 안 되는 이유가 있었어요?'],
+    ['', '막혀서 다른 걸 찾아봤어요?'],
+    ['혼자 끝까지 한 사람이네요.', '어디가 제일 어려웠어요?'],
+    ['‘대단한 일은 아니었어요. 동아리는 안 했어요’라고 했네요.', '그때 뭘 했어요?'],
     ['에러 이름이 있으니 장면이 보여요.', '그 에러를 보고 뭘 했어요?'],
   ]
   it.each(good)('[AC-22.12] 괜찮은 말은 통과한다: %s %s', (ack, q, last) => {

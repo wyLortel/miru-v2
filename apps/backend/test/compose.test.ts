@@ -70,11 +70,12 @@ describe('위험한 말', () => {
       const r = reply(say, { care: true, helpNeeded: true })
       expect(r.help).toEqual(HELP)
       expect(r.body.endsWith(HELP.join('\n'))).toBe(true)
-      expect([r.kind, r.targetSlot]).toEqual([kind, null])
+      expect(r.kind).toBe(kind)
       if (say.path === 'delay' || say.path === 'stopped') return
       expect(r.ack).not.toBe('') // 공감 한 줄
       for (const s of QUESTION.slots) for (const q of s.prepared) expect(r.body).not.toContain(q)
-      expect(r.body).not.toContain(aiOut().question + '\n' + CARE_LINE)
+      expect(r.text).toBe(CARE_LINE)
+      expect(marks(r.body)).toBe(0)
     },
   )
 
@@ -113,11 +114,16 @@ describe('위험한 말', () => {
     expect(turn(next, { care: true }).text).toBe(aiOut().question)
   })
 
-  it('[AC-22.15] DB 평문 칸으로 가는 턴 종류는 위험한 말이 없을 때와 같다', () => {
+  it('[AC-22.15] care 턴의 턴 종류·대상 칸·물은 횟수는 위험한 말이 없을 때와 같다', () => {
     for (const [, say] of ways) {
-      const kinds = [true, false].map((on) => reply(say, { care: on, helpNeeded: on }).kind)
-      expect(kinds[0]).toBe(kinds[1])
+      const plain = [true, false].map((on) => {
+        const { kind, targetSlot, counted } = reply(say, { care: on, helpNeeded: on })
+        return { kind, targetSlot, counted, next: nextCounters(1, kind, targetSlot, slots()) }
+      })
+      expect(plain[0]).toEqual(plain[1])
     }
+    // 대체 물음과 넘기기는 보통 턴에 늘 칸이 있다 → 비어 있으면 그 자체가 표시가 된다
+    expect(reply({ path: 'prepared' }, { care: true, helpNeeded: true }).targetSlot).toBe('trigger')
   })
 })
 
@@ -149,6 +155,31 @@ describe('면접 주의', () => {
     expect([...long.body.replaceAll('\n', '')].length).toBeLessThanOrEqual(160)
   })
 
+  it('[AC-16.4] 피하기형 문구가 붙은 확인·초대 턴은 센다 — 확인은 그 칸에 쓴 것으로 남는다', () => {
+    const confirm = turn(
+      check(
+        aiOut({
+          ack,
+          question: '혼자 해 보고 싶었다는 뜻이에요?',
+          target_slot: 'reason',
+          slot_assignments: [{ part: '2.1', slot: 'reason' }],
+          caution_item: 'C-A01',
+        }),
+      ),
+    )
+    expect(confirm).toMatchObject({ kind: 'confirm', targetSlot: 'reason', counted: true })
+    const invite = aiOut({
+      ack,
+      question: '편하게 이어 적어 주세요.',
+      target_slot: null,
+      caution_item: 'C-A01',
+    })
+    expect(turn(check(invite, { consecutiveQuestions: 3 }))).toMatchObject({
+      kind: 'invite',
+      counted: true,
+    })
+  })
+
   it('[AC-22.18] 받아 주는 말이 없으면 피하기형 문구를 붙이지 않고 기회를 남긴다', () => {
     const r = turn(check(aiOut({ caution_item: 'C-A01' })))
     expect([r.fixedLine, r.fixedUsed, r.counted]).toEqual([null, null, true])
@@ -169,6 +200,13 @@ describe('길이와 물음 하나', () => {
       expect([...r.body.replaceAll('\n', '')].length).toBeLessThanOrEqual(160)
       expect(marks(r.body)).toBe(1)
     }
+  })
+
+  it('[AC-16.3] 상한에 닿은 턴의 긴 초대는 준비된 물음으로 바뀌지 않고 문구만 미룬다', () => {
+    const question = `${'나'.repeat(108)}.`
+    const out = aiOut({ question, target_slot: null, caution_item: 'C-H01' })
+    const r = turn(check(out, { consecutiveQuestions: 3 }))
+    expect(r).toMatchObject({ kind: 'invite', text: question, fixedLine: null, fixedUsed: null })
   })
 
   it('[AC-22.17] 고정 문구는 한 턴에 하나이고 면접 주의, 예시 요청 이유, 안심 차례다', () => {

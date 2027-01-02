@@ -60,6 +60,15 @@ export const aiOut = (over: Partial<TurnOutput> = {}): TurnOutput => ({
   ...over,
 })
 
+// 답이 온 뒤 다시 읽어도 그대로 남아 있는 말·초안. gone은 그 사이 빠진 것
+export const aliveOf = (a: TurnInputArgs, ...gone: string[]) =>
+  new Set(
+    [
+      ...a.lines.flatMap((l) => (l.role === 'student' ? [l.id] : [])),
+      ...a.drafts.map((d) => d.id),
+    ].filter((id) => !gone.includes(id)),
+  )
+
 // 재료 만들기 → AI 답 → 검사까지 한 번에
 export function check(
   output: TurnOutput | null,
@@ -72,7 +81,7 @@ export function check(
     output,
     sent,
     slots: a.slots,
-    excludedNow: new Set(),
+    aliveNow: aliveOf(a),
     lastAiText: null,
     recapsSent: 0,
     midRecapSent: false,

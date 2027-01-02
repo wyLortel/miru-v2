@@ -69,6 +69,13 @@ export interface SentFragment {
   placed: boolean // 이미 칸에 담긴 적이 있다
 }
 
+export interface SentDraft {
+  id: string
+  slot: SlotKey
+  text: string
+  messageId: string | null // 이 대화의 어느 말에서 왔나. 지난 대화면 null
+}
+
 export interface TurnInput {
   input: string // callAI로 가는 재료 글
   sources: readonly TextSource[] // 그 글이 온 줄. callAI가 보내기 직전에 다시 확인한다
@@ -80,9 +87,12 @@ export interface TurnInput {
   questionRun: number
   question: Question
   fragments: readonly SentFragment[]
-  drafts: readonly { id: string; slot: SlotKey; text: string }[]
+  drafts: readonly SentDraft[]
   cautions: readonly CautionItem[]
 }
+
+export const wholeText = (fragments: readonly { text: string }[]) =>
+  fragments.map((f) => f.text).join(' ')
 
 // 지난 AI 물음은 글 대신 꼴만 보낸다 — 물음은 뺀 사연을 따옴표 없이 풀어 쓴 경우가 있다(D-019-3, BR-604)
 function shapeOf(kind: TurnKind, role: SlotRole | undefined): string | null {
@@ -120,7 +130,7 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
 
   const studentLines = () => recent.filter((l) => l.role === 'student')
   const allTexts = () => [
-    ...studentLines().flatMap((l) => l.fragments.map((f) => f.text)),
+    ...studentLines().map((l) => wholeText(l.fragments)),
     ...drafts.map((d) => d.text),
   ]
   const spoken = args.lines.flatMap((l) => (l.role === 'ai' && l.kind !== 'delay' ? [l.kind] : []))
@@ -132,7 +142,7 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
     const allowed = allowedTurnKinds({
       consecutiveQuestions: args.consecutiveQuestions,
       lastKind,
-      recentStudentTexts: studentLines().map((l) => l.fragments.map((f) => f.text).join(' ')),
+      recentStudentTexts: studentLines().map((l) => wholeText(l.fragments)),
       slots,
       phase: args.phase,
       helpButton: args.helpButton,
@@ -187,14 +197,16 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
   const placed = new Set(
     args.drafts.map((d) => d.source && `${d.source.no}.${d.source.fragmentNo}`),
   )
-  const currentTexts = current.fragments.map((f) => f.text)
+  const messageIds = new Map(
+    args.lines.flatMap((l) => (l.role === 'student' ? [[l.no, l.id] as const] : [])),
+  )
   return {
     ...built,
     sources: [
       ...studentLines().map((l) => ({ table: 'talk_messages', id: l.id }) as const),
       ...drafts.map((d) => ({ table: 'slot_drafts', id: d.id }) as const),
     ],
-    helpNeeded: careOf(currentTexts, careWords),
+    helpNeeded: careOf([wholeText(current.fragments)], careWords),
     lastKind,
     questionRun: questionRun(spoken),
     question,
@@ -204,6 +216,11 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
         return { id, messageId: l.id, no: f.no, text: f.text, placed: placed.has(id) }
       }),
     ),
-    drafts: drafts.map(({ id, slot, text }) => ({ id, slot, text })),
+    drafts: drafts.map(({ id, slot, text, source }) => ({
+      id,
+      slot,
+      text,
+      messageId: (source && messageIds.get(source.no)) ?? null,
+    })),
   }
 }

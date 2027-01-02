@@ -7,7 +7,7 @@ import { buildTurnInput, type DraftLine, type TalkLine } from '../src/talk/conte
 import { count, DB, draft, message, run, student, talk, uuid } from './rows'
 import { composeReply } from '../src/guard/compose'
 import { checkTurnOutput } from '../src/guard/guard'
-import { aiOut, args, asked, CARE_WORD, QUESTION, said, slots } from './turn-rows'
+import { aiOut, aliveOf, args, asked, CARE_WORD, QUESTION, said, slots } from './turn-rows'
 
 const material = (over: Parameters<typeof args>[0] = {}) =>
   JSON.parse(buildTurnInput(args(over))!.input)
@@ -153,12 +153,23 @@ describe('care', () => {
       { lines: [said(2, heavy), asked(3, null), said(4, '네.')] },
       { drafts: [d('a', 'trigger', heavy)] },
       { lines: [said(2, '가짜 낱말 이라고 띄어 썼어요.')] },
+      { lines: [said(2, '요즘 가짜', '낱말 생각이 나요.')] }, // 줄을 바꿔 조각이 나뉨
+      { lines: [said(2, '요즘 가짜..', '…낱말 생각이 나요.')] },
     ]
     for (const over of cases) {
       const built = buildTurnInput(args({ ...over, mode: 'rephrase' }))!
       const m = JSON.parse(built.input)
       expect([built.care, m.care, m.mode, m.caution_items]).toEqual([true, true, 'care', []])
       expect(m.allowed_turn).not.toContain('choice')
+    }
+  })
+
+  it('[AC-22.14] 위험한 낱말이 줄바꿈이나 말줄임으로 두 조각에 나뉘어도 도움 두 줄이 필요하다고 본다', () => {
+    for (const parts of [
+      ['요즘 가짜', '낱말이에요.'],
+      ['가짜...', '낱말'],
+    ]) {
+      expect(buildTurnInput(args({ lines: [said(2, ...parts)] }))!.helpNeeded).toBe(true)
     }
   })
 
@@ -202,7 +213,7 @@ describe('보내기 직전 확인', () => {
     await run('UPDATE users SET ai_consent_version = ? WHERE id = ?', CONSENT_VERSION, u)
     const t = await talk(u)
     const m = await message(t, u)
-    const old = await draft(u)
+    const old = await draft(u, { slot_key: 'trigger' })
     const line = { ...said(2, sentence), id: m } as TalkLine
     const built = buildTurnInput(
       args({ lines: [line], drafts: [d(old, 'trigger', '초안이에요.')] }),
@@ -219,7 +230,7 @@ describe('보내기 직전 확인', () => {
         input: built.input,
         sources: built.sources,
       })
-    return { u, m, old, ctx, call }
+    return { u, t, m, old, ctx, call }
   }
 
   it('[AC-22.7] 보내기 직전 제외 표시가 된 글은 AI 재료에 없다', async () => {
@@ -237,6 +248,63 @@ describe('보내기 직전 확인', () => {
     await run('DELETE FROM slot_drafts WHERE id = ?', c.old)
     for (const { call } of [a, b, c])
       expect(await call()).toEqual({ ok: false, reason: 'excluded' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('[AC-22.7] 재료를 만든 뒤 칸을 넘기면 표시가 없는 옛 초안도 나가지 않는다', async () => {
+    const close = (t: string, u: string, key: string) =>
+      run(
+        `INSERT INTO talk_slot_states (talk_id, slot_key, user_id, closed_reason) VALUES (?, ?, ?, 'skipped')`,
+        t,
+        key,
+        u,
+      )
+    const other = await ready()
+    await close(other.t, other.u, 'meaning') // 다른 칸이 닫힌 것은 막지 않는다
+    expect(await other.call()).toMatchObject({ ok: true })
+    fetchMock.mockClear()
+
+    const { t, u, old, call } = await ready()
+    await close(t, u, 'trigger')
+    expect(await count('slot_drafts', 'id = ? AND excluded_reason IS NULL', old)).toBe(1)
+    expect(await call()).toEqual({ ok: false, reason: 'excluded' })
+
+    // 다른 칸을 묻던 때 그 칸에 담긴 말: 말에도 초안에도 표시가 없다
+    const b = await ready()
+    await draft(b.u, { slot_key: 'reason', source_message_id: b.m, source_fragment_no: 1 })
+    await close(b.t, b.u, 'reason')
+    expect(await b.call()).toEqual({ ok: false, reason: 'excluded' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('[AC-22.7] 한 조각이 빠지면 같은 말에서 나온 다른 초안도, 그 말도 나가지 않는다', async () => {
+    const { t, u, m, ctx } = await ready()
+    const far = await message(t, u, { position: 1 })
+    const sibling = await draft(u, {
+      slot_key: 'trigger',
+      source_message_id: far,
+      source_fragment_no: 1,
+    })
+    const sources = [
+      { table: 'talk_messages', id: m },
+      { table: 'slot_drafts', id: sibling },
+    ] as const
+    const req = { kind: 'turn', instructions: '', input: '{}', sources } as const
+    expect(await callAI(ctx, req)).toMatchObject({ ok: true })
+    fetchMock.mockClear()
+
+    // 12마디 밖의 말이라 sources에는 초안만 있다
+    await run(`UPDATE talk_messages SET excluded_reason = 'removed' WHERE id = ?`, far)
+    expect(await callAI(ctx, req)).toEqual({ ok: false, reason: 'excluded' })
+    await run('UPDATE talk_messages SET excluded_reason = NULL WHERE id = ?', far)
+    await draft(u, {
+      slot_key: 'action',
+      position: 1,
+      source_message_id: far,
+      source_fragment_no: 2,
+      excluded_reason: 'skipped',
+    })
+    expect(await callAI(ctx, req)).toEqual({ ok: false, reason: 'excluded' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -302,7 +370,7 @@ describe('보내기 직전 확인', () => {
       output: res.output,
       sent,
       slots: a.slots,
-      excludedNow: new Set(),
+      aliveNow: aliveOf(a),
       lastAiText: null,
       recapsSent: 0,
       midRecapSent: false,

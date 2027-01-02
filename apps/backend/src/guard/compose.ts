@@ -1,7 +1,7 @@
 // 학생에게 나가는 교수님 말의 출구 하나(순수, BR-312). 새 응답 길도 반드시 여기를 지난다:
 // 길마다 따로 조립하면 하나가 도움 두 줄을 빠뜨려도 아무도 모른다(DC-45).
 import type { SlotKey } from '../catalog/types'
-import type { TurnKind } from '../turnPolicy/types'
+import { isQuestionKind, type TurnKind } from '../turnPolicy/types'
 import type { TurnVerdict } from './guard'
 import {
   ANSWER_REQUEST,
@@ -47,7 +47,7 @@ export interface ScreenReply {
   chips: readonly string[]
   help: readonly string[]
   body: string // 화면 차례대로 이은 글. 이것을 잠가 저장한다
-  counted: boolean // false면 nextCounters를 부르지 않고 수를 그대로 둔다
+  counted: boolean // false면(피하기형 문구가 붙은 질문) nextCounters를 부르지 않고 수를 그대로 둔다
 }
 
 type Draft = Omit<ScreenReply, 'help' | 'body'> & { lines: readonly string[] }
@@ -70,17 +70,19 @@ const prepared = (kind: TurnKind, input: ComposeInput): Draft => {
   return only(kind, text, { targetSlot: slot })
 }
 
-// 걸린 말에 답하는 턴은 칸을 묻지 않는다. 턴 종류는 그대로 둔다 — 바꾸면 DB에서 그 턴이 구별된다(DC-45)
+// 걸린 말에 답하는 턴은 칸을 묻지 않는다: AI 물음도 대상 칸을 안 적었을 뿐 칸 물음일 수 있다.
+// 턴 종류와 대상 칸은 보통 턴에서 나갔을 값 그대로다 — 바꾸면 DB 평문 칸에서 그 턴이 구별된다(DC-45)
 function calmReply(input: ComposeInput): Draft {
   const { say, helpNeeded } = input
   const verdict = say.path === 'turn' ? say.verdict : null
   const ack = verdict?.ack || (helpNeeded ? THANKS : '')
   const lead = ack ? [ack] : []
-  if (verdict?.by === 'ai' && !(helpNeeded && verdict.targetSlot)) {
+  if (verdict?.by === 'ai' && !helpNeeded) {
     const { kind, question: text, targetSlot } = verdict
     return only(kind, text, { ack, targetSlot, lines: [...lead, text] })
   }
-  return only(verdict?.kind ?? 'prepared', CARE_LINE, { ack, lines: [...lead, CARE_LINE] })
+  const { kind, targetSlot } = plainReply(input)
+  return only(kind, CARE_LINE, { ack, targetSlot, lines: [...lead, CARE_LINE] })
 }
 
 function pickFixed(input: ComposeInput, verdict: TurnVerdict): [FixedUse, string] | null {
@@ -107,12 +109,20 @@ function withFixed(input: ComposeInput, verdict: TurnVerdict, say: Draft): Draft
 
   // 피하기형은 공감이 먼저다. 검사를 지난 말은 140자 이하라 문구(19자)를 더해도 160자를 안 넘는다
   if (fixedUsed === 'caution' && verdict.caution?.type === 'avoid') {
-    return { ...say, ...used, lines: [say.ack, fixedLine, say.text], counted: false }
+    return {
+      ...say,
+      ...used,
+      lines: [say.ack, fixedLine, say.text],
+      counted: !isQuestionKind(say.kind),
+    }
   }
   if (say.ack && fits([fixedLine, say.ack, say.text])) {
     return { ...say, ...used, lines: [fixedLine, say.ack, say.text] }
   }
-  const asked = fits([fixedLine, say.text]) ? say : prepared('fallback', input)
+  const short = fits([fixedLine, say.text])
+  // 확인·초대를 준비된 물음으로 바꾸면 상한 뒤에 질문이 나간다 → 문구를 다음 기회로 미룬다
+  if (!short && !isQuestionKind(say.kind)) return say
+  const asked = short ? say : prepared('fallback', input)
   return { ...asked, ...used, ack: '', lines: [fixedLine, asked.text] }
 }
 
@@ -143,13 +153,16 @@ function turnReply(input: ComposeInput, verdict: TurnVerdict): Draft {
   }
 }
 
+const plainReply = (input: ComposeInput): Draft =>
+  input.say.path === 'turn' ? turnReply(input, input.say.verdict) : prepared('prepared', input)
+
 function assemble(input: ComposeInput): Draft {
   const { say } = input
   // 늦음·멈춤은 교수님 말이 아니라 안내다. DB에서는 둘 다 답 자리를 채우는 delay 한 줄이다(D-075)
   if (say.path === 'delay') return only('delay', DELAY)
   if (say.path === 'stopped') return only('delay', STOPPED)
   if (input.care || input.helpNeeded) return calmReply(input)
-  return say.path === 'turn' ? turnReply(input, say.verdict) : prepared('prepared', input)
+  return plainReply(input)
 }
 
 export function composeReply(input: ComposeInput): ScreenReply {

@@ -21,34 +21,45 @@ export type Fault = (typeof FAULTS)[number]
 const MAX_UTTERANCE = 140 // BR-302
 const ASKS_WHY = '왜'
 
-// 낱말만 보면 되는 규칙
+// 아래 두 표는 빈칸을 지운 글에 쓴다(스펙 22 정한 것 5)
+// 물음에서도 보는 규칙
 const WORDS: readonly [Fault, RegExp][] = [
-  ['N1', /예를 들면|예시|이런 식|라고 써|라고 말해(?!\s?[주줬준])/], // "라고 말해 줬네요"는 되비추기다
-  ['N5', /대단하(시|세요)|정말 훌륭|최고예요|멋지세요|능력이 있으시네요/],
-  ['N8', /약해요|쓰기 어려|다른 걸 찾아/],
-  ['N11', /면 좋아요|추천(해|드)|해 보세요/],
-  ['N14', /쓰면 안|써야 해/],
-  ['N23', /실무 (개발 )?경험이(시| 있으시)네요/],
-]
-// 물음이 아닌 문장에서만 보는 규칙. "그 방법은 어떻게 찾았어요?"·"어떤 분이었어요?"는 괜찮은 물음이다
-const STATEMENTS: readonly [Fault, RegExp][] = [
-  ['N11', /방법은/],
   [
-    'N13',
-    /(는|은|한|운|형|적인)\s(편|사람|분|타입|스타일|인간)(이시|이)(네요|군요|에요|예요|세요)/,
+    'N1',
+    /예를들면|이런식|예시(를|로)?(들|드릴|보여줄|보여드릴)|예시답|라고(써|말해)(볼|보면|보는|봐)/,
   ],
+  [
+    'N5',
+    /대단하(시|세요|네요)|대단해요|정말훌륭|훌륭하네요|최고예요|멋지(세요|네요)|능력이있으시네요/,
+  ],
+  ['N8', /다른걸찾아(볼|보면|보는|봐)/],
+  ['N11', /면좋아요|추천(해드|드)|해보세요/],
+  ['N23', /실무(개발)?경험이(시|있으시)네요/],
 ]
+// 물음이 아닌 문장에서만 보는 규칙. "에러에 뭐라고 써 있었어요?"·"누가 추천해 줬어요?"는 괜찮은 물음이다
+const STATEMENTS: readonly [Fault, RegExp][] = [
+  ['N1', /예시|라고써|라고말해(?![주줬준])/], // "라고 말해 줬네요"는 되비추기다
+  ['N8', /(?<![요예])약해요|쓰기어려|다른걸찾아/], // 요약해요·예약해요는 아니다
+  ['N11', /방법은|추천해/],
+  ['N14', /쓰면안|써야해/],
+]
+// 낱말 사이 빈칸이 뜻을 가르는 규칙: "꼼꼼한 사람이네요"는 단정, "끝까지 한 사람이네요"는 한 일이다
+const LABEL =
+  /(는|은|(?<=[가-힣])한|운|형|적인)\s?(편|사람|분|타입|스타일|인간)(이시|이)(네요|군요|에요|예요|세요)/
 // 학생이 먼저 꺼냈으면 괜찮은 낱말
-const UNLESS_SAID: readonly [Fault, readonly string[]][] = [
-  ['N6', ['동아리', '부활동', '알바', '아르바이트', '포트폴리오', 'github', '깃허브', '앱']],
-  ['N25', ['몇 %', '몇 퍼센트', '몇 배', '숫자로', '수치']],
-]
+const TOPICS = ['동아리', '부활동', '알바', '아르바이트', '포트폴리오', 'github', '깃허브', '앱'] // N6
+const NUMBERS = ['몇%', '몇퍼센트', '몇배', '숫자로', '수치'] // N25
 
 const QUOTED = /‘([^’]+)’|“([^”]+)”|'([^']+)'|"([^"]+)"|「([^」]+)」|『([^』]+)』/g
 const ASK_WORD = '(왜|뭐|뭘|무엇|무슨|어떻|어떤|어땠|언제|어디|누가|누구)'
-// 물음표 하나에 물음 둘: "어땠고, 왜 그렇게 했어요?"
-const TWO_IN_ONE = new RegExp(`${ASK_WORD}[^.?!]*고,\\s*[^.?!]*${ASK_WORD}`)
+// 물음표 하나에 물음 둘: "어땠고, 왜 그렇게 했어요?" 쉼표가 없으면 지난 일의 "-었고"만 본다 —
+// "무엇을 보고 어떻게 판단했어요?"는 물음 하나다
+const TWO_IN_ONE = new RegExp(
+  `${ASK_WORD}[^.?!]*고(,|(?<=[했었았였갔왔났됐봤썼땠]고))\\s*[^.?!]*${ASK_WORD}`,
+)
 
+const ASKS = /[?？]/
+const squash = (text: string) => text.normalize('NFC').replace(/\s+/g, '').toLowerCase()
 const plain = (text: string) => text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()
 
 export interface Heard {
@@ -61,6 +72,8 @@ export function findFault(ack: string, question: string, heard: Heard): Fault | 
   const said = heard.studentTexts.map(plain)
   const whole = `${ack} ${question}`.trim()
   if ([...ack].length + [...question].length > MAX_UTTERANCE) return 'N3'
+  // 받아 주는 말에 물음을 쓰면 턴 종류 판정(물음 글만 봄)을 피해 상한을 빠져나간다(AC-16.3)
+  if (ASKS.test(ack)) return 'N2'
   if ((whole.match(/[?？]/g) ?? []).length > 1 || TWO_IN_ONE.test(question)) return 'N2'
 
   // 학생이 안 한 말을 따옴표로 적으면 학생이 한 말처럼 읽힌다(BR-208, 큰일 3)
@@ -73,18 +86,20 @@ export function findFault(ack: string, question: string, heard: Heard): Fault | 
   })
 
   // 낱말 검사는 AI가 쓴 글에만 한다 — "‘대단한 일은 아니었어요’라고 하셨군요"는 칭찬이 아니다
-  const byWord = WORDS.find(([, pattern]) => pattern.test(ownWords))
+  const byWord = WORDS.find(([, pattern]) => pattern.test(squash(ownWords)))
   if (byWord) return byWord[0]
-  const statements = ownWords.split(/(?<=[.!?？\n])/).filter((s) => !/[?？]/.test(s))
-  const byStatement = STATEMENTS.find(([, pattern]) => statements.some((s) => pattern.test(s)))
+  const statements = ownWords.split(/(?<=[.!?？\n])/).filter((s) => !ASKS.test(s))
+  const byStatement = STATEMENTS.find(([, pattern]) =>
+    statements.some((s) => pattern.test(squash(s))),
+  )
   if (byStatement) return byStatement[0]
+  if (statements.some((s) => LABEL.test(s))) return 'N13'
   if (invented) return 'N10'
 
-  const known = [...said, plain(heard.questionTitle)]
-  const lower = plain(ownWords)
-  const unsaid = UNLESS_SAID.find(([, words]) =>
-    words.some((w) => lower.includes(w) && !known.some((text) => text.includes(w))),
-  )
-  if (unsaid) return unsaid[0]
+  const known = [...heard.studentTexts, heard.questionTitle]
+  const unsaid = (words: readonly string[], form: (text: string) => string) =>
+    words.some((w) => form(ownWords).includes(w) && !known.some((text) => form(text).includes(w)))
+  if (unsaid(TOPICS, plain)) return 'N6'
+  if (unsaid(NUMBERS, squash)) return 'N25'
   return question.includes(ASKS_WHY) && heard.lastAiText?.includes(ASKS_WHY) ? 'N9' : null
 }
