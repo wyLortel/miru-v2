@@ -15,6 +15,7 @@ export const CARE_WORDS: readonly CareWord[] = [
   { keepSpaces: '자해한' },
   { keepSpaces: '자해할' },
   { keepSpaces: '자해했' },
+  { keepSpaces: '자해 했' },
   { keepSpaces: '자해해' },
   { keepSpaces: '자해를' },
   { keepSpaces: '자해 충동' },
