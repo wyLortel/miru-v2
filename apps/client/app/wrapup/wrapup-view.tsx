@@ -23,7 +23,11 @@ import { TalkFrame, type Head, type Notice } from '../talk/talk-view'
 // 대화 화면은 휴대폰에서 화면 높이에 맞추지만, 여기는 글이 길면 화면 전체가 구른다
 function Frame({ head, children }: { head: Head | null; children: ReactNode }) {
   return (
-    <TalkFrame head={head} step={2} className="max-md:block max-md:h-auto">
+    <TalkFrame
+      head={head}
+      step={2}
+      className="max-w-[calc(var(--content)+var(--sp-12))] max-md:block max-md:h-auto"
+    >
       {children}
     </TalkFrame>
   )
