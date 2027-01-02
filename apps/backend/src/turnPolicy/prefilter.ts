@@ -1,7 +1,7 @@
 import { CARE_WORDS } from './careWords'
 
 // 띄어쓰기나 말줄임 때문에 놓치는 것이 잘못 걸리는 것보다 나쁘다(스펙 22 정한 것 5)
-const squash = (text: string) =>
+export const squash = (text: string) =>
   text
     .normalize('NFC')
     .replace(/[\s\p{P}\p{S}]+/gu, '')

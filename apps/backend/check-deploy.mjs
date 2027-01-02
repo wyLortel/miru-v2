@@ -1,4 +1,6 @@
+// 배포 설정 검사. `--release`는 운영에 나가기 직전 검사 — 배포 워크플로가 부른다(#153, 스펙 26)
 import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
 import { unstable_readConfig as readConfig } from 'wrangler'
 
 const defaults = readConfig({ config: 'wrangler.jsonc' })
@@ -19,3 +21,17 @@ assert.equal(health.name, staging.name)
 assert.equal(health.vars.APP_ENV, 'staging')
 assert.equal(health.d1_databases.length, 0)
 assert.ok(health.main.endsWith('/src/staging-health.ts'))
+
+// 낱말 목록(스펙 26). Node가 .ts를 바로 읽지만 src의 import에는 확장자가 없어 붙여 준다
+registerHooks({
+  resolve: (name, context, next) =>
+    next(/^\.\.?\/(?!.*\.\w+$)/.test(name) ? `${name}.ts` : name, context),
+})
+const { careProblems } = await import('./src/turnPolicy/careCheck.ts')
+const { CARE_WORDS } = await import('./src/turnPolicy/careWords.ts')
+const { HELP_LINES } = await import('./src/guard/phrases.ts')
+const problems = careProblems(CARE_WORDS, HELP_LINES)
+// 가짜 AI인 동안은 우영이 낱말을 정하는 사이 다른 PR을 막지 않는다(AC-26.6)
+const realAi = [defaults, staging].some((config) => config.vars.AI_MODE !== 'mock')
+if (process.argv.includes('--release') || realAi) assert.deepEqual(problems, [])
+else for (const problem of problems) console.warn(`운영 배포 전에 고칠 것: ${problem}`)
