@@ -63,7 +63,7 @@ if (changed.some((f) => f.startsWith('apps/') || f.startsWith('scripts/'))) {
 
 if (failures.length) {
   process.stderr.write(
-    `끝내기 전에 고칠 것이 있어요.\n\n${failures.join('\n\n')}\n\n고친 뒤 다시 확인하세요. 범위 밖이라 지금 못 고치면 docs/progress.md에 적고 그 사실을 우영에게 말하세요.\n`,
+    `끝내기 전에 고칠 것이 있어요.\n\n${failures.join('\n\n')}\n\n고친 뒤 다시 확인하세요. 범위 밖이라 지금 못 고치면 인계 기록(docs/progress/)에 적고 그 사실을 우영에게 말하세요.\n`,
   )
   process.exit(2)
 }

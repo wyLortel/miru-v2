@@ -14,3 +14,10 @@ export function expiresAt(lastAt: number): number {
 export function isExpired(lastAt: number, now: number): boolean {
   return expiresAt(lastAt) <= now
 }
+
+// 같은 규칙을 SQL에서 쓰는 모양(02 6-1): 기준 시각이 이 값 이상이면 살아 있고, 작으면 끝났다.
+// SQL이 날짜를 계산하지 않게 코드가 값 하나로 넘긴다(BR-522).
+export function cutoffFor(now: number): number {
+  const kstDay = Math.floor((now + KST_OFFSET_MS) / DAY_MS)
+  return (kstDay - KEEP_DAYS) * DAY_MS - KST_OFFSET_MS
+}
