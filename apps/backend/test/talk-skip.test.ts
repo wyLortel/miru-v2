@@ -358,6 +358,16 @@ describe('넘길게요', () => {
     expect(sentInput()).not.toContain('가짜낱말')
   })
 
+  it('[AC-42.1] 앞에서 이미 한 번 넘겼어도 그 뒤의 위험한 말은 빠진다', async () => {
+    const d = await talker()
+    await skip(d)
+    aiSays({ target_slot: S3.key })
+    await say(d, '가짜낱말 생각이 나요.')
+    await skip(d)
+    await say(d, '다른 이야기를 할게요.')
+    expect(sentInput()).not.toContain('가짜낱말')
+  })
+
   it('[AC-42.1] 넘긴 뒤 새로 한 이야기는 다시 넘겨도 먼저 것까지만 빠진다', async () => {
     const d = await talker()
     aiSays({ target_slot: S2.key })

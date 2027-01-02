@@ -190,6 +190,13 @@ describe('위험한 말의 흔적 — AI가 쉬자고 말할 때', () => {
     expect([reply.kind, reply.text]).toEqual(['fallback', CARE_LINE])
     expect(reply.target_slot).not.toBeNull()
   })
+
+  it('[AC-22.15] 보통 턴의 초대는 그대로 나간다', async () => {
+    const d = await talker()
+    aiSays({ question: '떠오르는 대로 이어서 적어 주세요.' })
+    const { reply } = await turn(d, '이어서 짧게 말해요.')
+    expect([reply.kind, reply.text]).toEqual(['invite', '떠오르는 대로 이어서 적어 주세요.'])
+  })
 })
 
 describe('코드가 알아채는 말', () => {
