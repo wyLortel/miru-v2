@@ -1,5 +1,6 @@
 import { ConsentNeededError, consentState } from '../consent/consent'
 import { reserveAiCall, type LimitHit } from '../limits/usage'
+import { recordAuthError } from '../ops/ops.repo'
 import { aiCallsEnabled } from '../settings/settings'
 import { callOpenAi, type OpenAiFailure } from './openai'
 import { OUTPUTS, type CallKind, type OutputOf } from './schemas'
@@ -82,7 +83,11 @@ export async function callAI<K extends CallKind>(
     mode === 'mock'
       ? ({ ok: true, text: JSON.stringify(mock(req.input)) } as const)
       : await callOpenAi(apiKey!, req)
-  if (!reply.ok) return reply
+  if (!reply.ok) {
+    // 아침 점검이 열쇠 고장을 알게(스펙 34). 적다 실패해도 학생이 받는 안내는 같아야 한다
+    if (reply.reason === 'auth_error') await recordAuthError(env.DB, now).catch(() => {})
+    return reply
+  }
 
   try {
     return { ok: true, output: schema.parse(JSON.parse(reply.text)) as OutputOf<K> }

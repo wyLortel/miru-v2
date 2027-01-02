@@ -264,6 +264,35 @@ describe('B-02 하루 정리', () => {
   })
 })
 
+describe('B-02 호출 수 보관', () => {
+  it('[AC-34.17] 학생별 호출 수는 이번 달 것만, 전체 수는 지난달 것까지 남긴다', async () => {
+    const u = await student()
+    await run(`DELETE FROM ai_usage_total`)
+    for (const day of ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01']) {
+      await run(`INSERT INTO ai_usage (user_id, day_kst, count) VALUES (?, ?, 1)`, u, day)
+      await run(`INSERT INTO ai_usage_total (day_kst, count) VALUES (?, 1)`, day)
+    }
+    const days = async (table: string) =>
+      (
+        await DB.prepare(`SELECT day_kst FROM ${table} ORDER BY day_kst`).all<{ day_kst: string }>()
+      ).results.map((r) => r.day_kst)
+
+    // UTC로는 12월 31일이지만 한국은 1월 1일 03:00 — 새 달로 센다
+    await daily(Date.UTC(2026, 11, 31, 18))
+    expect(await days('ai_usage')).toEqual(['2027-01-01'])
+    expect(await days('ai_usage_total')).toEqual(['2026-12-01', '2026-12-31', '2027-01-01'])
+  })
+
+  it('[AC-34.18] 전체 수는 지난달이 끝날 때까지 남는다', async () => {
+    await run(`DELETE FROM ai_usage_total`)
+    await run(`INSERT INTO ai_usage_total (day_kst, count) VALUES ('2026-12-01', 1)`)
+    await daily(Date.UTC(2027, 0, 30, 18)) // 한국 1월 31일
+    expect(await count('ai_usage_total')).toBe(1)
+    await daily(Date.UTC(2027, 0, 31, 18)) // 한국 2월 1일
+    expect(await count('ai_usage_total')).toBe(0)
+  })
+})
+
 describe('예약 진입점', () => {
   it('[AC-24.9] 모르는 cron이면 아무 줄도 바꾸지 않고 고정 코드만 남긴다', async () => {
     const u = await student()

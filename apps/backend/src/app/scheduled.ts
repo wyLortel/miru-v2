@@ -1,4 +1,4 @@
-import { cleanupEndedSessions, cleanupExpiredTalks } from '../cleanup/cleanup'
+import { cleanupDaily, cleanupExpiredTalks } from '../cleanup/cleanup'
 import { CLEANUP_CRON, DAILY_CRON } from '../cleanup/crons'
 import { log } from '../logging/log'
 import { readNow } from '../shared/clock'
@@ -19,7 +19,7 @@ export async function scheduled(controller: ScheduledController, env: Env) {
       await cleanupExpiredTalks(env.DB, now)
     } else if (controller.cron === DAILY_CRON) {
       job = 'daily'
-      await cleanupEndedSessions(env, now)
+      await cleanupDaily(env, now)
     } else result = 'UNKNOWN_CRON'
   } catch (err) {
     result = 'UNCAUGHT'

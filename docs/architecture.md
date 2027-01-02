@@ -56,6 +56,7 @@ apps/backend/src/
   crypto/         textCrypto · keyring · canary
   cleanup/        7일 청소(Cron과 대화 열기가 같이 씀)
   limits/         호출 한도 · KST 날짜(순수)
+  ops/            운영 점검 숫자(스펙 34)
   settings/       비상 스위치(읽기 실패 = 꺼짐)
   logging/        허락 키만 받는 기록 함수
   account/        탈퇴 묶음

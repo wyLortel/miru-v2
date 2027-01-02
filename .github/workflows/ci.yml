@@ -131,6 +131,11 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: pnpm harness:test
 
+      #아침 점검 스크립트의 시험(기준·알림 글·워크플로 모양, 스펙 34)
+      - name: Test ops check script
+        if: steps.scope.outputs.scope != 'docs'
+        run: node --test scripts/ops/health-check.test.mjs
+
       #PR 위험도: 사람이 이 PR을 볼지(🔴/🟡/🟢)를 기계가 정해 Actions 요약에 남김 (docs/review-policy.md)
       #실패시키지 않음 — 위험도는 합치기를 막는 게 아니라 사람의 눈을 어디에 쓸지 정하는 것
       - name: PR risk for human review

@@ -359,6 +359,35 @@ describe('부르기', () => {
     },
   )
 
+  it('[AC-34.9] 열쇠 거절만 시각과 수를 남기고, 하루 넘게 쉬면 다시 1부터 센다', async () => {
+    const auth = () =>
+      DB.prepare(
+        `SELECT last_at, last_count FROM ops_heartbeat WHERE job = 'ai_auth_error'`,
+      ).first()
+    await run(`UPDATE ops_heartbeat SET last_at = NULL, last_count = NULL`)
+    const u = await student()
+    aiSays(err(null), 403)
+    await callAI(ctx(u), REQ)
+    expect(await auth()).toEqual({ last_at: null, last_count: null })
+
+    const DAY = 86_400_000
+    aiSays(err(null), 401)
+    for (const [at, n] of [
+      [NOW, 1],
+      [NOW + DAY - 1, 2],
+      [NOW + 2 * DAY - 1, 1],
+    ]) {
+      await callAI(ctx(u, {}, at), REQ)
+      expect(await auth()).toEqual({ last_at: at, last_count: n })
+    }
+  })
+
+  it('[AC-34.9] 열쇠 거절을 적다 실패해도 돌려주는 이유는 같다', async () => {
+    aiSays(err(null), 401)
+    const broken = ctx(await student(), { DB: brokenDb(/ops_heartbeat/) })
+    expect(await callAI(broken, REQ)).toEqual({ ok: false, reason: 'auth_error' })
+  })
+
   it('[AC-17.14] 연결 실패와 JSON이 아닌 응답은 error다', async () => {
     fetchMock.mockRejectedValue(new TypeError(CANARY))
     expect(await callAI(ctx(await student()), REQ)).toEqual({ ok: false, reason: 'error' })
