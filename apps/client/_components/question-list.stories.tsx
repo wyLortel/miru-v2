@@ -145,6 +145,25 @@ export const Erase = meta.story({
   },
 })
 
+export const EraseHidden = meta.story({
+  name: '[AC-18.15] 지금 지우기 창을 연 채 탭을 떠나면 창이 닫힌다',
+  args: { state: { kind: 'ready', data: RESTING } },
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument
+    const body = within(doc.body)
+    await userEvent.click(body.getByRole('button', { name: /^지금 지우기: 프로그래밍/ }))
+    await expect(await body.findByRole('alertdialog')).toBeVisible()
+    Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'hidden' })
+    try {
+      doc.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(body.queryByRole('alertdialog')).toBeNull())
+    } finally {
+      // 덮어쓴 값을 지우면 브라우저의 진짜 값으로 돌아간다
+      Reflect.deleteProperty(doc, 'visibilityState')
+    }
+  },
+})
+
 // 시안 02-04 캡처용 — 창이 열린 채로 끝난다
 export const EraseOpen = meta.story({
   name: '[AC-18.11] 지금 지우기 창이 열린 모습',
@@ -207,12 +226,14 @@ export const Failed = meta.story({
 })
 
 // ---------- 배선 ----------
-let questionsReply: () => Response
+let questionsReply: () => Response | Promise<Response>
+let session: string
 const calls: string[] = []
 const realFetch = globalThis.fetch
 // 이야기마다 다른 접속 — 가드는 탭에 하나라 앞 이야기의 확인이 남는다
 function serve(csrfToken: string) {
   calls.length = 0
+  session = csrfToken
   localStorage.setItem(IDLE_KEY, String(Date.now()))
   let alive = true
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -220,12 +241,12 @@ function serve(csrfToken: string) {
     if (!path.includes('/api/v2/')) return realFetch(input, init)
     calls.push(path)
     if (path === '/api/v2/questions') {
-      const reply = questionsReply()
+      const reply = await questionsReply()
       if (reply.status === 401) alive = false
       return reply
     }
     return alive
-      ? Response.json({ loggedIn: true, consent: 'current', csrfToken })
+      ? Response.json({ loggedIn: true, consent: 'current', csrfToken: session })
       : new Response(null, { status: 401 })
   }) as typeof fetch
   return () => {
@@ -253,9 +274,12 @@ export const WiredLoad = meta.story({
     await expect(new Set(calls)).toEqual(new Set(['/api/v2/me', '/api/v2/questions']))
     await userEvent.click(c.getByRole('button', { name: /이어 하던 대화 2개/ }))
     await expect(c.queryByRole('button', { name: /지금 지우기/ })).toBeNull()
+    const before = location.href
     await userEvent.click(cards(canvasElement)[0]!)
     await within(canvasElement.ownerDocument.body).findByText('이 화면은 준비하고 있어요.')
+    await expect(location.href).toBe(before)
     await expect(getRouter().push).not.toHaveBeenCalled()
+    await expect(getRouter().replace).not.toHaveBeenCalled()
   },
 })
 
@@ -288,5 +312,31 @@ export const WiredExpired = meta.story({
       expect(getRouter().replace).toHaveBeenCalledWith('/logged-out?state=expired'),
     )
     await expect(within(canvasElement).queryByRole('heading', { level: 1 })).toBeNull()
+  },
+})
+
+let answerB: (reply: Response) => void
+export const WiredSwitched = meta.story({
+  name: '[I6] 접속이 바뀌면 앞 학생의 질문 리스트가 남지 않는다 — 새 목록이 늦게 와도',
+  render: home,
+  beforeEach: () => {
+    questionsReply = () => Response.json(RESTING)
+    return serve('test-student-a')
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await c.findByText('12월 29일(화) 밤 12시')
+    // 다른 탭에서 B가 로그인한 뒤 이 탭으로 돌아온다
+    session = 'test-student-b'
+    questionsReply = () => new Promise((resolve) => (answerB = resolve))
+    calls.length = 0
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(calls).toContain('/api/v2/questions'))
+    await c.findByText('질문 리스트를 불러오고 있어요…')
+    await expect(c.queryByText('12월 29일(화) 밤 12시')).toBeNull()
+    await expect(c.queryByRole('tablist')).toBeNull()
+    answerB(Response.json(FIRST))
+    await c.findByRole('group', { name: /처음이라면/ })
+    await expect(c.queryByRole('button', { name: /이어서 하기/ })).toBeNull()
   },
 })

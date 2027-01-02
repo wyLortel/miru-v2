@@ -11,6 +11,7 @@ import {
 import Link from 'next/link'
 import { AlertDialog, Collapsible, Tabs } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Page } from '@/_components/app-shell'
 import { HandArrow, HandCheck, HandCircle, HandWave } from '@/_components/hand-marks'
@@ -239,7 +240,7 @@ function MoreResting({
               key={q.code}
               className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line py-2"
             >
-              <span className="min-w-0 flex-[1_1_100%] truncate font-semibold text-fg">
+              <span className="min-w-0 flex-[1_1_100%] font-semibold md:truncate text-fg">
                 {titleOf(q)}
               </span>
               {q.expires_at && (
@@ -280,8 +281,19 @@ function EraseDialog({
 }) {
   const row =
     'grid grid-cols-[minmax(6rem,34%)_1fr] gap-2.5 px-3 py-2.5 text-fs-14 leading-[1.55] max-xs:grid-cols-1 max-xs:gap-0.5'
+  const [open, setOpen] = useState(false)
+  // 창은 body에 그려져 로그인 가드가 화면을 가려도 밖에 남는다 → 가드가 가리는 때(탭을 떠남)에 함께 닫는다(공용 PC).
+  // flushSync: 브라우저가 화면을 저장하기 전에 닫히게(auth-gate와 같다)
+  useEffect(() => {
+    if (!open) return
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushSync(() => setOpen(false))
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [open])
   return (
-    <AlertDialog.Root>
+    <AlertDialog.Root open={open} onOpenChange={setOpen}>
       <AlertDialog.Trigger asChild>
         <Button
           variant="link"
@@ -352,12 +364,15 @@ function Questions({ data, onOpen }: { data: QuestionList; onOpen: (code: string
   const statusCount = countByStatus(data.questions, area)
   const groups = groupsOf(data.questions, area, status)
 
-  // 휴대폰에서 탭 줄은 가로로 넘친다 → 켜진 탭이 밖에 숨어 있지 않게
+  // 휴대폰에서 탭 줄은 가로로 넘친다 → 켜진 탭이 밖에 숨어 있을 때만, 보일 만큼만 민다
   const tabList = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const row = tabList.current
     const on = row?.querySelector<HTMLElement>('[aria-selected=true]')
-    if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2
+    if (!row || !on) return
+    const right = on.offsetLeft + on.offsetWidth
+    if (on.offsetLeft < row.scrollLeft) row.scrollLeft = on.offsetLeft
+    else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth
   }, [area])
 
   return (
