@@ -23,7 +23,7 @@
     "build": "pnpm build:client && pnpm build:backend",
     "prepare": "husky",
     "harness:check": "node scripts/harness/check.mjs",
-    "harness:test": "node scripts/harness/test/hooks.test.mjs && node scripts/harness/test/pr-risk.test.mjs && node scripts/harness/test/static.test.mjs && node scripts/harness/test/testids.test.mjs && node scripts/harness/test/migrations.test.mjs && node scripts/harness/test/ci-scope.test.mjs && node --test scripts/deploy/test/deploy.test.mjs",
+    "harness:test": "node scripts/harness/test/hooks.test.mjs && node scripts/harness/test/pr-risk.test.mjs && node scripts/harness/test/static.test.mjs && node scripts/harness/test/testids.test.mjs && node scripts/harness/test/migrations.test.mjs && node scripts/harness/test/ci-scope.test.mjs && node --test scripts/deploy/test/deploy.test.mjs && node scripts/harness/test/deploy-check.test.mjs",
     "harness:screen": "node scripts/harness/screen-check.mjs",
     "harness:pr-risk": "node scripts/harness/pr-risk.mjs"
   },
