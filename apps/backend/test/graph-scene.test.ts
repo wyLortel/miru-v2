@@ -8,7 +8,7 @@ import { editScene } from '../src/graph/scene.service'
 import app from '../src/index'
 import { dump, putCanary, rowsOf, scene, sceneDraft, sceneTalk } from './graph-rows'
 import { CANARY, createStudent, loginAs, writeHeaders, type Device } from './helpers'
-import { DB, answer, count, draft, enc, message, run, sentence, uuid } from './rows'
+import { DB, answer, count, draft, enc, message, run, sentence, talk, uuid } from './rows'
 import { CARE_WORD } from './turn-rows'
 
 const DAY = 86_400_000
@@ -389,19 +389,27 @@ describe('PATCH /api/v2/graph/scene', () => {
     expect(await dump(d.userId)).toBe(before)
   })
 
-  it('[AC-33.11] 같은 요청이 다시 오면 쓰지 않고 200, 그 뒤 더 바뀌었으면 409다', async () => {
+  it('[AC-33.11] 같은 요청이 다시 오면 409이고 먼저 저장된 글은 그대로다', async () => {
     const d = await newStudent()
     const id = await scene(d.userId, FULL)
     const body = { scene_id: id, version: 0, name: '새 이름', memo: '', height: null }
     await patch(d, body)
     const before = await dump(d.userId)
-    const again = await patch(d, body)
-    expect([again.status, await again.json()]).toEqual([200, { version: 1 }])
-    expect(await dump(d.userId)).toBe(before)
-    // 값 하나라도 다르면 재전송이 아니다
-    expect(await failure(await patch(d, { ...body, height: 1 }))).toEqual(STALE)
-    await patch(d, { scene_id: id, version: 1, line: '그 뒤의 한 줄' })
     expect(await failure(await patch(d, body))).toEqual(STALE)
+    expect(await dump(d.userId)).toBe(before)
+    expect(await viewOf(d, id)).toMatchObject({ name: '새 이름', memo: null, height: null })
+  })
+
+  it('[AC-33.11] 다른 창이 새 한 줄을 저장했으면 같은 높이만 보낸 옛 창은 새 판을 받지 못한다', async () => {
+    const d = await newStudent()
+    const id = await scene(d.userId, FULL)
+    await patch(d, { scene_id: id, version: 0, height: 5, line: '다른 창의 한 줄' })
+    // 여기서 200과 새 판을 주면, 옛 창의 다음 저장이 다른 창의 한 줄을 경고 없이 덮는다
+    const old = await patch(d, { scene_id: id, version: 0, height: 5 })
+    const text = await old.clone().text()
+    expect(await failure(old)).toEqual(STALE)
+    expect(text).not.toContain('version')
+    expect((await viewOf(d, id)).line).toBe('다른 창의 한 줄')
   })
 
   it('[AC-33.11] 두 창이 동시에 다른 이름을 저장하면 하나만 남고 하나는 409다', async () => {
@@ -425,8 +433,6 @@ describe('PATCH /api/v2/graph/scene', () => {
       expect(await edit(version, { [field]: text })).toEqual({ version: version + 1, help_line })
       expect((await viewOf(d, id))[field]).toBe(text)
     }
-    // 응답이 끊겨 다시 보내도 같은 답이다
-    expect(await edit(2, { line: `합성 ${CARE_WORD}` })).toEqual({ version: 3, help_line })
     expect(await edit(3, { name: '평범한 이름' })).toEqual({ version: 4 })
   })
 
@@ -529,7 +535,9 @@ describe('DELETE /api/v2/graph/scene', () => {
     const d = await newStudent()
     const kept = await fullScene(d.userId)
     const gone = await fullScene(d.userId)
-    await draft(d.userId, { question_code: 'job_hunting_axis', slot_key: 'episode' })
+    const question = { question_code: 'job_hunting_axis' }
+    const asked = await message(await talk(d.userId, question), d.userId)
+    const sent = await draft(d.userId, { ...question, slot_key: 'episode' })
     await sentence(await answer(d.userId), d.userId)
     await run(
       `INSERT INTO graph_reflections (id, user_id, kind, body_enc, created_at, updated_at)
@@ -541,7 +549,9 @@ describe('DELETE /api/v2/graph/scene', () => {
       Date.now(),
     )
     expect((await remove(d, { scene_id: gone.id })).status).toBe(200)
-    expect(await rowsOf(d.userId)).toEqual({ ...ONE, slot_drafts: 2 })
+    expect(await rowsOf(d.userId)).toEqual({ ...ONE, talks: 2, talk_messages: 2, slot_drafts: 2 })
+    expect(await count('talk_messages', 'id IN (?, ?)', asked, kept.m)).toBe(2)
+    expect(await count('slot_drafts', 'id = ?', sent)).toBe(1)
     expect(await count('graph_scenes', 'id = ?', kept.id)).toBe(1)
     expect(
       await count('slot_drafts', 'source_message_id = ? AND source_fragment_no = 0', kept.m),
@@ -549,6 +559,25 @@ describe('DELETE /api/v2/graph/scene', () => {
     for (const t of ['answers', 'answer_sentences', 'graph_reflections']) {
       expect(await count(t, 'user_id = ?', d.userId), t).toBe(1)
     }
+  })
+
+  it('[AC-33.15] 지운 장면의 말에서 온 문항 칸 글은 남고 출처와 조각 번호만 비워진다', async () => {
+    const d = await newStudent()
+    const gone = await fullScene(d.userId)
+    const sent = await draft(d.userId, {
+      question_code: 'job_hunting_axis',
+      source_message_id: gone.m,
+      source_fragment_no: 1,
+    })
+    const read = () =>
+      DB.prepare(
+        `SELECT body_enc, source_message_id, source_fragment_no FROM slot_drafts WHERE id = ?`,
+      )
+        .bind(sent)
+        .first()
+    const before = await read()
+    await remove(d, { scene_id: gone.id })
+    expect(await read()).toEqual({ ...before, source_message_id: null, source_fragment_no: null })
   })
 
   it('[AC-33.16] 이미 지운 장면은 404이고, 열쇠가 고장 나도 지울 수 있다', async () => {
@@ -591,7 +620,10 @@ it('[AC-33.18] 로그인하지 않으면 401, 위조 방지 값이 없는 쓰기
       env,
     )
   const { 'x-csrf-token': _, ...noCsrf } = writeHeaders(d)
-  expect((await send('GET', { 'X-Scene-Id': id })).status).toBe(401)
+  expect(await failure(await send('GET', { 'X-Scene-Id': id }))).toEqual({
+    status: 401,
+    code: 'UNAUTHORIZED',
+  })
   for (const method of ['PATCH', 'DELETE']) {
     expect(await failure(await send(method, writeHeaders()))).toEqual({
       status: 401,

@@ -8,14 +8,7 @@ import { careOf } from '../turnPolicy/prefilter'
 import { lastDay, scenePlace, type GraphEnv } from './graph.service'
 import type { PeriodCode } from './periods.v1'
 import { parsePoint, pointText, type Level } from './point'
-import {
-  deleteScene,
-  loadScene,
-  loadSceneRow,
-  updateScene,
-  type SceneChange,
-  type SceneRow,
-} from './scene.repo'
+import { deleteScene, loadScene, loadForEdit, updateScene, type SceneChange } from './scene.repo'
 import { SCENE_SLOTS, slotLabel } from './scene.v1'
 
 // withTexts: 학생이 [내 글 보이기]를 켰거나 그 장면을 열었을 때만(BR-810)
@@ -48,10 +41,14 @@ export async function getScene(
     talk_resting: talkLastAt === null ? null : { expires_on: lastDay(talkLastAt) },
   }
   if (!withTexts) return card
+  const open = (column: 'name_enc' | 'line_enc' | 'memo_enc') => {
+    const sealed = scene[column]
+    return sealed === null ? null : openText(ring, scenePlace(userId, sceneId, column), sealed)
+  }
   const [name, line, memo, bodies] = await Promise.all([
-    openField(ring, userId, sceneId, scene, 'name'),
-    openField(ring, userId, sceneId, scene, 'line'),
-    openField(ring, userId, sceneId, scene, 'memo'),
+    open('name_enc'),
+    open('line_enc'),
+    open('memo_enc'),
     Promise.all(
       drafts.map((d) =>
         openText(
@@ -85,49 +82,28 @@ export type SceneFields = Partial<Record<TextField, string>> & {
 }
 export type SceneEdit = { sceneId: string; version: number; fields: SceneFields }
 
-const openField = (ring: Keyring, userId: string, id: string, row: SceneRow, f: TextField) => {
-  const sealed = row[`${f}_enc`]
-  return sealed === null ? null : openText(ring, scenePlace(userId, id, `${f}_enc`), sealed)
-}
 // 빈 이름·메모는 지우기다(API-30). 그 밖의 글은 다듬지 않는다 — 학생이 쓴 그대로(D-007)
-const textOrNull = (text: string) => (/\S/.test(text) ? text : null)
-
-// 보낸 칸이 모두 지금 값과 같은가
-async function sameAs(ring: Keyring, userId: string, edit: SceneEdit, row: SceneRow) {
-  const { sceneId, fields } = edit
-  const point = parsePoint(
-    await openText(ring, scenePlace(userId, sceneId, 'point_enc'), row.point_enc),
-  )
-  if (fields.height !== undefined && fields.height !== point.height) return false
-  if (fields.period !== undefined && fields.period !== point.period) return false
-  for (const f of TEXT_FIELDS) {
-    const sent = fields[f]
-    if (sent === undefined) continue
-    if (textOrNull(sent) !== (await openField(ring, userId, sceneId, row, f))) return false
-  }
-  return true
-}
+const isBlank = (text: string) => !/\S/.test(text)
 
 async function sealChange(
   key: SealKey,
   ring: Keyring,
   userId: string,
   { sceneId, fields }: SceneEdit,
-  row: SceneRow,
+  point: string,
 ): Promise<SceneChange> {
   const change: SceneChange = {}
   const { name, memo, line, height, period } = fields
   const seal = <C extends 'line_enc' | 'name_enc' | 'memo_enc'>(column: C, text: string) =>
     sealText(key, scenePlace(userId, sceneId, column), text)
-  const [nameText, memoText] = [name, memo].map((t) => t && textOrNull(t))
-  if (name !== undefined) change.name_enc = nameText ? await seal('name_enc', nameText) : null
-  if (memo !== undefined) change.memo_enc = memoText ? await seal('memo_enc', memoText) : null
+  if (name !== undefined) change.name_enc = isBlank(name) ? null : await seal('name_enc', name)
+  if (memo !== undefined) change.memo_enc = isBlank(memo) ? null : await seal('memo_enc', memo)
   if (line !== undefined) change.line_enc = await seal('line_enc', line)
   if (height !== undefined || period !== undefined) {
     const place = scenePlace(userId, sceneId, 'point_enc')
     // 시기와 높이는 한 덩어리로 잠겨 있다 → 보내지 않은 쪽은 지금 값을 그대로 옮긴다(BR-320).
     // 그사이 바뀐 값을 덮지 않는 것은 UPDATE의 판 조건이 지킨다
-    const now = parsePoint(await openText(ring, place, row.point_enc))
+    const now = parsePoint(await openText(ring, place, point))
     change.point_enc = await sealText(
       key,
       place,
@@ -161,22 +137,16 @@ export async function editScene(
     ...(careOf(sentTexts, careWords) && { help_line: HELP_LINES.join('\n') }),
   }
 
-  let row = await loadSceneRow(env.DB, userId, sceneId)
+  const row = await loadForEdit(env.DB, userId, sceneId)
   if (!row) return { error: 'not_found' }
   const field = TEXT_FIELDS.find((f) => fields[f] !== undefined)
-  if (field && row.line_enc === null) return { error: 'line_required', field }
+  if (field && !row.has_line) return { error: 'line_required', field }
 
-  if (row.version === version) {
-    const change = await sealChange(key, ring, userId, edit, row)
-    if (await updateScene(env.DB, { userId, sceneId, version, now }, change)) return saved
-    // 읽은 뒤에 다른 요청이 먼저 고쳤거나 지웠다
-    row = await loadSceneRow(env.DB, userId, sceneId)
-    if (!row) return { error: 'not_found' }
-  }
-  // 응답을 못 받고 다시 보낸 같은 요청이면 성공이다. 바로 다음 판일 때만 그렇게 본다 —
-  // 더 지났는데 새 판을 알려 주면, 옛 화면이 그사이 고친 글을 덮어쓴다(큰일 2)
-  if (row.version === version + 1 && (await sameAs(ring, userId, edit, row))) return saved
-  return { error: 'stale' }
+  const change = await sealChange(key, ring, userId, edit, row.point_enc)
+  const done = await updateScene(env.DB, { userId, sceneId, version, now }, change)
+  // 보낸 값이 지금 값과 같아도 판이 다르면 새 판을 알려 주지 않는다. 같은 요청이 다시 온 것인지
+  // 다른 창이 고친 것인지 구별할 수 없고, 새 판을 받은 옛 화면은 그사이 고친 글을 덮어쓴다(큰일 2)
+  return done ? saved : { error: 'stale' }
 }
 
 // 열쇠를 쓰지 않는다 — 글이 안 풀리는 장면도 학생이 지울 수 있어야 한다

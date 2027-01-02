@@ -3,9 +3,14 @@ import { clearDeadFragments } from '../cleanup/cleanup.repo'
 import type { Sealed } from '../crypto/textCrypto'
 import { SCENE_QUESTION, SCENE_SLOTS, type SceneSlotKey } from './scene.v1'
 
-type TextColumn = 'line_enc' | 'name_enc' | 'memo_enc'
-export type SceneRow = { version: number; point_enc: string } & Record<TextColumn, string | null>
-type OpenRow = SceneRow & { has_line: 0 | 1 }
+type SceneRow = {
+  version: number
+  point_enc: string
+  has_line: 0 | 1
+  line_enc: string | null
+  name_enc: string | null
+  memo_enc: string | null
+}
 type DraftRow = { id: string; slot_key: SceneSlotKey; body_enc: string | null }
 
 const TALK_SLOTS = SCENE_SLOTS.map((k) => `'${k}'`).join(', ')
@@ -41,7 +46,7 @@ export async function loadScene(
            AND coalesce(last_student_message_at, created_at) >= ?3`,
       )
       .bind(sceneId, userId, cutoff),
-  ])) as [D1Result<OpenRow>, D1Result<DraftRow>, D1Result<{ last_at: number }>]
+  ])) as [D1Result<SceneRow>, D1Result<DraftRow>, D1Result<{ last_at: number }>]
   return {
     scene: scenes.results[0] ?? null,
     drafts: drafts.results,
@@ -49,14 +54,15 @@ export async function loadScene(
   }
 }
 
-export function loadSceneRow(db: D1Database, userId: string, sceneId: string) {
+// 고치기 전에 보는 것: 보내지 않은 시기·높이를 옮길 점과, 한 줄이 있는지만. 판은 UPDATE가 본다
+export function loadForEdit(db: D1Database, userId: string, sceneId: string) {
   return db
     .prepare(
-      `SELECT version, point_enc, line_enc, name_enc, memo_enc
+      `SELECT point_enc, line_enc IS NOT NULL AS has_line
        FROM graph_scenes WHERE id = ? AND user_id = ?`,
     )
     .bind(sceneId, userId)
-    .first<SceneRow>()
+    .first<Pick<SceneRow, 'point_enc' | 'has_line'>>()
 }
 
 // null은 지우기, 없는 칸은 그대로 두기
