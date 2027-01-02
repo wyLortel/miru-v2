@@ -11,6 +11,7 @@ export type TalkRow = {
   question_version: number
   pending_reply_to: string | null
   tip_shown: number
+  how_to_say_turns_left: number
   consecutive_questions: number
   progress_signal_sent: number
   wrapup_suggestions: number
@@ -59,7 +60,8 @@ export async function loadTalk(db: D1Database, userId: string, code: string, cut
     db
       .prepare(
         `SELECT t.id, t.kind, t.version, t.question_version, t.pending_reply_to, t.tip_shown,
-                t.consecutive_questions, t.progress_signal_sent, t.wrapup_suggestions,
+                t.how_to_say_turns_left, t.consecutive_questions, t.progress_signal_sent,
+                t.wrapup_suggestions,
                 coalesce(t.last_student_message_at, t.created_at) AS last_at
          FROM talks t WHERE ${ALIVE}`,
       )

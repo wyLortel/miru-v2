@@ -126,6 +126,7 @@ export type Reply = {
   body: Body
   consecutiveQuestions: number
   tipShown: number
+  howToSayTurnsLeft?: number // 말하는 방식 지시를 더 붙일 턴 수. 없으면 0
   progressSignalSent: number
   wrapupSuggestions: number
   askedSlot: SlotKey | null
@@ -163,7 +164,7 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
         `UPDATE talks
          SET pending_reply_to = NULL, version = version + 1, batch_token = ?3,
              consecutive_questions = ?4, tip_shown = ?5, progress_signal_sent = ?6,
-             wrapup_suggestions = ?7
+             wrapup_suggestions = ?7, how_to_say_turns_left = ?11
          WHERE id = ?1 AND user_id = ?2 AND pending_reply_to = ?8 AND ${IS_ALIVE} ?9
            AND (SELECT created_at FROM talk_messages WHERE talk_id = ?1 AND reply_to = ?8) IS ?10`,
       )
@@ -178,6 +179,7 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
         r.replyTo,
         r.cutoff,
         r.noticeAt,
+        r.howToSayTurnsLeft ?? 0,
       ),
     // 답 자리는 하나다(UK reply_to). 코드가 쓴 안내 줄만 비우고 학생 글은 건드리지 않는다(I2)
     db

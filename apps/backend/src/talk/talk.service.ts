@@ -6,15 +6,13 @@ import { sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
 import { openText, sealText } from '../crypto/textCrypto'
 import { composeNotice } from '../guard/compose'
+import { PROMPT_VERSION } from '../prompts/professor.v1'
 import { nextCounters } from '../turnPolicy/counters'
 import { careOf } from '../turnPolicy/prefilter'
 import type { SlotState, TurnKind } from '../turnPolicy/types'
 import { failedPath, lateOf, noticeBefore, retryableOf } from './notice'
 import { resumeLine } from './resumeLine'
 import { fillsSlot, insertTalk, loadTalk, type DraftRow } from './talk.repo'
-
-// 교수님 지침 파일이 아직 없다. 생기면(#140) 그 파일의 판 번호로 바꾼다(스펙 20 정한 것 5)
-export const PROMPT_VERSION = 1
 
 type TalkEnv = Pick<Env, 'DB' | 'TEXT_KEY_V1'>
 export type TalkStart = 'fresh' | 'resume'

@@ -9,6 +9,8 @@ export const SHORT_TEXT = 15 // 두 번 이어지면 선택지 허용
 export const ONE_WORD = 6 // 공백 없이 두 번 이어지면 선택지만(D-056)
 
 export const OPEN_QUESTIONS_BEFORE_CHOICES = 2 // 꺼내기에서 이만큼 물어도 빈손이면 선택지로
+export const OPEN_QUESTIONS_BEFORE_TAKE_TIME = 4 // 다음이 꺼내기 5번째 물음이면 쉬어도 된다고 말한다
+export const HOW_TO_SAY_TURNS = 2 // 말하는 방식 주의를 알린 뒤 과정을 묻는 턴 수(D-023)
 export const FILLED_TO_REFLECT = 2 // 행동 칸이 닫혔을 때 비추기로 가는 찬 칸 수(07 Q4)
 
 export const FIRST_WRAPUP_TURN = 12 // NC-03

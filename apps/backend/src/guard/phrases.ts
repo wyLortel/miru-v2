@@ -29,6 +29,8 @@ export const ANSWER_REQUEST =
   '남의 답은 면접에서 설명하기 어려워요. AI로 짠 코드도 직접 설명할 수 있어야 하는 것처럼요.'
 export const REASSURE = '평범한 일부터 살펴봐도 괜찮아요.'
 
+export const TAKE_TIME = '오늘 안 떠올라도 괜찮아요. 생각나면 이어서 해요.' // 01 3절 단계 A, 꺼내기 물음 5번째
+
 export const INVITE = '더 떠오르는 게 있으면 편하게 이어 적어 주세요.'
 export const SLOT_USED_UP = '이 이야기는 여기까지 해도 괜찮아요. [넘길게요]로 다음으로 가도 돼요.'
 

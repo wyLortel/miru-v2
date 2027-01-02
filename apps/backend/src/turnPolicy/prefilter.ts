@@ -27,3 +27,27 @@ export function careOf(texts: readonly string[], words: readonly CareWord[] = CA
     )
   })
 }
+
+// 예시 답을 달라는 말인가(01 3.5 "답 써 줘·예시 보여 줘"). 부탁하는 끝말까지 본다 —
+// "예시를 보여 줘서 이해했어요", "답을 써 봤어요"는 경험 이야기다
+const ASKS_ANSWER =
+  /(예시|모범답안|답)[가-힣]{0,6}(보여|써|적어|만들어|알려)(줘요?$|주세요|주시면|주실|줄래|줄수|달라)/
+export const asksForAnswer = (fragments: readonly string[]): boolean =>
+  fragments.some((text) => ASKS_ANSWER.test(squash(text)))
+
+// "내 경험은 별것 아니다"라고 스스로 걸러 내는 말(01 5절 벽 2 신호). 원본의 "그냥 ~만"은 뺐다:
+// "그냥 하고 싶지만" 같은 말이 걸린다
+const BELITTLES = [
+  '어필이 될까',
+  '별거 없',
+  '쓸 게 없',
+  '할 게 없',
+  '만든 게 없',
+  '포트폴리오가 없',
+  '깃허브에 올린 게 없',
+  '과제만 했',
+].map(squash)
+export const belittlesSelf = (text: string): boolean => {
+  const said = squash(text)
+  return BELITTLES.some((word) => said.includes(word))
+}

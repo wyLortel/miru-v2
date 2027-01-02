@@ -100,6 +100,7 @@ export function checkTurnOutput(check: TurnCheck): TurnVerdict {
           studentTexts,
           questionTitle: sent.question.title,
           lastAiText: check.lastAiText,
+          care: sent.care,
         })
   const rejected = !output ? 'shape' : gone ? 'gone' : fault(output)
   const passed = rejected === null ? output : null
@@ -115,9 +116,10 @@ export function checkTurnOutput(check: TurnCheck): TurnVerdict {
         lastKind: sent.lastKind,
       })
     : null
+  // care 턴을 care의 허용으로 정하면 한 단어 답이 두 번 이어진 턴에서만 종류가 달라져 DB에서 구별된다(AC-22.15)
   const settled = settleTurn({
     aiKind: ai?.kind ?? null,
-    allowed: sent.allowed,
+    allowed: sent.settleAllowed,
     lastKind: sent.lastKind,
     recapsSent: check.recapsSent,
     hasQuote: lastText !== undefined,

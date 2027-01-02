@@ -16,6 +16,7 @@ import {
   REASSURE,
   recapOf,
   STOPPED,
+  TAKE_TIME,
   THANKS,
 } from './phrases'
 import { preparedChoice, preparedQuestion, slotsToAsk, type PreparedFrom } from './prepared'
@@ -37,9 +38,10 @@ export interface ComposeInput extends PreparedFrom {
   helpNeeded: boolean // 이 응답이 답하는 학생 말에 위험한 낱말이 있다
   answerRequest: boolean // 예시 답을 달라고 했다
   reassure: boolean // "별거 없어요" 같은 말을 했고 아직 안심 문장을 안 썼다
+  takeTime?: boolean // 꺼내기 물음이 다섯 번째인데 아직 담긴 것이 없고, 이 문장을 안 썼다
 }
 
-type FixedUse = 'caution' | 'answer_request' | 'reassure'
+type FixedUse = 'caution' | 'answer_request' | 'reassure' | 'take_time'
 
 export interface ScreenReply {
   kind: TurnKind // talk_messages.turn_kind
@@ -105,7 +107,8 @@ function pickFixed(input: ComposeInput, verdict: TurnVerdict): [FixedUse, string
     return ['caution', caution.line]
   }
   if (input.answerRequest) return ['answer_request', ANSWER_REQUEST]
-  return input.reassure ? ['reassure', REASSURE] : null
+  if (input.reassure) return ['reassure', REASSURE]
+  return input.takeTime ? ['take_time', TAKE_TIME] : null
 }
 
 const fits = (lines: readonly string[]) => {

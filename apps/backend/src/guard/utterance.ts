@@ -13,6 +13,7 @@ export const FAULTS = [
   'N12',
   'N13',
   'N14',
+  'N17',
   'N23',
   'N25',
 ] as const
@@ -50,6 +51,9 @@ const LABEL =
 const TOPICS = ['동아리', '부활동', '알바', '아르바이트', '포트폴리오', 'github', '깃허브', '앱'] // N6
 const NUMBERS = ['몇%', '몇퍼센트', '몇배', '숫자로', '수치'] // N25
 
+// care 턴에서만 본다. 도움 안내는 코드의 두 줄뿐이다 — AI가 상담 전화를 지어 내면 두 번 나가고 번호가 틀릴 수 있다
+const HELP_WORDS = ['상담', '전화'] // N17(04_AI설계/03 5절 care)
+
 const QUOTED = /‘([^’]+)’|“([^”]+)”|'([^']+)'|"([^"]+)"|「([^」]+)」|『([^』]+)』/g
 const ASK_WORD = '(왜|뭐|뭘|무엇|무슨|어떻|어떤|어땠|언제|어디|누가|누구)'
 // 물음표 하나에 물음 둘: "어땠고, 왜 그렇게 했어요?" 쉼표가 없으면 지난 일의 "-었고"만 본다 —
@@ -68,6 +72,7 @@ export interface Heard {
   studentTexts: readonly string[] // 이번에 AI에게 보낸 학생 글만. 뺀 글을 되비추면 걸려야 한다
   questionTitle: string
   lastAiText: string | null // 바로 앞 교수님 말
+  care?: boolean
 }
 
 export function findFault(ack: string, question: string, heard: Heard): Fault | null {
@@ -101,6 +106,7 @@ export function findFault(ack: string, question: string, heard: Heard): Fault | 
   const known = [...heard.studentTexts, heard.questionTitle]
   const unsaid = (words: readonly string[], form: (text: string) => string) =>
     words.some((w) => form(ownWords).includes(w) && !known.some((text) => form(text).includes(w)))
+  if (heard.care && unsaid(HELP_WORDS, squash)) return 'N17'
   if (unsaid(TOPICS, plain)) return 'N6'
   if (unsaid(NUMBERS, squash)) return 'N25'
   return question.includes(ASKS_WHY) && heard.lastAiText?.includes(ASKS_WHY) ? 'N9' : null
