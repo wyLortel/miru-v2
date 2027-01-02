@@ -37,12 +37,6 @@ export function TalkScreen() {
   return code ? <Talking code={code} /> : null
 }
 
-// 정리 확인(SC-07)이 생기면 여기서 이동한다
-const wrapup = () =>
-  toast('정리 확인 화면은 준비하고 있어요. 칸에 담긴 말은 그대로 있어요.', {
-    position: 'top-center',
-  })
-
 const say = (text: string) => toast(text, { position: 'top-center' })
 
 const KEPT = '쓴 글은 입력창에 그대로 있어요.'
@@ -82,6 +76,7 @@ const MAX_POLLS = 6
 
 function Talking({ code }: { code: string }) {
   const client = useQueryClient()
+  const router = useRouter()
   const { me, recheck } = useAuth()
   const { csrfToken } = me
   const privateKey = usePrivateKey()
@@ -293,7 +288,7 @@ function Talking({ code }: { code: string }) {
       text={text}
       onText={(next) => keptInput.set(inputKey, { text: next })}
       onSend={() => void send()}
-      onWrapup={wrapup}
+      onWrapup={() => router.push('/wrapup')}
       onMove={(move, to) => void edit({ move, to })}
       onDrop={(remove) => void edit({ remove })}
     />

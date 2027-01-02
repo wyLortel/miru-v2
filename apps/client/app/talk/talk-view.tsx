@@ -174,12 +174,28 @@ export function TalkView({
 }
 
 // 머리(뒤로·단계·문항 제목)와 틀. 휴대폰에서는 화면 높이에 딱 맞춰 대화만 구른다
-function TalkFrame({ head, children }: { head: Head | null; children: ReactNode }) {
+// SC-07(정리 확인)도 같은 머리를 쓴다
+export function TalkFrame({
+  head,
+  step = 1,
+  className,
+  children,
+}: {
+  head: Head | null
+  step?: 1 | 2
+  className?: string
+  children: ReactNode
+}) {
   const q = head?.question
   // 휴대폰에서 글을 쓰는 동안(키보드가 열림) 머리를 접는다(시안 body.kb-open)
   const fold = 'max-md:group-has-[textarea:focus]/talk:hidden'
   return (
-    <Page className="group/talk max-w-227 max-md:flex max-md:h-[calc(100dvh-var(--hd-h-m)-var(--bw))] max-md:flex-col max-md:px-0 max-md:pt-2 max-md:pb-0">
+    <Page
+      className={cn(
+        'group/talk max-w-227 max-md:flex max-md:h-[calc(100dvh-var(--hd-h-m)-var(--bw))] max-md:flex-col max-md:px-0 max-md:pt-2 max-md:pb-0',
+        className,
+      )}
+    >
       <div
         className={cn(
           'mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4 max-md:mb-0.5 max-md:grid-cols-[auto_1fr] max-md:gap-2 max-md:px-3',
@@ -194,7 +210,7 @@ function TalkFrame({ head, children }: { head: Head | null; children: ReactNode 
           질문 리스트
         </Link>
         <div className="max-md:justify-self-end">
-          <Steps current={1} />
+          <Steps current={step} />
         </div>
       </div>
       <div className={cn('mb-5 max-md:mb-2 max-md:px-4', fold)}>
@@ -208,7 +224,7 @@ function TalkFrame({ head, children }: { head: Head | null; children: ReactNode 
           </p>
         )}
         <h1 className="text-fs-28 leading-(--lh-tight) font-bold tracking-tight max-md:text-fs-18">
-          {q?.title ?? '교수님과 이야기하기'}
+          {q?.title ?? (step === 1 ? '교수님과 이야기하기' : '정리 확인')}
         </h1>
         <HandStroke className="mt-2 max-md:mt-1.5 max-md:w-13" />
       </div>

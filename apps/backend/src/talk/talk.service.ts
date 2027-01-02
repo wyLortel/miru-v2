@@ -17,7 +17,8 @@ import { fillsSlot, insertTalk, loadTalk, type DraftRow } from './talk.repo'
 export const PROMPT_VERSION = 1
 
 type TalkEnv = Pick<Env, 'DB' | 'TEXT_KEY_V1'>
-export type TalkStart = 'fresh' | 'resume'
+// wrapup_only: 대화가 지워진 문항을 정리만 하려고 연다(스펙 43). 저장은 대화가 있어야 한다
+export type TalkStart = 'fresh' | 'resume' | 'wrapup_only'
 
 export type TalkView = {
   kind: 'explore' | 'probe'
@@ -191,12 +192,15 @@ export async function openTalk(
 
   const resting = await getTalk(env, userId, q.code, now, cat)
   if (resting) return found(resting, false)
-  if (!canStartNew(q)) return { error: 'retired_question' }
+  // 은퇴 문항도 정리는 된다 — 막으면 남은 글을 답변으로 남길 길이 없다(AC-43.4)
+  if (!canStartNew(q) && start !== 'wrapup_only') return { error: 'retired_question' }
 
   // 잠글 열쇠를 먼저 확인한다 — 못 잠그면 끝난 대화를 지우는 일까지 시작하지 않는다(BR-517)
   const key = await sealKeyFor(env, env.DB)
   const cutoff = cutoffFor(now)
   const { drafts: draftRows } = await loadTalk(env.DB, userId, q.code, cutoff)
+  // 정리할 글이 없으면 빈 대화를 만들지 않는다(저장이 끝난 문항을 다시 연 경우)
+  if (start === 'wrapup_only' && draftRows.length === 0) return { error: 'not_found' }
   // 쓰기 전에 푼다 — 안 풀리는 초안이 있으면 "잠시 열 수 없어요"인데 DB만 바뀌는 일이 없게(AC-20.13)
   const drafts = await openDrafts(await loadKeyring(env), userId, draftRows)
   const first = firstMessages(q, start, drafts)
