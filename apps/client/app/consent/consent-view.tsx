@@ -3,11 +3,13 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { AI_TRANSFER, CHANGED_LINES } from '@/lib/ai-transfer'
 import type { ConsentForm } from '@/lib/consent'
 import { ACCOUNT_DELETE_HREF, ACCOUNT_HREF } from '@/lib/nav'
 
 // SC-03 가입 동의 그리기 부품 — docs/spec/06-consent-screen.md, 시안 docs/design/app/sc03.html.
-// 약속 화면이라 손그림 없음(키트 4-1, AC-1.6). 동의서 본문 문구는 시안 그대로(AC-1.5) —
+// 약속 화면이라 손그림 없음(키트 4-1, AC-1.6). 동의서 본문 문구는 시안 그대로, 스펙 06 "정한 것" 9의 세 줄만 다르다(AC-1.5).
+// AI로 가는 글은 lib/ai-transfer.ts 한 곳에서 온다(처리방침과 같은 글, AC-1.8).
 // 본문을 바꾸면 lib/consent.ts와 서버의 CONSENT_VERSION을 함께 올린다(모두 다시 동의, D-074-6).
 
 export const WITHDRAW_HREF = ACCOUNT_DELETE_HREF // SC-14(#116). 스펙 06 "정한 것" 2
@@ -16,11 +18,22 @@ function H2({ children }: { children: ReactNode }) {
   return <h2 className="mt-6 mb-2 text-fs-16 font-bold text-fg">{children}</h2>
 }
 
-function List({ items }: { items: readonly string[] }) {
+// markChanged: 새 판 모양에서만 앞 판과 달라진 줄에 글자로 "바뀜"을 붙인다(AC-1.7, 색만으로 알리지 않는다)
+function List({ items, markChanged = false }: { items: readonly string[]; markChanged?: boolean }) {
   return (
     <ul className="m-0 list-disc pl-4.5 text-fs-14 leading-[1.7] text-fg-2">
       {items.map((t) => (
-        <li key={t}>{t}</li>
+        <li key={t}>
+          {/* 줄 앞에 둔다: 뒤에 붙이면 "내 답변 바뀜"으로 읽히고, 좁은 화면에서 표시만 다음 줄로 떨어진다 */}
+          {markChanged && CHANGED_LINES.includes(t) && (
+            <>
+              <span className="inline-block rounded-full border border-primary-100 bg-info-bg px-1.5 text-fs-12 leading-normal font-semibold text-primary-800">
+                바뀜
+              </span>{' '}
+            </>
+          )}
+          {t}
+        </li>
       ))}
     </ul>
   )
@@ -54,26 +67,12 @@ function RouteBox({
   )
 }
 
-const SENT = [
-  '이 문항의 최근 대화 20마디',
-  '네 칸에 담긴 말, 어느 칸이 비었는지',
-  '정리할 때는 칸에 담긴 말(교수님 관찰용)',
-  '면접 연습 때는 고른 문장과 이 문항의 내 답변',
-  '그래프 대화 때는 그 장면의 칸과 최근 대화',
-] as const
-
-const NOT_SENT = [
-  '이름·이메일·계정 정보',
-  '다른 문항의 글, 뺀 문장, 넘긴 이야기',
-  '고치기 전 문장, 교수님이 했던 물음의 글',
-] as const
-
 // D-055-2(도움 안내 미리 알림)·D-074(철회 = 탈퇴)
 const KNOW = [
-  'AI 회사에 저장하지 말라고 요청해요. 그래도 남용 감시 기록에 최대 30일 남을 수 있어요.',
+  AI_TRANSFER.retention,
   '본문에 직접 쓴 이름은 다 찾아 빼지 못해요.',
   '힘든 이야기가 나오면 도움받을 곳을 알려 드려요.',
-  '그만 쓰고 싶으면 내 계정에서 탈퇴하면 돼요. 내 글이 모두 지워져요. 이미 AI로 보낸 글은 되돌릴 수 없어요.',
+  AI_TRANSFER.withdrawal,
   '보내는 곳이나 보내는 것이 바뀌면 다음에 들어올 때 다시 물어봐요.',
 ] as const
 
@@ -127,8 +126,7 @@ export function ConsentView({
         </h1>
         {/* D-055-5: AI임을 화면에서 한 번 밝힌다 */}
         <p className="mt-1.5 text-fg-3">
-          MIRU의 교수님(AI)이 내 말에 맞춰 하나씩 물어봐요. 그래서 MIRU를 쓰려면 AI 이용에 동의해야
-          해요.
+          {AI_TRANSFER.purpose} 그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.
         </p>
 
         <H2>글이 지나가는 곳</H2>
@@ -146,18 +144,19 @@ export function ConsentView({
             icon={<Cloud aria-hidden="true" className="size-4" />}
             title="교수님(AI)이 있는 곳"
           >
-            AI 회사(OpenAI, 미국). 아래 &quot;보내는 것&quot;만 보내요.
+            {`AI 회사(${AI_TRANSFER.receiver}, ${AI_TRANSFER.country})`}. 아래 &quot;보내는
+            것&quot;만 보내요.
           </RouteBox>
         </div>
 
         <div className="mt-1 grid grid-cols-2 gap-3 max-md:grid-cols-1">
           <div>
             <H2>보내는 것</H2>
-            <List items={SENT} />
+            <List items={AI_TRANSFER.sent} markChanged={renew} />
           </div>
           <div>
             <H2>보내지 않는 것</H2>
-            <List items={NOT_SENT} />
+            <List items={AI_TRANSFER.notSent} markChanged={renew} />
           </div>
         </div>
         <p className="mt-2 text-fs-14 text-fg-3">
@@ -174,7 +173,7 @@ export function ConsentView({
         </p>
 
         <H2>알아 둘 것</H2>
-        <List items={KNOW} />
+        <List items={KNOW} markChanged={renew} />
 
         {error && (
           <div
