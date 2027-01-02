@@ -52,9 +52,10 @@ export async function reserveAiCall(
   if (student.meta.changes === 1) return null
   if (total.meta.changes === 1) return 'student_day'
   // 전체에서 막힘: 이미 정해진 뒤에 안내용으로만 읽는다(통과 판정에는 쓰지 않는다)
-  const today = await db
-    .prepare('SELECT count FROM ai_usage_total WHERE day_kst = ?')
-    .bind(day)
-    .first<number>('count')
-  return (today ?? 0) >= LIMITS.totalDay ? 'total_day' : 'total_month'
+  // 둘 다 닿았으면 월 한도다 — 내일 오라고 하면 내일도 막힌다
+  const used = await db
+    .prepare('SELECT SUM(count) AS n FROM ai_usage_total WHERE day_kst BETWEEN ? AND ?')
+    .bind(`${month}-01`, `${month}-31`)
+    .first<number>('n')
+  return (used ?? 0) >= LIMITS.totalMonth ? 'total_month' : 'total_day'
 }

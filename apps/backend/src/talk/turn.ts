@@ -5,7 +5,7 @@ import { aliveSources } from '../aiGateway/sources'
 import { catalog, type Catalog } from '../catalog/catalog'
 import { CAUTIONS_V1 } from '../catalog/cautions.v1'
 import type { Question, SlotKey } from '../catalog/types'
-import { cutoffFor } from '../cleanup/expiry'
+import { cutoffFor, expiresAt } from '../cleanup/expiry'
 import { ConsentNeededError, consentState } from '../consent/consent'
 import { KeyError, sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
@@ -288,7 +288,8 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
 
     const ai = await askAi({ kind: 'turn', instructions: INSTRUCTIONS, ...sent })
     if (!ai.ok && ai.reason === 'limit') {
-      return notice({ path: 'limit', until: openAgainDay(ai.limit, now) })
+      const keptTo = dayKst(expiresAt(mine.typedNow ? now : talk.last_at) - 1)
+      return notice({ path: 'limit', until: openAgainDay(ai.limit, now), keptTo })
     }
     if (!ai.ok && ai.reason !== 'shape') {
       const path = STOPS.has(ai.reason) ? 'stopped' : failedPath(mine.noticeText)
@@ -384,6 +385,7 @@ type Mine = {
   no: number // 대화 안 순서
   text: string
   help: HelpButton | null
+  typedNow: boolean // 방금 직접 입력한 말이면 7일을 지금부터 센다(BR-509)
   noticeText: string | null // 바로 앞의 안내 줄. 이번에도 실패하면 연달아 두 번째다
   noticeAt: number | null // 답 자리에 안내 줄이 있으면(다시 보내기) 이 시도를 시작한 때
 }
@@ -486,6 +488,7 @@ export async function sendTurn(
     no: (before.messages.at(-1)?.position ?? -1) + 1,
     text: req.text ?? '',
     help: req.help ?? null,
+    typedNow: req.text !== undefined,
     noticeText: lastAi && isNotice(lastAi) ? texts.get(lastAi.id)! : null,
     noticeAt: null,
   }
@@ -525,15 +528,20 @@ async function retryTurn(
   try {
     let state = found
     let seen = seenVersion
+    const key = await sealKeyFor(env, env.DB)
     // 다시 열기(GET)가 붙여 보여 준 안내에서 눌렀다 → 그 안내를 먼저 저장한다(version +1)
-    const pending = state.messages.find((m) => m.id === state.talk.pending_reply_to)
-    if (pending?.client_send_id === clientSendId && seen === state.talk.version) {
-      if (await work.releaseLate(state)) {
-        const released = await work.load()
-        if (!released) return { error: 'not_found' }
-        state = released
-        seen += 1
+    const late = lateOf(state.talk, state.messages, now)
+    if (late?.mine.client_send_id === clientSendId && seen === state.talk.version) {
+      // 저장하면 version이 오른다. 그 뒤에 막히면 학생이 같은 요청을 다시 보내도 지난 시도로 보인다 → 먼저 확인
+      await work.openAll(state)
+      if (consentState(await consentVersionOf(env.DB, userId)) !== 'current') {
+        throw new ConsentNeededError()
       }
+      await work.releaseLate(state)
+      const released = await work.load()
+      if (!released) return { error: 'not_found' }
+      state = released
+      seen += 1
     }
 
     const row = retryableOf(state.messages)
@@ -543,7 +551,6 @@ async function retryTurn(
       return await work.whyNoRetry(clientSendId)
     }
 
-    const key = await sealKeyFor(env, env.DB)
     const texts = await work.openAll(state)
     const { cutoff } = work
     const ask = { id: row.id, talkId: state.talk.id, userId, seenVersion: seen, now, cutoff }
@@ -556,6 +563,7 @@ async function retryTurn(
       no: row.position,
       text: texts.get(row.id)!,
       help: row.stuck_button,
+      typedNow: false,
       noticeText: texts.get(seat.id)!,
       noticeAt: now,
     }

@@ -27,7 +27,7 @@ export type Say =
   | { path: 'prepared' } // 넘기기 뒤 준비된 물음
   | { path: 'delay' } // 늦음 안내
   | { path: 'stopped' } // 멈춤 안내
-  | { path: 'limit'; until: string } // 한도 안내. until은 풀리는 날 'YYYY-MM-DD'
+  | { path: 'limit'; until: string; keptTo: string } // 한도 안내. 풀리는 날과 말이 남는 날 'YYYY-MM-DD'
 
 export type Notice = Extract<Say, { path: 'delay' | 'stopped' | 'limit' }>
 
@@ -173,7 +173,7 @@ function assemble(input: ComposeInput): Draft {
   // 늦음·멈춤·한도는 교수님 말이 아니라 안내다. DB에서는 모두 답 자리를 채우는 delay 한 줄이다(D-075)
   if (say.path === 'delay') return only('delay', DELAY)
   if (say.path === 'stopped') return only('delay', STOPPED)
-  if (say.path === 'limit') return only('delay', limitedUntil(say.until))
+  if (say.path === 'limit') return only('delay', limitedUntil(say.until, say.keptTo))
   if (input.care || input.helpNeeded) return calmReply(input)
   return plainReply(input)
 }

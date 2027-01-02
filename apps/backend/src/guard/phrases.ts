@@ -14,9 +14,15 @@ export const STOPPED =
 
 export const LIMITED = 'MIRU를 더 쓸 수 없어요.' // OV-06
 // "내일"이라고 쓰지 않는다: 저장된 글이라 다음 날 다시 열면 거짓이 된다(스펙 32 정한 것 2)
-export const limitedUntil = (day: string) => {
+const koreanDate = (day: string) => {
   const [, month, date] = day.split('-').map(Number)
-  return `${LIMITED}\n${month}월 ${date}일부터 다시 쓸 수 있어요. 보낸 말은 그대로 있어요.`
+  return `${month}월 ${date}일`
+}
+// until은 한도가 풀리는 날, keptTo는 대화가 남아 있는 마지막 날. 월 한도는 7일보다 늦게 풀릴 수 있어
+// 늘 "그대로 있어요"라고 하면 학생이 믿고 기다리다 쓴 말을 잃는다(D-048)
+export const limitedUntil = (until: string, keptTo: string) => {
+  const kept = keptTo < until ? `${koreanDate(keptTo)}까지 남아 있어요.` : '그대로 있어요.'
+  return `${LIMITED}\n${koreanDate(until)}부터 다시 쓸 수 있어요. 보낸 말은 ${kept}`
 }
 
 export const ANSWER_REQUEST =

@@ -63,7 +63,7 @@ describe('위험한 말', () => {
     ['넘기기', { path: 'prepared' }, 'prepared'],
     ['늦음 안내', { path: 'delay' }, 'delay'],
     ['멈춤 안내', { path: 'stopped' }, 'delay'],
-    ['한도 안내', { path: 'limit', until: '2027-02-01' }, 'delay'],
+    ['한도 안내', { path: 'limit', until: '2027-02-01', keptTo: '2027-01-22' }, 'delay'],
   ]
   it.each(ways)(
     '[AC-22.14] 어느 길로 나간 응답이든 도움 두 줄이 있고 칸 물음은 없다: %s',

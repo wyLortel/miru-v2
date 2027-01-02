@@ -6,10 +6,11 @@ import { callAI } from '../src/aiGateway/gateway'
 import { catalog } from '../src/catalog/catalog'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { makeCanary } from '../src/crypto/canary'
+import { composeNotice } from '../src/guard/compose'
 import { DELAY, HELP_LINES, STOPPED } from '../src/guard/phrases'
 import app from '../src/index'
 import { openAgainDay } from '../src/limits/reopen'
-import { LIMITS } from '../src/limits/usage'
+import { LIMITS, reserveAiCall } from '../src/limits/usage'
 import { dayKst } from '../src/shared/clock'
 import { finishTurn, startRetry, type Reply } from '../src/talk/turn.repo'
 import { CARE_WORDS } from '../src/turnPolicy/careWords'
@@ -264,6 +265,59 @@ describe('안내 고르기', () => {
     }
   })
 
+  it('[AC-32.3] 한도가 대화가 끝난 뒤에 풀리면 말이 그대로 있다고 하지 않고 남는 날을 알린다', () => {
+    const shown = (until: string, keptTo: string) =>
+      composeNotice({ path: 'limit', until, keptTo }, Q1, false).body.split('\n')[1]
+    expect(shown('2027-02-01', '2027-01-22')).toBe(
+      '2월 1일부터 다시 쓸 수 있어요. 보낸 말은 1월 22일까지 남아 있어요.',
+    )
+    // 풀리는 날까지 남아 있으면 그날 이어 할 수 있다
+    for (const keptTo of ['2027-02-01', '2027-02-03']) {
+      expect(shown('2027-02-01', keptTo)).toBe(
+        '2월 1일부터 다시 쓸 수 있어요. 보낸 말은 그대로 있어요.',
+      )
+    }
+  })
+
+  it('[AC-32.3] 남는 날은 마지막으로 직접 입력한 말부터 세고 도움 버튼·다시 보내기는 늘리지 않는다', async () => {
+    const now = Date.now()
+    const d = await talker()
+    const old = now - 7 * 86_400_000 // 오늘 밤 12시에 끝나는 대화
+    await run(
+      'UPDATE talks SET created_at = ?, last_student_message_at = ? WHERE user_id = ?',
+      old,
+      old,
+      d.userId,
+    )
+    await run(
+      'INSERT INTO ai_usage (user_id, day_kst, count) VALUES (?, ?, ?)',
+      d.userId,
+      dayKst(now),
+      LIMITS.studentDay,
+    )
+    const [, m, date] = dayKst(now).split('-').map(Number)
+    const kept = `보낸 말은 ${m}월 ${date}일까지 남아 있어요.`
+    const id = uuid()
+    const help = { client_send_id: id, talk_version: 0, help: 'cant_remember' }
+    const first = await turnOf(post(d, `${PATH}/turns`, help, REAL))
+    expect(first.reply!.text).toContain(kept)
+    const again = await turnOf(retry(d, id, first.talk.version))
+    expect(again.reply!.text).toContain(kept)
+    const typed = await turnOf(send(d, uuid(), again.talk.version))
+    expect(typed.reply!.text).toContain('보낸 말은 그대로 있어요.')
+  })
+
+  it('[AC-32.3] 하루 전체와 월 한도에 함께 닿으면 다음 달 1일을 알린다', async () => {
+    const d = await talker()
+    const now = Date.parse('2027-01-15T12:00:00+09:00')
+    await run(
+      `INSERT INTO ai_usage_total (day_kst, count) VALUES ('2027-01-14', ?), ('2027-01-15', ?)`,
+      LIMITS.totalMonth - LIMITS.totalDay,
+      LIMITS.totalDay,
+    )
+    expect(await reserveAiCall(DB, d.userId, now)).toBe('total_month')
+  })
+
   it('[AC-32.4] 위험한 낱말이 든 말이면 멈춤·한도 안내와 다시 보낸 답에도 도움 두 줄이 붙는다', async () => {
     const heavy = '가짜낱말 생각이 나요.'
     const { d, id, turn } = await delayed(heavy)
@@ -461,6 +515,47 @@ describe('다시 보내기', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('[AC-32.11] 다시 열기에서 누른 다시 보내기도 동의·열쇠·지난 글이 막으면 아무 줄도 바꾸지 않는다', async () => {
+    const d = await talker()
+    const id = uuid()
+    const ai = slowOnce(aiReply)
+    const first = send(d, id, 0)
+    await ai.called
+    await tenSecondsLater(d)
+    fetchMock.mockClear()
+    const blocked = async (code: [number, string], e = REAL) => {
+      const before = [await snapshot(d), await fails()]
+      expect(await errorOf(await retry(d, id, 1, e))).toEqual(code)
+      expect([await snapshot(d), await fails()]).toEqual(before)
+    }
+    await blocked([503, 'TEXT_UNAVAILABLE'], {
+      ...REAL,
+      TEXT_KEY_V1: btoa('best'.repeat(8)),
+    } as Env)
+    const body = await DB.prepare(
+      'SELECT body_enc FROM talk_messages WHERE user_id = ? AND position = 0',
+    )
+      .bind(d.userId)
+      .first<string>('body_enc')
+    const setFirst = (text: string) =>
+      run(
+        'UPDATE talk_messages SET body_enc = ? WHERE user_id = ? AND position = 0',
+        text,
+        d.userId,
+      )
+    await setFirst(enc(4))
+    await blocked([503, 'TEXT_UNAVAILABLE'])
+    await setFirst(body!)
+    await run(`UPDATE users SET ai_consent_version = '2020-01-01' WHERE id = ?`, d.userId)
+    await blocked([403, 'CONSENT_NEEDED'])
+    expect(fetchMock).not.toHaveBeenCalled()
+    // 동의한 뒤 같은 요청을 그대로 다시 보내면 AI를 부른다
+    await run('UPDATE users SET ai_consent_version = ? WHERE id = ?', CONSENT_VERSION, d.userId)
+    expect((await turnOf(retry(d, id, 1))).ai_status).toBe('ok')
+    ai.release()
+    await first
+  })
+
   it('[I7] 동의서 판이 옛것이면 다시 보내기도 403이고 밖으로 나가지 않는다', async () => {
     const { d, id, version } = await delayed()
     await run(`UPDATE users SET ai_consent_version = '2020-01-01' WHERE id = ?`, d.userId)
@@ -623,9 +718,24 @@ describe('다시 열기', () => {
   })
 })
 
+describe('다시 보낸 답을 기다리는 동안', () => {
+  it('[AC-32.14] 다시 열어 누르면 202로 기다렸다가 그 답을 받고 AI는 한 번이다', async () => {
+    const { d, id, version } = await delayed()
+    const ai = slowOnce(aiReply)
+    const first = retry(d, id, version)
+    await ai.called
+    const view = await getTalk(d)
+    expect(view).toMatchObject({ retry_available: true, retry_send_id: id })
+    expect((await retry(d, id, view.version)).status).toBe(202)
+    ai.release()
+    const done = await turnOf(first)
+    expect(await turnOf(retry(d, id, view.version))).toEqual(done)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('시험용 실패', () => {
-  const ask = async (over: Record<string, string>) => {
-    const d = await talker()
+  const ask = async (d: Device, over: Record<string, string>) => {
     const e = { ...env, AI_MODE: 'mock', ...over } as never
     return callAI(
       { env: e, userId: d.userId, now: Date.now() },
@@ -633,17 +743,20 @@ describe('시험용 실패', () => {
     )
   }
   it('[AC-32.15] 개발·시험의 mock에서만 정한 이유로 실패하고 밖으로 나가지 않는다', async () => {
+    const d = await talker()
     for (const reason of ['timeout', 'error', 'auth_error', 'provider_down', 'shape']) {
-      expect(await ask({ AI_MOCK_FAIL: reason })).toEqual({ ok: false, reason })
-      expect(await ask({ AI_MOCK_FAIL: reason, APP_ENV: 'development' })).toMatchObject({ reason })
+      expect(await ask(d, { AI_MOCK_FAIL: reason })).toEqual({ ok: false, reason })
+      expect(await ask(d, { AI_MOCK_FAIL: reason, APP_ENV: 'development' })).toMatchObject({
+        reason,
+      })
       for (const APP_ENV of ['production', 'staging', '']) {
-        expect(await ask({ AI_MOCK_FAIL: reason, APP_ENV })).toMatchObject({ ok: true })
+        expect(await ask(d, { AI_MOCK_FAIL: reason, APP_ENV })).toMatchObject({ ok: true })
       }
     }
-    expect(await ask({ AI_MOCK_FAIL: '아무 말' })).toMatchObject({ ok: true })
+    expect(await ask(d, { AI_MOCK_FAIL: '아무 말' })).toMatchObject({ ok: true })
     expect(fetchMock).not.toHaveBeenCalled()
     const real = { AI_MODE: 'openai', OPENAI_API_KEY: 'test'.repeat(8), AI_MOCK_FAIL: 'timeout' }
-    await ask(real)
+    await ask(d, real)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

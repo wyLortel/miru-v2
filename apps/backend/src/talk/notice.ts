@@ -36,7 +36,8 @@ export function lateOf(talk: TalkRow, messages: readonly MessageRow[], now: numb
   return now - since < GIVE_UP_MS ? null : { mine, since }
 }
 
-// 지금 다시 보낼 수 있는 학생 말. 막는 것은 startRetry의 SQL이고 같은 조건이다
+// [다시 보내기]를 보일 학생 말. 다시 보낸 답을 기다리는 중이어도 보인다 — 그때 누르면 202로 이어 기다린다.
+// AI를 두 번 부르지 않게 막는 것은 startRetry의 SQL이다
 export function retryableOf(messages: readonly MessageRow[]) {
   const last = messages.at(-1)
   if (!last || !isNotice(last)) return null
