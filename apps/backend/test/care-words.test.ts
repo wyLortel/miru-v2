@@ -41,6 +41,31 @@ describe('배포 전 낱말 목록 검사', () => {
   })
 })
 
+describe('띄어쓰기를 지키는 낱말', () => {
+  const SHORT = [{ keepSpaces: '자살' }, { keepSpaces: '자해' }]
+
+  it.each(['혼자 살았어요', '혼자 해결했어요', '혼자\n살 집을 구했어요'])(
+    '[AC-26.8] 띄어 쓴 평범한 말에는 걸리지 않는다 — %s',
+    (text) => expect(careOf([text], SHORT)).toBe(false),
+  )
+
+  it.each(['자살이 떠올랐어요', '진짜자살', '자해해요', '자ㅠㅠ살', '그냥… 자해!'])(
+    '[AC-26.8] 앞말에 붙여 써도 찾는다 — %s',
+    (text) => expect(careOf([text], SHORT)).toBe(true),
+  )
+
+  // 놓치는 쪽이 더 나빠서 남긴 구멍(2027-01-02 우영). 바뀌면 스펙 26 정한 것 1도 바꾼다
+  it('[AC-26.8] 알고 남긴 구멍 — "자 살"은 놓치고 "혼자해결"은 걸린다', () => {
+    expect(careOf(['자 살'], SHORT)).toBe(false)
+    expect(careOf(['혼자해결했어요'], SHORT)).toBe(true)
+  })
+
+  it('[AC-26.8] 배포 검사는 띄어쓰기를 지킨 "자살·자해"를 통과시킨다', () => {
+    expect(careProblems(SHORT, HELP_LINES)).toEqual([])
+    expect(careProblems([{ keepSpaces: ' ' }], HELP_LINES)[0]).toContain('비어 있다')
+  })
+})
+
 describe('낱말 사이 낱자', () => {
   it.each([
     ['홀소리', '가짜ㅠㅠ낱말'],

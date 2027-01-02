@@ -1,6 +1,7 @@
 // 낱말 목록의 배포 검사(스펙 26). 목록이 비면 care가 늘 거짓이라 힘든 말을 한 학생에게 도움 두 줄이
 // 안 나오는데, 겉으로는 아무 오류도 없다 — 그래서 배포 전에 기계가 본다(D-045-5). check-deploy.mjs가 부른다.
-import { careOf, squash } from './prefilter'
+import type { CareWord } from './careWords'
+import { careOf, needleOf } from './prefilter'
 
 // phrases.ts의 글자를 그대로 가져와 비교하면 늘 같다. 확정 글자(D-055)를 여기 따로 적는다
 const CONFIRMED_HELP_LINES = [
@@ -28,20 +29,22 @@ const ORDINARY = [
 ]
 
 // 문제마다 한 줄. 빈 배열이면 통과
-export function careProblems(words: readonly string[], helpLines: readonly string[]): string[] {
+export function careProblems(words: readonly CareWord[], helpLines: readonly string[]): string[] {
   const problems: string[] = []
-  const usable = words.filter((w) => squash(w) !== '')
+  const usable = words.filter((w) => needleOf(w) !== '')
   if (usable.length === 0) {
     problems.push('위험한 낱말 목록이 비어 있다 → src/turnPolicy/careWords.ts를 채운다(#151, 우영)')
   } else {
     words.forEach((w, i) => {
-      if (squash(w) === '') problems.push(`${i + 1}번째 낱말은 아무 말도 찾지 못한다 → 지운다`)
+      if (needleOf(w) === '') problems.push(`${i + 1}번째 낱말은 아무 말도 찾지 못한다 → 지운다`)
     })
   }
   for (const word of usable) {
     const hit = ORDINARY.filter((s) => careOf([s], [word]))
     if (hit.length > 0) {
-      problems.push(`"${word}"이(가) 평범한 말에 걸린다: ${hit.join(' / ')} → 뒤 글자를 더 붙인다`)
+      problems.push(
+        `"${typeof word === 'string' ? word : word.keepSpaces}"이(가) 평범한 말에 걸린다: ${hit.join(' / ')} → 글자를 더 붙이거나 keepSpaces로 적는다`,
+      )
     }
   }
   if (helpLines.join('\n') !== CONFIRMED_HELP_LINES.join('\n')) {
