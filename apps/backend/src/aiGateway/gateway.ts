@@ -3,6 +3,7 @@ import { reserveAiCall, type LimitHit } from '../limits/usage'
 import { aiCallsEnabled } from '../settings/settings'
 import { callOpenAi, type OpenAiFailure } from './openai'
 import { OUTPUTS, type CallKind, type OutputOf } from './schemas'
+import { assertEligible, type TextSource } from './sources'
 
 // 열쇠는 배포 필수 비밀값이 아니라서 없을 수 있다(스펙 17 정한 것 6)
 export type GatewayEnv = Env & { OPENAI_API_KEY?: string }
@@ -11,10 +12,17 @@ export type GatewayReq<K extends CallKind = CallKind> = {
   kind: K
   instructions: string
   input: string
+  // input에 실린 학생 글의 줄. 하나라도 빠지면 부르지 않는다(스펙 22 AC-22.7)
+  sources: readonly TextSource[]
 }
 
 export type GatewayFailure =
-  'switch_off' | 'consent_unavailable' | 'limit_unavailable' | OpenAiFailure
+  | 'switch_off'
+  | 'consent_unavailable'
+  | 'limit_unavailable'
+  | 'excluded' // 재료에 실린 글이 그 사이 빠지거나 지워졌다
+  | 'sources_unavailable'
+  | OpenAiFailure
 export type GatewayResult<K extends CallKind = CallKind> =
   | { ok: true; output: OutputOf<K> }
   | { ok: false; reason: GatewayFailure }
@@ -59,6 +67,14 @@ export async function callAI<K extends CallKind>(
     if (hit) return { ok: false, reason: 'limit', limit: hit }
   } catch {
     return { ok: false, reason: 'limit_unavailable' }
+  }
+
+  // 앞의 확인들이 시간을 쓰는 동안에도 학생이 글을 뺄 수 있어서 맨 마지막에 본다
+  try {
+    if (!(await assertEligible(env.DB, userId, req.sources)))
+      return { ok: false, reason: 'excluded' }
+  } catch {
+    return { ok: false, reason: 'sources_unavailable' }
   }
 
   const { schema, mock } = OUTPUTS[req.kind]

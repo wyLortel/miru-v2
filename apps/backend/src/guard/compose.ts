@@ -1,0 +1,159 @@
+// 학생에게 나가는 교수님 말의 출구 하나(순수, BR-312). 새 응답 길도 반드시 여기를 지난다:
+// 길마다 따로 조립하면 하나가 도움 두 줄을 빠뜨려도 아무도 모른다(DC-45).
+import type { SlotKey } from '../catalog/types'
+import type { TurnKind } from '../turnPolicy/types'
+import type { TurnVerdict } from './guard'
+import {
+  ANSWER_REQUEST,
+  CARE_LINE,
+  CHOICES,
+  DELAY,
+  HELP_LINES,
+  INVITE,
+  MID_RECAP_SHORT,
+  midRecapOf,
+  REASSURE,
+  recapOf,
+  STOPPED,
+  THANKS,
+} from './phrases'
+import { preparedChoice, preparedQuestion, slotsToAsk, type PreparedFrom } from './prepared'
+
+const MAX_SCREEN = 160 // 고정 문구 + 받아 주는 말 + 물음(02 4-2). 도움 두 줄은 세지 않는다
+
+export type Say =
+  | { path: 'turn'; verdict: TurnVerdict } // AI가 답한 턴(검사 탈락·모양 실패 포함)
+  | { path: 'prepared' } // 넘기기 뒤 준비된 물음
+  | { path: 'delay' } // 늦음 안내
+  | { path: 'stopped' } // 멈춤 안내
+
+export interface ComposeInput extends PreparedFrom {
+  say: Say
+  care: boolean // 이 턴 재료 전체로 본 것
+  helpNeeded: boolean // 이 응답이 답하는 학생 말에 위험한 낱말이 있다
+  answerRequest: boolean // 예시 답을 달라고 했다
+  reassure: boolean // "별거 없어요" 같은 말을 했고 아직 안심 문장을 안 썼다
+}
+
+type FixedUse = 'caution' | 'answer_request' | 'reassure'
+
+export interface ScreenReply {
+  kind: TurnKind // talk_messages.turn_kind
+  targetSlot: SlotKey | null
+  fixedLine: string | null
+  fixedUsed: FixedUse | null // 'caution'이면 tip_shown을 1로
+  ack: string
+  text: string
+  chips: readonly string[]
+  help: readonly string[]
+  body: string // 화면 차례대로 이은 글. 이것을 잠가 저장한다
+  counted: boolean // false면 nextCounters를 부르지 않고 수를 그대로 둔다
+}
+
+type Draft = Omit<ScreenReply, 'help' | 'body'> & { lines: readonly string[] }
+
+const only = (kind: TurnKind, text: string, over: Partial<Draft> = {}): Draft => ({
+  kind,
+  text,
+  targetSlot: null,
+  fixedLine: null,
+  fixedUsed: null,
+  ack: '',
+  chips: [],
+  counted: true,
+  lines: [text],
+  ...over,
+})
+
+const prepared = (kind: TurnKind, input: ComposeInput): Draft => {
+  const { text, slot } = preparedQuestion(input)
+  return only(kind, text, { targetSlot: slot })
+}
+
+// 걸린 말에 답하는 턴은 칸을 묻지 않는다. 턴 종류는 그대로 둔다 — 바꾸면 DB에서 그 턴이 구별된다(DC-45)
+function calmReply(input: ComposeInput): Draft {
+  const { say, helpNeeded } = input
+  const verdict = say.path === 'turn' ? say.verdict : null
+  const ack = verdict?.ack || (helpNeeded ? THANKS : '')
+  const lead = ack ? [ack] : []
+  if (verdict?.by === 'ai' && !(helpNeeded && verdict.targetSlot)) {
+    const { kind, question: text, targetSlot } = verdict
+    return only(kind, text, { ack, targetSlot, lines: [...lead, text] })
+  }
+  return only(verdict?.kind ?? 'prepared', CARE_LINE, { ack, lines: [...lead, CARE_LINE] })
+}
+
+function pickFixed(input: ComposeInput, verdict: TurnVerdict): [FixedUse, string] | null {
+  const { caution } = verdict
+  // 공감 없이 "면접에 쓸지는…"만 나가면 내 아픔이 감점거리로 읽힌다(02 4-2)
+  if (caution && verdict.by === 'ai' && (caution.type === 'how_to_say' || verdict.ack)) {
+    return ['caution', caution.line]
+  }
+  if (input.answerRequest) return ['answer_request', ANSWER_REQUEST]
+  return input.reassure ? ['reassure', REASSURE] : null
+}
+
+const fits = (lines: readonly string[]) => {
+  const all = lines.join('')
+  return [...all].length <= MAX_SCREEN && (all.match(/[?？]/g) ?? []).length <= 1
+}
+
+// 고정 문구 하나를 붙이고 길이를 맞춘다
+function withFixed(input: ComposeInput, verdict: TurnVerdict, say: Draft): Draft {
+  const fixed = pickFixed(input, verdict)
+  if (!fixed) return say
+  const [fixedUsed, fixedLine] = fixed
+  const used = { fixedUsed, fixedLine }
+
+  // 피하기형은 공감이 먼저다. 검사를 지난 말은 140자 이하라 문구(19자)를 더해도 160자를 안 넘는다
+  if (fixedUsed === 'caution' && verdict.caution?.type === 'avoid') {
+    return { ...say, ...used, lines: [say.ack, fixedLine, say.text], counted: false }
+  }
+  if (say.ack && fits([fixedLine, say.ack, say.text])) {
+    return { ...say, ...used, lines: [fixedLine, say.ack, say.text] }
+  }
+  const asked = fits([fixedLine, say.text]) ? say : prepared('fallback', input)
+  return { ...asked, ...used, ack: '', lines: [fixedLine, asked.text] }
+}
+
+function turnReply(input: ComposeInput, verdict: TurnVerdict): Draft {
+  const { kind, ack, question: text, targetSlot, quotes } = verdict
+  if (verdict.by === 'ai') {
+    const lines = ack ? [ack, text] : [text]
+    return withFixed(input, verdict, only(kind, text, { ack, targetSlot, lines }))
+  }
+  switch (kind) {
+    case 'mid_recap': {
+      if (quotes.length > 0) return only(kind, midRecapOf(quotes))
+      const now = slotsToAsk(input.slots).at(0)
+      return only(kind, MID_RECAP_SHORT, { chips: now ? CHOICES[now.role].chips : [] })
+    }
+    case 'recap':
+      return only(kind, recapOf(quotes[0]))
+    case 'invite':
+      return only(kind, INVITE)
+    case 'choice_prepared': {
+      const choice = preparedChoice(input)
+      if (!choice) return withFixed(input, verdict, prepared('fallback', input))
+      const { text, chips, slot } = choice
+      return withFixed(input, verdict, only(kind, text, { chips, targetSlot: slot }))
+    }
+    default:
+      return withFixed(input, verdict, prepared(kind, input))
+  }
+}
+
+function assemble(input: ComposeInput): Draft {
+  const { say } = input
+  // 늦음·멈춤은 교수님 말이 아니라 안내다. DB에서는 둘 다 답 자리를 채우는 delay 한 줄이다(D-075)
+  if (say.path === 'delay') return only('delay', DELAY)
+  if (say.path === 'stopped') return only('delay', STOPPED)
+  if (input.care || input.helpNeeded) return calmReply(input)
+  return say.path === 'turn' ? turnReply(input, say.verdict) : prepared('prepared', input)
+}
+
+export function composeReply(input: ComposeInput): ScreenReply {
+  const { lines, ...reply } = assemble(input)
+  const help = input.helpNeeded ? HELP_LINES : []
+  return { ...reply, help, body: [...lines, ...help].join('\n') }
+}

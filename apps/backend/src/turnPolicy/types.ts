@@ -36,7 +36,7 @@ export interface SlotState {
 export const isOpen = (s: SlotState): boolean => s.closedReason === null
 
 // 칸 키가 아니라 역할로 본다 — 미래형 문항은 키가 criteria·ahead다(스펙 13).
-export const isReasonOrMeaning = (s: SlotState): boolean =>
+export const isReasonOrMeaning = (s: Pick<SlotState, 'role'>): boolean =>
   s.role === 'thought' || s.role === 'meaning'
 
 const QUESTION_KINDS: ReadonlySet<TurnKind> = new Set([

@@ -12,7 +12,13 @@ import { count, DB, run, uuid } from './rows'
 
 const NOW = Date.UTC(2027, 0, 15, 3) // 한국 2027-01-15 12:00
 const TODAY = '2027-01-15'
-const REQ = { kind: 'turn', instructions: '합성 지침', input: '{"recent":[]}' } as const
+// 학생 글이 없는 재료라 sources도 비어 있다. 학생 글이 있을 때의 확인은 ai-context.test.ts
+const REQ = {
+  kind: 'turn',
+  instructions: '합성 지침',
+  input: '{"recent":[]}',
+  sources: [],
+} as const
 const KEY = 'test'.repeat(8)
 
 const TURN = {

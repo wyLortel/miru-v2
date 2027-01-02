@@ -12,6 +12,15 @@
 > - 물을 것:
 > ```
 
+## 2027-01-02 · #139 · AI 재료와 출력 검사 — context · guard · composeReply
+
+- 한 것: `talk/context.ts`(뺄 것을 먼저 빼고 재료 만들기), `aiGateway/sources.ts`(보내기 직전 DB의 제외 표시 확인), `guard/`(번호·말 검사, 응답 출구 하나, 고정 문구, 준비된 물음), `turnPolicy/`의 `prefilter`·`careWords`(빈 목록)·`midRecap`, `catalog/cautions.v1.ts`. 스펙 22. 마이그레이션·새 API 없음. 아직 부르는 곳은 없다(#123이 잇는다).
+- 상태: PR (feat/139-context-guard-compose → dev), 🔴. 결과는 PR 본문.
+- 우영 결정(2027-01-01): [넘길게요] 뒤 준비된 물음은 연속 3번 상한의 예외다. 다음 턴이 중간 정리이고, 못 내면 되짚기 → 초대, care면 care 문장(스펙 16 정한 것 7, 스펙 22 정한 것 9·10).
+- 다음: #123은 스펙 22 "부르는 쪽이 지킬 것" 차례로 잇는다. #126은 넘기기 때 `composeReply({ path: 'prepared' })`, #128은 `limit` 길과 다시 보낸 답의 `helpNeeded`, #142·#143·#144·#146은 `sources`와 `Say`를 넓힌다. **#151 낱말이 들어오기 전에는 실제 AI를 켜지 않는다** — 목록이 비어 있어 도움 두 줄이 안 나온다.
+- 발견: ① 위험한 낱말 목록이 비면 배포가 실패해야 한다(D-045-5)는데 그 검사를 맡은 곳이 없다(#151 또는 #153). ② 준비된 보기 물음 4개는 과거형 문항에 맞춘 글이라 미래형 문항("처음 시작할 때, 가장 막혔을 때…")에 어색하다. ③ 노트북이 배터리로 잠들면 긴 검증이 멈춘 것처럼 보인다 → `caffeinate`로 감싼다. ④ `pnpm`이 PATH에 없어 임시 shim을 또 썼다.
+- 물을 것: PR 꾸러미.
+
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
 - 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
@@ -19,6 +28,7 @@
 - 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가르고, 옛 판 동의는 409가 아니라 **403** `CONSENT_NEEDED`로 준다. #128은 월 한도(`total_month`)면 "다음 달 1일"로 안내한다. #139는 `callAI`에 `assertEligible`을 더한다.
 - 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다. ⑦ `server-skeleton.test.ts` `[AC-5.2]`가 가끔 우연히 실패한다: 로그에 `abc`(주소의 쿼리)가 없는지 보는데 무작위 16진수 요청 번호에 `abc`가 나올 수 있다(약 140번에 한 번, PR #188 CI에서 실제로 남). 16진수에 없는 글자(예 `zzq`)로 바꾸면 된다 — #105의 시험이라 손대지 않음.
 - 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+
 ## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
 
 - 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.
