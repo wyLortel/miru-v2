@@ -10,9 +10,10 @@ import { loadKeyring } from '../src/crypto/keyring'
 import { openText, sealText } from '../src/crypto/textCrypto'
 import { CARE_LINE, CHOICES, DELAY, HELP_LINES, STOPPED, THANKS } from '../src/guard/phrases'
 import app from '../src/index'
+import { finishTurn, startTurn, type Reply, type StudentSay } from '../src/talk/turn.repo'
 import { CARE_WORDS } from '../src/turnPolicy/careWords'
 import { CANARY, createStudent, loginAs, writeHeaders, type Device } from './helpers'
-import { DB, answer, count, draft, run, sentence, talk, uuid } from './rows'
+import { DB, answer, count, draft, enc, message, run, sentence, talk, uuid } from './rows'
 
 // 진짜 목록은 우영이 #151에서 정한다. 시험은 뜻이 없는 낱말로 한다
 beforeAll(() => void (CARE_WORDS as string[]).push('가짜낱말'))
@@ -158,6 +159,22 @@ async function realDraft(d: Device, text: string, over: Record<string, unknown> 
   const body_enc = await sealText(await sealKeyFor(env, DB), place, text)
   return draft(d.userId, { id, body_enc, question_code: Q1.code, slot_key: S1.key, ...over })
 }
+// 지난 말을 진짜로 잠가 끼워 넣는다
+async function realMessage(d: Device, position: number, text: string, over: object) {
+  const id = uuid()
+  const place = { owner: d.userId, table: 'talk_messages', rowId: id, column: 'body_enc' } as const
+  const body_enc = await sealText(await sealKeyFor(env, DB), place, text)
+  const talkId = String((await talkRow(d))!.id)
+  return message(talkId, d.userId, { id, position, body_enc, created_at: Date.now(), ...over })
+}
+const aiSaid = (d: Device, position: number, turn_kind: string, target: string | null = null) =>
+  realMessage(d, position, `합성 물음 ${position}`, {
+    role: 'ai',
+    client_send_id: null,
+    ai_kind: 'notice',
+    turn_kind,
+    target_slot_key: target,
+  })
 // 이 학생의 대화 쪽 줄을 통째로 — "아무것도 안 바뀌었다"를 값으로 본다
 async function snapshot(d: Device) {
   const out: unknown[] = []
@@ -513,6 +530,22 @@ describe('답 묶음', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('[AC-23.12] 10초 뒤 늦음 안내에도 위험한 낱말이 든 말이면 도움 두 줄이 붙는다', async () => {
+    const d = await talker()
+    const b = body({ text: '가짜낱말 생각이 나요.' })
+    let late = '' // fetch 안의 expect는 오류로 잡혀 버려지므로 밖에서 본다
+    fetchMock.mockImplementation(async () => {
+      await run(
+        `UPDATE talk_messages SET created_at = created_at - 10000 WHERE user_id = ? AND role = 'student'`,
+        d.userId,
+      )
+      late = (await turnOf(await send(d, b))).reply.text
+      return aiReply()
+    })
+    expect((await turnOf(await send(d, b))).reply.kind).toBe('delay')
+    expect(late).toBe([DELAY, ...HELP_LINES].join('\n'))
+  })
+
   it('[AC-23.12] 10초가 지난 말이 대화를 잠그지 않는다: 다른 번호는 409이고 다시 불러오면 보낼 수 있다', async () => {
     const d = await talker()
     const ai = slowAi()
@@ -530,6 +563,156 @@ describe('답 묶음', () => {
     ai.release()
     await first
     expect((await send(d, { ...b, talk_version: version })).status).toBe(200)
+  })
+})
+
+// 진행 순서가 먼저 걸러 내는 경우에도 SQL 혼자 지키는지 본다 — 읽은 뒤 쓰기 전에 다른 요청이 낄 수 있다
+describe('두 묶음의 SQL', () => {
+  const sealedLike = enc(4) as never
+  async function ready() {
+    const d = await talker()
+    const talkId = String((await talkRow(d))!.id)
+    const now = Date.now()
+    const say: StudentSay = {
+      id: uuid(),
+      talkId,
+      userId: d.userId,
+      clientSendId: uuid(),
+      seenVersion: 0,
+      help: null,
+      body: sealedLike,
+      now,
+      cutoff: 0,
+    }
+    return { d, now, say }
+  }
+
+  it('[AC-23.9] 시작 묶음은 조건이 하나라도 틀리면 표시도 학생 말도 쓰지 않는다', async () => {
+    const { d, now, say } = await ready()
+    const stranger = (await newStudent()).userId
+    const refused = async (name: string, over: Partial<StudentSay>) => {
+      const before = await snapshot(d)
+      const won = await startTurn(DB, { ...say, id: uuid(), clientSendId: uuid(), ...over })
+      expect([name, won, await snapshot(d)]).toEqual([name, false, before])
+    }
+    await refused('낡은 판', { seenVersion: 1 })
+    await refused('만료', { cutoff: now + 60_000 })
+    await refused('남의 대화', { userId: stranger })
+    expect(await startTurn(DB, say)).toBe(true)
+    await refused('앞 말이 답을 기다림', { seenVersion: 1 })
+    await run('UPDATE talks SET pending_reply_to = NULL WHERE id = ?', say.talkId)
+    await refused('같은 전송 번호', { seenVersion: 1, clientSendId: say.clientSendId })
+    expect(await studentSaid(d)).toBe(1)
+  })
+
+  it('[AC-23.11] 답 묶음은 표시가 다르거나 만료면 답도 횟수도 쓰지 않고, 맞으면 모두 쓴다', async () => {
+    const { d, now, say } = await ready()
+    await startTurn(DB, say)
+    const day = '2027-01-02'
+    await run('INSERT INTO ai_usage_total (day_kst, count) VALUES (?, 1)', day)
+    const fallbacks = () =>
+      DB.prepare('SELECT fallback_count FROM ai_usage_total').first<number>('fallback_count')
+    const reply: Reply = {
+      id: uuid(),
+      talkId: say.talkId,
+      userId: d.userId,
+      replyTo: say.id,
+      kind: 'question',
+      targetSlot: S2.key,
+      body: sealedLike,
+      consecutiveQuestions: 2,
+      tipShown: 1,
+      progressSignalSent: 1,
+      wrapupSuggestions: 1,
+      askedSlot: S2.key,
+      confirmedSlot: S2.key,
+      closedSlots: [S1.key],
+      fallbackDay: day,
+      now,
+      cutoff: 0,
+    }
+    for (const over of [
+      { replyTo: uuid() },
+      { cutoff: now + 60_000 },
+      { userId: (await newStudent()).userId },
+    ]) {
+      const before = await snapshot(d)
+      expect(await finishTurn(DB, { ...reply, ...over })).toBe(false)
+      expect([await snapshot(d), await fallbacks()]).toEqual([before, 0])
+    }
+    expect(await finishTurn(DB, reply)).toBe(true)
+    expect(await talkRow(d)).toMatchObject({
+      pending_reply_to: null,
+      version: 2,
+      consecutive_questions: 2,
+      tip_shown: 1,
+      progress_signal_sent: 1,
+      wrapup_suggestions: 1,
+    })
+    expect(await slotRow(d, S2.key)).toMatchObject({ asked_count: 1, confirm_used: 1 })
+    expect(await slotRow(d, S1.key)).toMatchObject({ asked_count: 1, closed_reason: 'limit' })
+    expect(await fallbacks()).toBe(1)
+    // 두 번째 답은 쓸 자리가 없다
+    expect(await finishTurn(DB, { ...reply, id: uuid() })).toBe(false)
+    expect(await count('talk_messages', 'reply_to = ?', say.id)).toBe(1)
+  })
+})
+
+describe('지난 대화를 보고 만드는 답', () => {
+  it('[AC-23.13] 이미 물은 횟수와 지난 답의 흐름으로 단계를 정한다', async () => {
+    const d = await talker()
+    await aiSaid(d, 1, 'question', S2.key)
+    await send(d)
+    expect(JSON.parse(sentInput()).phase).toBe('open_choices')
+
+    const told = await talker()
+    await aiSaid(told, 1, 'question', S2.key)
+    const m = await realMessage(told, 2, '직접 만들었어요.', {})
+    await realDraft(told, '직접 만들었어요.', {
+      slot_key: S2.key,
+      source_message_id: m,
+      source_fragment_no: 1,
+    })
+    await send(told)
+    expect(JSON.parse(sentInput(1)).phase).toBe('reflect')
+  })
+
+  it('[AC-23.13] 바로 앞에 왜를 물었으면 왜를 또 묻지 않고, 준비된 물음은 되풀이하지 않는다', async () => {
+    const d = await talker()
+    aiSays({ question: '왜 그걸 골랐어요?' })
+    expect((await turnOf(await send(d))).reply.kind).toBe('question')
+    const again = await turnOf(await send(d, body({ talk_version: 2 })))
+    expect(again.reply).toMatchObject({ kind: 'fallback', text: S1.prepared[0] })
+    await run('UPDATE talks SET consecutive_questions = 0 WHERE user_id = ?', d.userId)
+    aiSays({ question: '정말 훌륭해요. 그다음은요?' })
+    const third = await turnOf(await send(d, body({ talk_version: 4 })))
+    expect(third.reply.kind).toBe('fallback')
+    expect(third.reply.text).not.toBe(again.reply.text)
+  })
+
+  it('[AC-23.13] 되짚기는 대화에 두 번, 중간 정리는 한 번까지만 나간다', async () => {
+    const d = await talker()
+    await realDraft(d, '합성 초안')
+    await aiSaid(d, 1, 'recap')
+    await run('UPDATE talks SET consecutive_questions = 3 WHERE user_id = ?', d.userId)
+    expect((await turnOf(await send(d))).reply.kind).toBe('recap')
+    await run('UPDATE talks SET consecutive_questions = 3 WHERE user_id = ?', d.userId)
+    await aiSaid(d, 4, 'mid_recap')
+    expect((await turnOf(await send(d, body({ talk_version: 2 })))).reply.kind).toBe('invite')
+
+    const run4 = await talker()
+    await aiSaid(run4, 1, 'mid_recap')
+    for (const position of [2, 3, 4, 5]) await aiSaid(run4, position, 'question')
+    expect((await turnOf(await send(run4))).reply.kind).toBe('question')
+  })
+
+  it('[AC-23.11] 피하기형 문구가 붙은 질문은 물은 횟수에도 연속 질문에도 세지 않는다', async () => {
+    const d = await talker()
+    aiSays({ ack: '많이 힘들었겠어요.', caution_item: 'C-A01' })
+    const turn = await turnOf(await send(d))
+    expect(turn.reply.text).toContain('면접에 쓸지는 나중에 정해도 돼요.')
+    expect((await talkRow(d))!.consecutive_questions).toBe(1)
+    expect((await slotRow(d, S2.key))!.asked_count).toBe(0)
   })
 })
 
@@ -623,6 +806,13 @@ describe('답 만들기', () => {
     expect(await count('slot_drafts', 'user_id = ?', d.userId)).toBe(0)
   })
 
+  it('[AC-23.17] 저장하지 않은 배정으로 칸이 찼다고 판단하지 않는다', async () => {
+    const d = await talker()
+    aiSays({ slot_assignments: [{ part: '1.1', slot: S2.key }] })
+    await send(d)
+    expect((await slotRow(d, S2.key))!.asked_count).toBe(1) // 찬 칸이면 세지 않는다
+  })
+
   it('[AC-23.13] 위험한 낱말이 든 말의 답에는 도움 두 줄이 있고 DB 평문은 보통 턴과 같다', async () => {
     const plain = async (d: Device) => {
       const t = await DB.prepare(
@@ -692,6 +882,18 @@ describe('답 만들기', () => {
     expect((await turnOf(await send(d))).progress_signal).toBe(last)
     expect((await talkRow(d))!.progress_signal_sent).toBe(1)
     expect((await turnOf(await send(d, body({ talk_version: 2 })))).progress_signal).toBeNull()
+  })
+
+  it('[AC-23.13] 위험한 낱말이 든 턴에는 진행 신호도 없고 버려진 답으로 세지도 않는다', async () => {
+    const d = await talker()
+    for (const [position, s] of Q1.slots.slice(0, 3).entries()) {
+      await realDraft(d, `합성 ${s.key}`, { slot_key: s.key, position })
+    }
+    aiSays({ question: '정말 훌륭해요. 그다음은요?' })
+    const turn = await turnOf(await send(d, body({ text: '가짜낱말 생각이 나요.' })))
+    expect(turn.progress_signal).toBeNull()
+    expect((await talkRow(d))!.progress_signal_sent).toBe(0)
+    expect(await count('ai_usage_total', 'fallback_count > 0')).toBe(0)
   })
 
   it('[AC-23.13] 검사에서 버려진 답만 fallback_count에 센다', async () => {
