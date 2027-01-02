@@ -13,6 +13,8 @@ export default defineConfig({
       // 화면 로직 단위 테스트 (브라우저 없이 Node에서 실행)
       {
         extends: true,
+        // tsconfig의 "@/*" — 화면 부품을 그려 보는 시험(lib/ai-transfer.test.ts)이 쓴다
+        resolve: { alias: { '@': import.meta.dirname } },
         test: {
           name: 'unit',
           environment: 'node',

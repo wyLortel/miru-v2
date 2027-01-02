@@ -4,6 +4,7 @@ import type { CautionItem } from '../catalog/cautions.v1'
 import type { Question, SlotKey, SlotRole } from '../catalog/types'
 import { questionRun } from '../turnPolicy/midRecap'
 import type { Phase } from '../turnPolicy/phase'
+import type { CareWord } from '../turnPolicy/careWords'
 import { careOf } from '../turnPolicy/prefilter'
 import { allowedTurnKinds } from '../turnPolicy/turnKind'
 import {
@@ -58,7 +59,7 @@ export interface TurnInputArgs {
   tipShown: boolean // 이 대화에서 면접 주의를 이미 알렸나
   cautions: readonly CautionItem[]
   instructionsLength: number
-  careWords?: readonly string[]
+  careWords?: readonly CareWord[]
 }
 
 export interface SentFragment {

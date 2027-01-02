@@ -5,6 +5,7 @@ import type { SlotKey } from '../catalog/types'
 import { wholeText, type SentFragment, type TurnInput } from '../talk/context'
 import { decideLimits } from '../turnPolicy/limits'
 import { midRecapDue } from '../turnPolicy/midRecap'
+import type { CareWord } from '../turnPolicy/careWords'
 import { careOf } from '../turnPolicy/prefilter'
 import { classifyTurn, settleTurn } from '../turnPolicy/turnKind'
 import { isOpen, type SlotState, type SpokenKind } from '../turnPolicy/types'
@@ -29,7 +30,7 @@ export interface TurnCheck {
   lastAiText: string | null
   recapsSent: number
   midRecapSent: boolean
-  careWords?: readonly string[]
+  careWords?: readonly CareWord[]
 }
 
 // 글이 없다: 칸에 들어갈 글은 저장 SQL이 학생 말에서 직접 복사한다(I8, DC-13)
