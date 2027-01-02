@@ -68,6 +68,19 @@ describe('이어 하기 첫마디 (DC-29)', () => {
     )
   })
 
+  it('[AC-20.12] 첫마디는 위험한 낱말이 든 원문을 되읽지 않고 칸 이름만 말한다', () => {
+    const words = ['가짜낱말']
+    const only = '지난번에는 계기, 내가 한 일까지 이야기했어요.'
+    for (const heavy of ['가짜낱말 생각이 났어요', '가짜.. 낱말이었어요']) {
+      const drafts = [d('trigger', '수업에서 봤어요'), d('action', heavy)]
+      // 앞의 괜찮은 말을 대신 인용하지도 않는다
+      expect(resumeLine(drafts, SLOTS, words)).toBe(only)
+    }
+    // 마지막 말이 괜찮으면 그대로 인용한다
+    const fine = [d('trigger', '가짜낱말 생각이 났어요'), d('action', '표를 그려 봤어요')]
+    expect(resumeLine(fine, SLOTS, words)).toBe(`${only} 마지막에 '표를 그려 봤어요'라고 했어요.`)
+  })
+
   it('[AC-20.12] 칸에서 뺀 문장은 첫마디에 나오지 않고 그 칸 이름도 빠진다', () => {
     const drafts = [d('trigger', '남긴 말'), d('action', '넘긴 말', true)]
     expect(resumeLine(drafts, SLOTS)).toBe(
