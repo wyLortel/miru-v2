@@ -648,8 +648,13 @@ describe('저장 묶음 (DC-10·DC-37)', () => {
     expect((await post(d, full)).status).toBe(200)
   })
 
-  it('[AC-41.12] 첫 UPDATE가 0줄이면 같은 batch의 삭제도 0줄이다', async () => {
+  it.each([
+    ['답변이 없을 때', null],
+    ['답변이 있을 때', 0],
+  ])('[AC-41.12] 첫 UPDATE가 0줄이면 같은 batch의 삭제도 0줄이다 — %s', async (_, seen) => {
     const { u, talkId, a, c } = await ready()
+    if (seen !== null) for (const q of [Q, Q2]) await answer(u, q.code)
+    await realDraft(u, '다른 문항의 말', { question_code: Q2.code })
     const other = await ready()
     // 앞선 묶음이 남긴 표시가 있어도 이번 표시가 아니면 지나가지 못한다
     await run(`UPDATE talks SET batch_token = ? WHERE id = ?`, uuid(), talkId)
@@ -672,7 +677,7 @@ describe('저장 묶음 (DC-10·DC-37)', () => {
       userId: u,
       code: Q.code,
       seenTalkVersion: 3,
-      seenAnswerVersion: null as number | null,
+      seenAnswerVersion: seen,
       sentences,
       rewrites: [{ id: uuid(), slotKey: S1, body: sentences[0].body }],
       now,
@@ -684,8 +689,10 @@ describe('저장 묶음 (DC-10·DC-37)', () => {
       { talkId: other.talkId },
       { userId: other.u },
       { code: Q2.code },
+      { code: Q2.code, sentences: [] }, // 초안 번호가 없어도 다른 문항의 글을 지우지 못한다
       { seenTalkVersion: 2 },
-      { seenAnswerVersion: 0 },
+      { seenAnswerVersion: seen === null ? 0 : null },
+      { seenAnswerVersion: 1 },
       { cutoff: now + DAY },
       { sentences: [...sentences, { ...sentences[0], id: uuid(), draftId: other.a }] },
     ]) {

@@ -125,11 +125,11 @@ export type SaveResult =
 
 // 왜 저장할 수 없나. 막는 것은 저장 묶음의 첫 문장이고, 여기는 이유를 알린다.
 // 대화 판을 번호보다 먼저 본다: 다른 창이 초안을 빼면 번호도 사라진다(스펙 41 정한 것 2)
-function problemOf(rows: WrapupRows, ids: readonly string[], r: SaveRequest): SaveProblem | null {
+function problemOf(rows: WrapupRows, r: SaveRequest): SaveProblem | null {
   if (!rows.talk) return 'not_found'
   if (rows.talk.version !== r.talkVersion) return 'talk_stale'
   const mine = new Set(rows.drafts.map((d) => d.id))
-  if (!ids.every((id) => mine.has(id))) return 'not_found'
+  if (!r.draftIds.every((id) => mine.has(id))) return 'not_found'
   return rows.answerVersion === r.answerVersion ? null : 'answer_stale'
 }
 
@@ -144,9 +144,8 @@ export async function saveWrapup(
   if (!code || !cat.getQuestion(code)) return { error: 'not_found' }
   const key = await sealKeyFor(env, env.DB) // 잠글 수 없으면 아무것도 시작하지 않는다(BR-517)
   const cutoff = cutoffFor(now)
-  const ids = [...new Set(request.draftIds)]
   const rows = await loadWrapup(env.DB, userId, code, cutoff)
-  const problem = problemOf(rows, ids, request)
+  const problem = problemOf(rows, request)
   if (problem) return { error: problem }
   const talk = rows.talk!
   const slotKeys = cat.getQuestion(code, talk.question_version)?.slots.map((s) => s.key) ?? []
@@ -165,7 +164,7 @@ export async function saveWrapup(
     } as const
     return { id, body: await sealText(key, place, text) }
   }
-  const chosen = new Set(ids)
+  const chosen = new Set(request.draftIds) // 같은 번호가 두 번 와도 초안마다 한 번
   const [sentences, rewrites] = await Promise.all([
     Promise.all(
       rows.drafts
@@ -197,5 +196,5 @@ export async function saveWrapup(
     return { answerVersion, savedSentences: sentences.length + rewrites.length }
   // 읽은 뒤 다른 창이 먼저 바꿨다. 다시 읽어 이유만 고른다
   const after = await loadWrapup(env.DB, userId, code, cutoff)
-  return { error: problemOf(after, ids, request) ?? 'talk_stale' }
+  return { error: problemOf(after, request) ?? 'talk_stale' }
 }
