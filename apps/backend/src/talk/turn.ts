@@ -19,11 +19,14 @@ import {
   type ScreenReply,
 } from '../guard/compose'
 import { checkTurnOutput, type Assignment } from '../guard/guard'
+import { REASSURE, TAKE_TIME } from '../guard/phrases'
 import { openAgainDay } from '../limits/reopen'
+import { buildInstructions, MAX_INSTRUCTIONS } from '../prompts/build'
 import { dayKst } from '../shared/clock'
 import { nextCounters } from '../turnPolicy/counters'
+import { HOW_TO_SAY_TURNS, OPEN_QUESTIONS_BEFORE_TAKE_TIME } from '../turnPolicy/devices'
 import { decidePhase } from '../turnPolicy/phase'
-import { careOf } from '../turnPolicy/prefilter'
+import { asksForAnswer, belittlesSelf, careOf } from '../turnPolicy/prefilter'
 import { progressSignal } from '../turnPolicy/progressSignal'
 import { isQuestionKind, type SlotState, type TurnKind } from '../turnPolicy/types'
 import { wrapupSuggestion } from '../turnPolicy/wrapupSuggest'
@@ -55,7 +58,6 @@ import {
   type Reply,
 } from './turn.repo'
 
-const INSTRUCTIONS = '' // 교수님 지침은 #140. 그 전에는 mock만 쓴다
 const HELP_MODE: Record<HelpButton, Mode> = {
   cant_remember: 'memory_help',
   ask_differently: 'rephrase',
@@ -298,6 +300,18 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     const textOf = (row: Row) => texts.get(row.id)!
     const slots = slotsOf(before)
     const spoken = messages.filter((m) => m.role === 'ai')
+    const mineParts = splitFragments(mine.text)
+    const questionsSent = spoken.filter((m) => m.turn_kind && isQuestionKind(m.turn_kind)).length
+    // 이번 말을 담기 전의 단계다. 여기서 칸을 닫으면 세 번째 답을 담을 기회가 없다(스펙 16 부르는 차례 1)
+    const phase = decidePhase(slots, placementsOf(before), questionsSent)
+    const answerRequest = asksForAnswer(mineParts.map((f) => f.text))
+    const mode: Mode = mine.help
+      ? HELP_MODE[mine.help]
+      : answerRequest
+        ? 'answer_request'
+        : talk.how_to_say_turns_left > 0
+          ? 'how_to_say'
+          : 'normal'
     const sent = buildTurnInput({
       question: q,
       slots,
@@ -307,24 +321,19 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
           role: 'student',
           id: mine.id,
           no: mine.no,
-          fragments: splitFragments(mine.text),
+          fragments: mineParts,
           excluded: false,
         },
       ],
       drafts: before.drafts.map((d) => draftOf(d, textOf(d), messages)),
-      // 이번 말을 담기 전의 단계다. 여기서 칸을 닫으면 세 번째 답을 담을 기회가 없다(스펙 16 부르는 차례 1)
-      phase: decidePhase(
-        slots,
-        placementsOf(before),
-        spoken.filter((m) => m.turn_kind && isQuestionKind(m.turn_kind)).length,
-      ),
-      mode: mine.help ? HELP_MODE[mine.help] : 'normal',
+      phase,
+      mode,
       focusSlot: null,
       consecutiveQuestions: talk.consecutive_questions,
       helpButton: mine.help !== null,
       tipShown: talk.tip_shown === 1,
       cautions: CAUTIONS_V1,
-      instructionsLength: INSTRUCTIONS.length,
+      instructionsLength: MAX_INSTRUCTIONS,
     })
     const { noticeAt } = mine
     const notice = async (say: Notice, failDay: string | null = null) => {
@@ -333,7 +342,16 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     }
     if (!sent) return notice({ path: failedPath(mine.noticeText) })
 
-    const ai = await askAi({ kind: 'turn', instructions: INSTRUCTIONS, ...sent })
+    const { care, allowed } = sent
+    const instructions = buildInstructions({
+      question: q,
+      phase,
+      mode,
+      care,
+      allowed,
+      turnNo: messages.length - spoken.length,
+    })
+    const ai = await askAi({ kind: 'turn', instructions, ...sent })
     if (!ai.ok && ai.reason === 'limit') {
       const keptTo = dayKst(expiresAt(mine.typedNow ? now : talk.last_at) - 1)
       return notice({ path: 'limit', until: openAgainDay(ai.limit, now), keptTo })
@@ -360,15 +378,21 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
       midRecapSent: spoken.some((m) => m.turn_kind === 'mid_recap'),
     })
     const say: Say = { path: 'turn', verdict }
+    const sentTexts = spoken.map(textOf)
+    const unsaid = (line: string) => !sentTexts.some((text) => text.includes(line))
+    // phase는 이번 말을 담기 전이라, 방금 처음 담긴 말에 "안 떠올라도 괜찮아요"가 붙지 않게 따로 본다
+    const nothingYet =
+      (phase === 'open' || phase === 'open_choices') && !verdict.slots.some((s) => s.filled)
     const reply = composeReply({
       say,
       question: q,
       slots: verdict.slots,
-      sentTexts: spoken.map(textOf),
+      sentTexts,
       care: sent.care,
       helpNeeded: sent.helpNeeded,
-      answerRequest: false, // 알아채기는 #140
-      reassure: false,
+      answerRequest,
+      reassure: nothingYet && belittlesSelf(mine.text) && unsaid(REASSURE),
+      takeTime: nothingYet && questionsSent >= OPEN_QUESTIONS_BEFORE_TAKE_TIME && unsaid(TAKE_TIME),
     })
     const counters = reply.counted
       ? nextCounters(talk.consecutive_questions, reply.kind, reply.targetSlot, verdict.slots)
@@ -383,6 +407,10 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
       askedSlot: counters.askedSlot,
       confirmedSlot: counters.confirmedSlot,
       tipShown: reply.fixedUsed === 'caution' ? 1 : talk.tip_shown,
+      howToSayTurnsLeft:
+        reply.fixedUsed === 'caution' && verdict.caution?.type === 'how_to_say'
+          ? HOW_TO_SAY_TURNS
+          : Math.max(talk.how_to_say_turns_left - 1, 0),
       progressSignalSent: signal ? 1 : talk.progress_signal_sent,
       wrapupSuggestions: talk.wrapup_suggestions + (wrapup ? 1 : 0),
       closedSlots: verdict.slots
@@ -456,6 +484,7 @@ const CALL_FAILED: ReadonlySet<string> = new Set([
 const countersOf = (talk: TalkRow) => ({
   consecutiveQuestions: talk.consecutive_questions,
   tipShown: talk.tip_shown,
+  howToSayTurnsLeft: talk.how_to_say_turns_left,
   progressSignalSent: talk.progress_signal_sent,
   wrapupSuggestions: talk.wrapup_suggestions,
   askedSlot: null,
@@ -468,7 +497,14 @@ const countersOf = (talk: TalkRow) => ({
 const lineOf = (m: MessageRow, text: string): TalkLine => {
   const excluded = m.excluded_reason !== null
   return m.role === 'student'
-    ? { role: 'student', id: m.id, no: m.position, fragments: splitFragments(text), excluded }
+    ? {
+        role: 'student',
+        id: m.id,
+        no: m.position,
+        fragments: splitFragments(text),
+        excluded,
+        skipped: m.excluded_reason === 'skipped',
+      }
     : {
         role: 'ai',
         no: m.position,

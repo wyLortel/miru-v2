@@ -47,7 +47,7 @@ export async function writeSkip(db: D1Database, s: Skip): Promise<boolean> {
         // pending_reply_to를 비워야 늦은 AI 답이 0줄이 되고(finishTurn) 학생이 바로 새 말을 보낸다
         `UPDATE talks
          SET pending_reply_to = NULL, version = version + 1, batch_token = ?3,
-             consecutive_questions = ?4
+             consecutive_questions = ?4, how_to_say_turns_left = 0
          WHERE id = ?1 AND user_id = ?2 AND version = ?5
            AND coalesce(last_student_message_at, created_at) >= ?6`,
       )

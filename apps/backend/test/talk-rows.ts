@@ -13,7 +13,13 @@ export const [Q1, Q2] = catalog.listQuestions()
 export const TALK = '/api/v2/question/talk'
 export const REAL: Env = { ...env, AI_MODE: 'openai', OPENAI_API_KEY: 'test'.repeat(8) } as never
 
-type Out = { question: string; target_slot: string | null; slot_assignments: object[] }
+type Out = {
+  ack: string
+  question: string
+  target_slot: string | null
+  slot_assignments: object[]
+  caution_item: string | null
+}
 export const fetchMock = vi.fn<typeof fetch>()
 const aiReply = (over: Partial<Out>) => {
   const out = {
@@ -38,6 +44,11 @@ export const during = (work: () => Promise<unknown>, over: Partial<Out> = {}) =>
 export const sentInput = () => {
   const [, init] = fetchMock.mock.calls.at(-1)!
   return (JSON.parse(String(init!.body)) as { input: string }).input
+}
+
+export const sentInstructions = () => {
+  const [, init] = fetchMock.mock.calls.at(-1)!
+  return (JSON.parse(String(init!.body)) as { instructions: string }).instructions
 }
 
 export async function setUp() {

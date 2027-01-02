@@ -25,6 +25,7 @@ export interface StudentLine {
   no: number // 대화 안 순서. 조각 번호 12.1의 앞자리
   fragments: readonly { no: number; text: string }[] // 버튼만 눌렀으면 빈 목록
   excluded: boolean
+  skipped?: boolean // 뺀 이유가 [넘길게요]다
 }
 export interface AiLine {
   role: 'ai'
@@ -83,7 +84,8 @@ export interface TurnInput {
   care: boolean // 이 턴의 모드
   helpNeeded: boolean // 이번 학생 말에 위험한 낱말이 있다 → 도움 두 줄
   // ── 아래는 답을 검사할 때 쓴다(guard)
-  allowed: readonly AiTurnKind[]
+  allowed: readonly AiTurnKind[] // AI에게 알린 것
+  settleAllowed: readonly AiTurnKind[] // 나간 말의 종류를 정할 때 쓰는 것. care여도 보통 턴과 같다
   lastKind: SpokenKind | null
   questionRun: number
   question: Question
@@ -105,6 +107,30 @@ function shapeOf(kind: TurnKind, role: SlotRole | undefined): string | null {
   return null
 }
 
+// 위험한 말에 답한 줄은 대상 칸이 보통 턴 값이라, 그 뒤 [넘길게요]의 표시가 위험한 말까지 닿지 않는다.
+// DB에 표시를 더하면 그 말이 드러나므로(DC-45) 재료를 만들 때마다 여기서 계산해 뺀다(스펙 42 AC-42.1).
+// 그 칸을 묻던 첫 물음부터(스펙 39 정한 것 2) 그 뒤 처음 넘긴 곳까지 모두 뺀다. 사이의 말만 남으면
+// 위험한 낱말이 없어 care가 꺼진 채 그 사연을 묻게 된다(BR-606)
+function heavyAndSkipped(lines: readonly TalkLine[], careWords?: readonly CareWord[]): number[] {
+  return lines.flatMap((heavy, at) => {
+    const skippedAt = lines.findIndex((l, i) => i > at && l.role === 'ai' && l.excluded)
+    if (skippedAt < 0) return []
+    // 답을 기다리다 넘긴 말은 DB 표시가 이미 그 이야기까지 닿았다. 여기서 더 찾으면 다음 넘기기까지 다 빠진다
+    if (heavy.role !== 'student' || heavy.skipped) return []
+    if (!careOf([wholeText(heavy.fragments)], careWords)) return []
+    let start = at
+    let slot: SlotKey | null = null
+    for (let i = at - 1; i >= 0; i--) {
+      const l = lines[i]
+      if (l.role !== 'ai' || !l.targetSlot) continue
+      if (slot && l.targetSlot !== slot) break
+      slot = l.targetSlot
+      start = i
+    }
+    return lines.slice(start, skippedAt + 1).map((l) => l.no)
+  })
+}
+
 // 이번 학생 말이 제외됐으면 null — 물어볼 말이 없으니 AI를 부르지 않는다.
 export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
   const { question, slots, careWords } = args
@@ -112,7 +138,10 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
   const inOpenSlot = (d: DraftLine) => open.has(d.slot)
 
   // 한 문장이라도 빠지면 그 말은 통째로 뺀다: 남은 조각만으로도 뺀 사연이 읽힌다(BR-606)
-  const hidden = new Set(args.lines.filter((l) => l.excluded).map((l) => l.no))
+  const hidden = new Set([
+    ...args.lines.filter((l) => l.excluded).map((l) => l.no),
+    ...heavyAndSkipped(args.lines, careWords),
+  ])
   for (const d of args.drafts) {
     if (d.source && (d.excluded || !inOpenSlot(d))) hidden.add(d.source.no)
   }
@@ -140,15 +169,17 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
   const build = () => {
     const care = careOf(allTexts(), careWords)
     // 재료에 실린 글로만 계산한다 — 걸렸다는 사실은 어디에도 저장하지 않는다(DC-45)
-    const allowed = allowedTurnKinds({
-      consecutiveQuestions: args.consecutiveQuestions,
-      lastKind,
-      recentStudentTexts: studentLines().map((l) => wholeText(l.fragments)),
-      slots,
-      phase: args.phase,
-      helpButton: args.helpButton,
-      care,
-    })
+    const allow = (careTurn: boolean) =>
+      allowedTurnKinds({
+        consecutiveQuestions: args.consecutiveQuestions,
+        lastKind,
+        recentStudentTexts: studentLines().map((l) => wholeText(l.fragments)),
+        slots,
+        phase: args.phase,
+        helpButton: args.helpButton,
+        care: careTurn,
+      })
+    const allowed = allow(care)
     const cautions = care || args.tipShown ? [] : args.cautions
     const recentItems = recent.map((l) => {
       if (l.role === 'student') {
@@ -180,7 +211,7 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
       last_shapes: shapes.slice(-2),
       caution_items: cautions.map(({ id, type, hint }) => ({ id, type, hint })),
     })
-    return { input, care, allowed, cautions }
+    return { input, care, allowed, settleAllowed: allow(false), cautions }
   }
 
   let built = build()

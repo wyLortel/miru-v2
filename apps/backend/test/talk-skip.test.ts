@@ -289,6 +289,101 @@ describe('넘길게요', () => {
     expect([heavy.columns, heavy.states]).toEqual([usual.columns, usual.states])
   })
 
+  // PR #227 꾸러미 1. care 줄의 대상 칸은 보통 턴 값이라 넘기기 표시가 위험한 말까지 닿지 않는다
+  it('[AC-42.1] 위험한 낱말이 든 말에 답한 뒤 넘기면 그 말은 다음 AI 재료에 없다', async () => {
+    const d = await talker()
+    aiSays({ target_slot: S1.key, slot_assignments: [{ part: '1.1', slot: S1.key }] })
+    await say(d, '그 이야기의 앞부분이에요.')
+    aiSays({ target_slot: S2.key })
+    await say(d, '가짜낱말 생각이 나요.')
+    const columns = async () =>
+      (await rows(d, 'talk_messages')).map((m) => [m.turn_kind, m.target_slot_key])
+    const plainBefore = await columns()
+    await skip(d)
+    // 표시는 보통 넘기기와 같다 — 위험한 말에 표시를 더하면 DB에서 그 말이 드러난다(DC-45)
+    expect(await marks(d)).toEqual([null, null, null, null, 'skipped', null])
+    expect((await columns()).slice(0, 5)).toEqual(plainBefore)
+
+    await say(d, '다른 이야기를 할게요.')
+    expect(sentInput()).toContain('다른 이야기를 할게요.')
+    expect(sentInput()).not.toContain('가짜낱말')
+    expect(sentInput()).not.toContain('앞부분')
+    expect(JSON.parse(sentInput())).toMatchObject({ care: false, mode: 'normal' })
+  })
+
+  it('[AC-42.1] 넘기지 않고 이어 말하면 그 말은 남고 계속 care다', async () => {
+    const d = await talker()
+    await say(d, '가짜낱말 생각이 나요.')
+    await say(d, '이어서 말할게요.')
+    expect(sentInput()).toContain('가짜낱말')
+    expect(JSON.parse(sentInput())).toMatchObject({ care: true, mode: 'care' })
+  })
+
+  it('[AC-42.1] 위험한 말보다 먼저 다른 칸에서 한 이야기는 재료에 남는다', async () => {
+    const d = await talker()
+    aiSays({ target_slot: S2.key })
+    await say(d, '먼저 한 이야기예요.')
+    aiSays({ target_slot: S3.key })
+    await say(d, '가짜낱말 생각이 나요.')
+    await skip(d)
+    await say(d, '다른 이야기를 할게요.')
+    expect(sentInput()).toContain('먼저 한 이야기예요.')
+    expect(sentInput()).not.toContain('가짜낱말')
+  })
+
+  it('[AC-42.1] 위험한 말 뒤로 몇 마디를 더 하고 넘겨도 그 말은 빠진다', async () => {
+    const d = await talker()
+    await say(d, '가짜낱말 생각이 나요.')
+    aiSays({ target_slot: S3.key })
+    await say(d, '그다음 한마디예요.')
+    await skip(d)
+    await say(d, '다른 이야기를 할게요.')
+    expect(sentInput()).not.toContain('가짜낱말')
+    // 이어서 한 말만 남으면 낱말이 없어 care가 꺼진 채 그 사연을 묻게 된다(BR-606)
+    expect(sentInput()).not.toContain('그다음 한마디')
+    expect(sentInput()).toContain('다른 이야기를 할게요.')
+  })
+
+  it('[AC-42.1] 답을 기다리다 넘긴 뒤 새로 한 이야기는 다음에 또 넘겨도 남는다', async () => {
+    const d = await talker()
+    during(async () => void (await skip(d)))
+    await say(d, '가짜낱말 생각이 나요.')
+    await say(d, '넘긴 뒤 새 이야기예요.')
+    await run('UPDATE talks SET consecutive_questions = 0 WHERE user_id = ?', d.userId)
+    aiSays({ target_slot: S4.key })
+    await say(d, '이어지는 이야기예요.')
+    await skip(d)
+    await say(d, '마지막 이야기예요.')
+    expect(sentInput()).toContain('넘긴 뒤 새 이야기예요.')
+    expect(sentInput()).not.toContain('가짜낱말')
+  })
+
+  it('[AC-42.1] 앞에서 이미 한 번 넘겼어도 그 뒤의 위험한 말은 빠진다', async () => {
+    const d = await talker()
+    await skip(d)
+    aiSays({ target_slot: S3.key })
+    await say(d, '가짜낱말 생각이 나요.')
+    await skip(d)
+    await say(d, '다른 이야기를 할게요.')
+    expect(sentInput()).not.toContain('가짜낱말')
+  })
+
+  it('[AC-42.1] 넘긴 뒤 새로 한 이야기는 다시 넘겨도 먼저 것까지만 빠진다', async () => {
+    const d = await talker()
+    aiSays({ target_slot: S2.key })
+    await say(d, '가짜낱말 생각이 나요.')
+    await skip(d)
+    aiSays({ target_slot: S4.key })
+    await run('UPDATE talks SET consecutive_questions = 0 WHERE user_id = ?', d.userId)
+    await say(d, '넘긴 뒤 새 이야기예요.')
+    await say(d, '이건 넘길 이야기예요.')
+    await skip(d)
+    await say(d, '마지막 이야기예요.')
+    expect(sentInput()).toContain('넘긴 뒤 새 이야기예요.')
+    expect(sentInput()).not.toContain('넘길 이야기')
+    expect(sentInput()).not.toContain('가짜낱말')
+  })
+
   it('[AC-39.1] 본문은 talk_version 하나이고 로그인·위조 방지 값을 먼저 본다', async () => {
     const d = await talker()
     const before = await snapshot(d)
