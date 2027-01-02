@@ -1,6 +1,11 @@
 'use client'
 
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryOptions,
+} from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import {
   createContext,
@@ -25,6 +30,7 @@ import {
   redirectTarget,
 } from '@/lib/auth-guard'
 import { isIdleExpired, IdleWatcher, type IdleStatus } from '@/lib/idle'
+import { clearTalkTab } from '@/lib/talk-tab'
 import { coversPublic, publicRedirect, viewerOf, type Viewer } from '@/lib/public-view'
 
 import { listenActivity } from './idle-activity'
@@ -64,6 +70,8 @@ function getGuard(queryClient: QueryClient) {
       // 진행 중인 이전 계정 요청 취소 + 받아 둔 자료 삭제
       void queryClient.cancelQueries({ queryKey: [PRIVATE_KEY] })
       queryClient.removeQueries({ queryKey: [PRIVATE_KEY] })
+      // 쓰던 글과 고른 문항(스펙 37)
+      clearTalkTab()
     },
     // 15분 시계(스펙 09). localStorage를 못 쓰는 곳은 lib/idle이 끝난 시계로 본다
     idleExpired: () =>
@@ -102,14 +110,25 @@ export function useAuth() {
   return value
 }
 
+// 개인 자료를 직접 고치거나 무효로 만들 때 쓰는 키. usePrivateQuery와 같은 자리를 가리킨다
+export function usePrivateKey() {
+  const { me } = useAuth()
+  return (key: readonly unknown[]) => [PRIVATE_KEY, me.csrfToken, ...key]
+}
+
 // 개인 자료 조회: 키에 현재 접속을 넣어 이전 계정의 늦은 응답이 새 계정 화면에 섞이지 않게 함
 export function usePrivateQuery<T>(
   key: readonly unknown[],
   fetcher: (signal: AbortSignal) => Promise<T>,
+  options: Pick<
+    UseQueryOptions<T>,
+    'gcTime' | 'staleTime' | 'refetchOnMount' | 'refetchOnWindowFocus' | 'refetchOnReconnect'
+  > = {},
 ) {
-  const { me } = useAuth()
+  const privateKey = usePrivateKey()
   return useQuery({
-    queryKey: [PRIVATE_KEY, me.csrfToken, ...key],
+    ...options,
+    queryKey: privateKey(key),
     queryFn: ({ signal }) => fetcher(signal),
     retry: false,
   })

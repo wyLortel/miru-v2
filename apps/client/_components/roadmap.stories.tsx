@@ -7,6 +7,7 @@ import Page from '@/app/roadmap/page'
 import { RoadmapView, type RoadmapState } from '@/app/roadmap/roadmap-view'
 import { Toaster } from '@/components/ui/sonner'
 import { IDLE_KEY } from '@/lib/idle'
+import { clearTalkTab, pickedQuestion } from '@/lib/talk-tab'
 import { ROAD, type CardState, type QuestionList, type QuestionRow } from '@/lib/roadmap'
 
 import preview from '../.storybook/preview'
@@ -376,20 +377,21 @@ const wired = () => (
 
 const goodServer = server(() => json(MIXED))
 export const WiredBoard = meta.story({
-  name: '[AC-19.16] 타도 주소와 요청에 문항 코드가 없고, 아직 없는 화면은 준비하고 있다고 알린다',
+  name: '[AC-19.16] 타면 대화로 가고, 주소와 요청에 문항 코드가 없다',
   render: wired,
   beforeEach: goodServer.start,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement)
     await userEvent.click(await c.findByRole('button', { name: /이어서 하기/ }))
-    await within(document.body).findByText('대화 화면은 준비하고 있어요.', undefined, {
+    await waitFor(() => expect(getRouter().push).toHaveBeenCalledExactlyOnceWith('/talk'), {
       timeout: 4000,
     })
-    await expect(getRouter().push).not.toHaveBeenCalled()
+    await expect(pickedQuestion()).toBe('engineer_vision')
     await expect([location.href, ...goodServer.calls].join()).not.toContain('engineer_vision')
     // AC-19.9: 고른 계절을 브라우저에 남기지 않는다(공용 PC)
     const season = canvasElement.querySelector<HTMLElement>('.rm-page')!.dataset.season!
     await expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain(season)
+    clearTalkTab()
   },
 })
 

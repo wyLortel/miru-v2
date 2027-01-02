@@ -116,3 +116,17 @@ export function HandCheck({ className }: { className?: string }) {
     </svg>
   )
 }
+
+// 집중 화면(SC-06~12) 문항 제목 밑의 짧은 한 획 — 시안 hand.css .q-head h1::after(D-068-4)
+export function HandStroke({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 64 10"
+      className={cn('block h-2.5 w-16 [stroke-width:2.4]', pen, className)}
+    >
+      <path d="M2 6 C 14 2, 26 2, 38 5 S 56 8, 62 4" />
+    </svg>
+  )
+}
