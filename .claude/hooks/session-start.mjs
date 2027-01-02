@@ -29,11 +29,30 @@ if (existsSync(active)) {
   out.push(`진행 중 계획: ${plans.length ? plans.join(', ') : '없음'}`)
 }
 
-const progress = join(root, 'docs/progress.md')
-if (existsSync(progress)) {
-  const text = readFileSync(progress, 'utf8')
-  const first = text.split(/\n(?=## \d{4}-)/)[1]
-  if (first) out.push(`마지막 인계 기록:\n${first.split('\n').slice(0, 14).join('\n')}`)
+// 인계 기록은 PR 하나 = 파일 하나(docs/progress/README.md — 한 파일에 쌓으면 PR마다 충돌했다).
+const progressDir = join(root, 'docs/progress')
+const notes = existsSync(progressDir)
+  ? readdirSync(progressDir)
+      .filter(
+        (f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f) && lstatSync(join(progressDir, f)).isFile(),
+      )
+      .sort()
+      .reverse()
+  : []
+if (notes.length) {
+  const text = readFileSync(join(progressDir, notes[0]), 'utf8')
+  out.push(
+    `마지막 인계 기록(docs/progress/${notes[0]}):\n${text.split('\n').slice(0, 14).join('\n')}`,
+  )
+  // 같은 날 안의 순서는 이름순일 뿐이다 — 그래서 그 앞 것도 이름을 보여 준다(리뷰 [4])
+  if (notes.length > 1)
+    out.push(`그 앞 인계(같은 날이면 순서 없음): ${notes.slice(1, 4).join(', ')}`)
+} else {
+  const legacy = join(root, 'docs/progress.md')
+  if (existsSync(legacy)) {
+    const first = readFileSync(legacy, 'utf8').split(/\n(?=## \d{4}-)/)[1]
+    if (first) out.push(`마지막 인계 기록:\n${first.split('\n').slice(0, 14).join('\n')}`)
+  }
 }
 
 const design = join(root, '.design')

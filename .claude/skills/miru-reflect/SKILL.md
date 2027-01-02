@@ -1,6 +1,6 @@
 ---
 name: miru-reflect
-description: MIRU 하네스 회고. 끝난 계획 파일(docs/plan/completed)·CLAUDE.md "배운 것"·progress.md "발견"에서 두 번 이상 나온 교정을 찾아, 글 규칙을 훅·harness:check·린트·테스트로 옮기자고 제안한다. 한 번도 막은 적 없는 검사는 빼자고 제안한다. "회고", "돌아보기", "/miru-reflect", 이슈 10개마다 사용.
+description: MIRU 하네스 회고. 끝난 계획 파일(docs/plan/completed)·CLAUDE.md "배운 것"·인계 기록(`docs/progress/`·옛 `docs/progress.md`) "발견"에서 두 번 이상 나온 교정을 찾아, 글 규칙을 훅·harness:check·린트·테스트로 옮기자고 제안한다. 한 번도 막은 적 없는 검사는 빼자고 제안한다. "회고", "돌아보기", "/miru-reflect", 이슈 10개마다 사용.
 ---
 
 # MIRU 회고 — 같은 교정이 두 번이면 검사로
@@ -11,9 +11,9 @@ description: MIRU 하네스 회고. 끝난 계획 파일(docs/plan/completed)·C
 
 ## 1. 모으기
 
-1. `docs/plan/completed/*.md`에서 마지막 회고 뒤의 파일을 읽는다(마지막 회고 날짜는 `docs/progress.md`에서 "회고"를 찾는다).
+1. `docs/plan/completed/*.md`에서 마지막 회고 뒤의 파일을 읽는다(마지막 회고 날짜는 `docs/progress/*-reflect.md` 파일 이름, 없으면 `docs/progress.md`에서 "회고"를 찾는다).
 2. 각 파일의 "결정 기록"에서 **교정**을 뽑는다: 리뷰어 지적으로 고친 것, 우영이 고쳐 준 것, 처음 빨간불이 안 났던 테스트, `skip:`된 단계.
-3. `CLAUDE.md` "배운 것", `docs/progress.md` "발견" 칸도 같이 본다.
+3. `CLAUDE.md` "배운 것", 인계 기록 "발견" 칸도 같이 본다.
 
 ## 2. 묶기
 
@@ -32,7 +32,7 @@ description: MIRU 하네스 회고. 끝난 계획 파일(docs/plan/completed)·C
 
 ## 4. 빼기 점검
 
-- 훅·`harness:check` 검사마다: 지난 회고 뒤로 한 번이라도 막았나(결정 기록·progress에서 찾는다)?
+- 훅·`harness:check` 검사마다: 지난 회고 뒤로 한 번이라도 막았나(결정 기록·인계 기록에서 찾는다)?
 - 한 번도 안 막았고, 큰일 4가지와도 관계없으면 "뺄 후보"로 적는다. 큰일 4가지를 막는 검사는 막은 적이 없어도 남긴다.
 - `scripts/harness/testids-baseline.txt`가 줄었는지 본다(번호 없는 옛 테스트가 남은 수).
 
@@ -58,4 +58,4 @@ description: MIRU 하네스 회고. 끝난 계획 파일(docs/plan/completed)·C
 - 번호 없는 옛 테스트: N개 (지난번 M개)
 ```
 
-- 우영이 "예"라고 한 것만 이슈로 만든다. 끝나면 `docs/progress.md`에 "회고 YYYY-MM-DD" 한 줄을 남긴다(다음 회고의 시작점).
+- 우영이 "예"라고 한 것만 이슈로 만든다. 끝나면 `docs/progress/YYYY-MM-DD-reflect.md`를 새로 남긴다(다음 회고의 시작점).
