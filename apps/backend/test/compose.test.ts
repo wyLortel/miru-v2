@@ -321,9 +321,23 @@ describe('중간 정리', () => {
     expect(check(aiOut(), { lines: q4 }, done).kind).not.toBe('mid_recap')
   })
 
-  it('[AC-22.19] care 턴과 피하기형 주의 턴에는 내지 않는다', () => {
+  it('[AC-22.19] care 턴이 중간 정리 차례면 기록만 중간 정리이고 나가는 글은 care 문장이다', () => {
     const heavy = { ...one, lines: [said(2, '과제를 했어요.', CARE_WORD)] }
-    expect(check(second, heavy).kind).not.toBe('mid_recap')
+    for (const v of [
+      check(second, heavy), // 두 번째 칸이 찬 턴
+      check(aiOut(), { lines: [...q4.slice(0, -1), said(8, CARE_WORD)] }), // 물음표 턴 4번 뒤
+    ]) {
+      expect([v.kind, v.by]).toEqual(['mid_recap', 'code'])
+      for (const helpNeeded of [true, false]) {
+        const r = turn(v, { care: true, helpNeeded })
+        expect([r.kind, r.targetSlot, r.text, r.chips]).toEqual(['mid_recap', null, CARE_LINE, []])
+        expect(r.body).not.toContain('여기까지 들은 말을')
+        expect(r.body).not.toContain('‘')
+      }
+    }
+  })
+
+  it('[AC-22.19] 피하기형 주의 턴에는 내지 않는다', () => {
     const avoid = check({ ...second, caution_item: 'C-A01' }, one)
     expect(avoid.kind).toBe('question')
     expect(turn(avoid).fixedLine).toBe(CAUTIONS_V1[0].line)
