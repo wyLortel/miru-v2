@@ -54,15 +54,15 @@ export async function loadScene(
   }
 }
 
-// 고치기 전에 보는 것: 보내지 않은 시기·높이를 옮길 점과, 한 줄이 있는지만. 판은 UPDATE가 본다
+// 고치기 전에 보는 것: 보내지 않은 시기·높이를 옮길 점과, 한 줄이 있는지만
 export function loadForEdit(db: D1Database, userId: string, sceneId: string) {
   return db
     .prepare(
-      `SELECT point_enc, line_enc IS NOT NULL AS has_line
+      `SELECT version, point_enc, line_enc IS NOT NULL AS has_line
        FROM graph_scenes WHERE id = ? AND user_id = ?`,
     )
     .bind(sceneId, userId)
-    .first<Pick<SceneRow, 'point_enc' | 'has_line'>>()
+    .first<Pick<SceneRow, 'version' | 'point_enc' | 'has_line'>>()
 }
 
 // null은 지우기, 없는 칸은 그대로 두기

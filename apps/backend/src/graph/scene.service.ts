@@ -143,10 +143,12 @@ export async function editScene(
   const field = TEXT_FIELDS.find((f) => fields[f] !== undefined)
   if (field && !row.has_line) return { error: 'line_required', field }
 
+  // 보낸 값이 지금 값과 같아도 판이 다르면 새 판을 알려 주지 않는다. 같은 요청이 다시 온 것인지
+  // 다른 창이 고친 것인지 구별할 수 없고, 새 판을 받은 옛 화면은 그사이 고친 글을 덮어쓴다(큰일 2).
+  // UPDATE도 판을 보지만 여기서도 본다 — 읽은 점이 그 판의 것이어야 보내지 않은 높이를 옮길 수 있다
+  if (row.version !== version) return { error: 'stale' }
   const change = await sealChange(key, ring, userId, edit, row.point_enc)
   const done = await updateScene(env.DB, { userId, sceneId, version, now }, change)
-  // 보낸 값이 지금 값과 같아도 판이 다르면 새 판을 알려 주지 않는다. 같은 요청이 다시 온 것인지
-  // 다른 창이 고친 것인지 구별할 수 없고, 새 판을 받은 옛 화면은 그사이 고친 글을 덮어쓴다(큰일 2)
   return done ? saved : { error: 'stale' }
 }
 
