@@ -430,7 +430,7 @@ describe('기록 (DC-21, I1)', () => {
     const lines = captureConsole()
 
     const me = await app.request('/api/v2/me', {}, env)
-    const missing = await app.request('/api/v2/zz-not-listed/123?q=abc', {}, env)
+    const missing = await app.request('/api/v2/zz-not-listed/123?q=xyz', {}, env)
 
     expect(lines).toHaveLength(2)
     const [meLine, missingLine] = lines.map((l) => JSON.parse(l) as Record<string, unknown>)
@@ -447,7 +447,8 @@ describe('기록 (DC-21, I1)', () => {
       request_id: missing.headers.get('x-request-id'),
     })
     expect(lines[1]).not.toContain('zz-not-listed')
-    expect(lines[1]).not.toContain('abc')
+    // 요청 번호는 무작위 16진수(0-9a-f)라 'abc'면 우연히 들어 있어 깨졌다(#222). xyz는 16진수에 없고, 기록 칸(error_name)의 영문자 모양은 똑같이 지나간다
+    expect(lines[1]).not.toContain('xyz')
     for (const line of lines.map((l) => JSON.parse(l) as object)) {
       expect(Object.keys(line).every((k) => LOG_KEYS.includes(k))).toBe(true)
     }

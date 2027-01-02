@@ -155,13 +155,15 @@ export async function playBoarding(root: HTMLElement, from: HTMLElement) {
     const cy = r.top + r.height / 2
     const radius = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy))
     root.appendChild(wipe)
-    await wipe.animate(
+    wipe.animate(
       [
         { clipPath: `circle(0px at ${cx}px ${cy}px)` },
         { clipPath: `circle(${radius}px at ${cx}px ${cy}px)` },
       ],
       { duration: 480, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' },
-    ).finished
+    )
+    // .finished를 기다리지 않는다. 컴퓨터가 바쁘면 브라우저가 그림을 몇 초씩 시작하지 않아(pending) 타도 넘어가지 않았다(#222)
+    await wait(480)
   } finally {
     // 화면이 바뀌지 않았으면 덮은 색을 걷는다
     setTimeout(() => {
