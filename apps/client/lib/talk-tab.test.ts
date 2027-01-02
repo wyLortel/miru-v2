@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { clearTalkTab, keptInput, pickedQuestion, pickQuestion } from './talk-tab'
+import { clearTalkTab, hiddenTalk, keptInput, pickedQuestion, pickQuestion } from './talk-tab'
 
 const store = new Map<string, string>()
 vi.stubGlobal('sessionStorage', {
@@ -32,5 +32,27 @@ describe('이 탭에만 두는 것', () => {
     expect(keptInput.get('a').text).toBe('')
     keptInput.open('a')
     expect(keptInput.get('a').text).toBe('')
+  })
+
+  it('[AC-45.5] 고른 가리기 범위는 문항을 바꿔도 남고, 로그아웃하면 지워진다', () => {
+    const heard = vi.fn()
+    const stop = hiddenTalk.subscribe(heard)
+    pickQuestion('why_japan')
+    hiddenTalk.set('me')
+    expect(heard).toHaveBeenCalledOnce()
+    pickQuestion('learning_struggle')
+    expect(hiddenTalk.get()).toBe('me')
+    clearTalkTab()
+    expect(hiddenTalk.get()).toBeNull()
+    expect(store.size).toBe(0)
+    stop()
+  })
+
+  it('[AC-45.5] 다시 보기를 누르면 저장소에서도 지우고, 모르는 값은 가리지 않은 것으로 본다', () => {
+    hiddenTalk.set('all')
+    hiddenTalk.set(null)
+    expect(store.size).toBe(0)
+    store.set('miru.hide', '이상한 값')
+    expect(hiddenTalk.get()).toBeNull()
   })
 })
