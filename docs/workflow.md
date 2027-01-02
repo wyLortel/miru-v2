@@ -68,11 +68,13 @@ gh issue view <번호>
 pnpm check            # lint(경계 규칙 포함) + typecheck + format
 pnpm test:typecheck
 pnpm test
+pnpm test:stories     # 화면 코드를 바꿨을 때 — 스토리 시험(진짜 크로미움). CI는 늘 돌린다
 pnpm build
 pnpm harness:check    # 토큰·문구·금지 패턴
 ```
 
 - 화면이면 `/miru-screen <SC>`: 310 / 375 / 1280px, 글꼴 120%, 시안과 나란히 캡처, 44px·대비·가로 스크롤 검사.
+- 스토리 시험에 크로미움이 없다고 나오면 한 번만 `pnpm --filter ./apps/client exec playwright install --only-shell chromium`.
 - 실제로 눌러 본다. 단위 테스트만 통과하고 끝내지 않는다(Anthropic: "사람 사용자처럼 끝까지").
 
 ## 5. 리뷰 — AI가 전부, 사람은 애매하고 중요한 것만

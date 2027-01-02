@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
+    "test:stories": "vitest run --project storybook",
     "fonts:hw": "python3 ../../scripts/fonts/subset-hw.py",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
