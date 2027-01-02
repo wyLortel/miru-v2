@@ -45,6 +45,7 @@ describe('로컬 열쇠 확인값 줄 만들기', () => {
     expect(await addCanaryRow(DB, key)).toBe('created')
 
     expect(await rows()).toMatchObject([{ key_version: CURRENT_KEY_VERSION }])
+    // 도구가 DB 줄을 다시 읽어 확인한 열쇠를 isolate가 기억하므로, 줄 자체는 도구 안의 확인과 위 rows()가 지킨다
     expect(await startTalk(key)).toEqual({ status: 201, code: undefined, talks: 1 })
   })
 
