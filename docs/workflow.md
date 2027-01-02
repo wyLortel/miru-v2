@@ -12,7 +12,7 @@
 
 ```sh
 git status && git log --oneline -5
-ls docs/progress | sort -r | head -3   # 가장 늦은 인계 기록 (PR 하나 = 파일 하나)
+ls docs/progress/20*.md | sort -r | head -3   # 가장 늦은 인계 기록 (PR 하나 = 파일 하나)
 gh issue view <번호>
 ```
 

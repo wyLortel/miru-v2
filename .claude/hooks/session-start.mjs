@@ -33,7 +33,9 @@ if (existsSync(active)) {
 const progressDir = join(root, 'docs/progress')
 const notes = existsSync(progressDir)
   ? readdirSync(progressDir)
-      .filter((f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f))
+      .filter(
+        (f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f) && lstatSync(join(progressDir, f)).isFile(),
+      )
       .sort()
       .reverse()
   : []
@@ -42,7 +44,9 @@ if (notes.length) {
   out.push(
     `마지막 인계 기록(docs/progress/${notes[0]}):\n${text.split('\n').slice(0, 14).join('\n')}`,
   )
-  if (notes.length > 1) out.push(`그 앞 인계: ${notes.slice(1, 4).join(', ')}`)
+  // 같은 날 안의 순서는 이름순일 뿐이다 — 그래서 그 앞 것도 이름을 보여 준다(리뷰 [4])
+  if (notes.length > 1)
+    out.push(`그 앞 인계(같은 날이면 순서 없음): ${notes.slice(1, 4).join(', ')}`)
 } else {
   const legacy = join(root, 'docs/progress.md')
   if (existsSync(legacy)) {

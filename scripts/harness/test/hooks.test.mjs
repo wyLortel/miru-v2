@@ -108,6 +108,14 @@ const cases = [
   ['.env.example은 통과', file('apps/client/.env.example'), 0],
   // 한 파일에 쌓으면 열린 PR끼리 늘 충돌한다 → PR 하나 = 새 파일 하나(docs/progress/README.md)
   ['옛 인계 기록 docs/progress.md 편집을 막는다', file('docs/progress.md'), 2],
+  [
+    '옛 인계 기록은 다른 worktree 절대경로로도 막는다',
+    hook('guard-files.mjs', {
+      cwd: root,
+      tool_input: { file_path: '/tmp/other-worktree/docs/progress.md' },
+    }),
+    2,
+  ],
   ['새 인계 기록 파일은 통과', file('docs/progress/2027-01-02-999.md'), 0],
   [
     '세션 시작 훅은 docs/progress/의 가장 늦은 인계를 보여 준다',

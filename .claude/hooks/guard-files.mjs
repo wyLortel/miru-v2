@@ -36,9 +36,10 @@ if (rel.startsWith('.design/') || filePath.includes('/Desktop/MIRU_설계/')) {
   )
 }
 
-if (rel === 'docs/progress.md') {
+// 다른 worktree의 절대경로로 고쳐도 rel이 ../가 되어 빠지지 않게 끝 경로도 본다(리뷰 [3])
+if (rel === 'docs/progress.md' || filePath.endsWith('/docs/progress.md')) {
   block(
-    '옛 인계 기록은 읽기만 한다. 새 기록은 docs/progress/YYYY-MM-DD-<이슈번호>.md 새 파일에 쓴다(PR끼리 충돌하지 않게 — docs/progress/README.md).',
+    '옛 인계 기록은 읽기만 한다. 새 기록은 docs/progress/YYYY-MM-DD-<이슈번호>.md 새 파일에 쓴다(PR끼리 충돌하지 않게 — docs/progress/README.md). dev를 받다 충돌했으면 `git checkout origin/dev -- docs/progress.md` 뒤 내 블록을 새 파일로 옮긴다.',
   )
 }
 
