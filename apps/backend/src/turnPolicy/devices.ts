@@ -15,3 +15,6 @@ export const FIRST_WRAPUP_TURN = 12 // NC-03
 export const SECOND_WRAPUP_TURN = 15
 export const MAX_WRAPUP_SUGGESTIONS = 2
 export const DONT_KNOW_STREAK = 3
+
+export const FILLED_TO_MID_RECAP = 2 // 열린 칸이 처음 이만큼 차면 중간 정리(D-056)
+export const QUESTION_RUN_TO_MID_RECAP = 4 // 물음표로 끝난 턴이 이만큼 이어져도 중간 정리

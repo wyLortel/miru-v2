@@ -9,6 +9,7 @@ import { changedFiles, scopeOf } from '../ci-scope.mjs'
 
 const cases = [
   ['스펙·계획·progress만', ['docs/spec/06-consent-screen.md', 'docs/progress.md'], 'docs'],
+  ['PR마다 새 인계 기록 파일', ['docs/progress/2027-01-02-122.md'], 'docs'],
   ['루트 안내 문서만', ['README.md', 'AGENTS.md', 'CLAUDE.md'], 'docs'],
   ['스킬 설명 문서만', ['.claude/skills/miru-task/SKILL.md'], 'docs'],
   ['문서 + 화면 코드 한 줄', ['docs/progress.md', 'apps/client/app/page.tsx'], 'full'],

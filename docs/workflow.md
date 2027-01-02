@@ -12,7 +12,7 @@
 
 ```sh
 git status && git log --oneline -5
-sed -n 1,40p docs/progress.md
+ls docs/progress/20*.md | sort -r | head -3   # 가장 늦은 인계 기록 (PR 하나 = 파일 하나)
 gh issue view <번호>
 ```
 
@@ -56,7 +56,7 @@ gh issue view <번호>
 
 ## 3. 구현
 
-- 이슈 범위만. 범위 밖에서 발견한 것은 `docs/progress.md` "발견"에 적고 손대지 않는다.
+- 이슈 범위만. 범위 밖에서 발견한 것은 인계 기록(`docs/progress/`) "발견"에 적고 손대지 않는다.
 - 코드 주석은 **왜**만 짧게(D/BR 번호). 무엇은 코드가 말한다.
 - DB 변경: `apps/backend/drizzle/`에 **새 번호의 SQL 파일**을 손으로 쓰고 `src/db/schema.ts`를 같이 고친다. `pnpm db:generate`는 쓰지 않는다 — STRICT·CHECK를 못 만들고, D1에서 표를 다시 만들면 CASCADE로 자식 줄이 지워진다(05 14-0, 스펙 03 정한 것 4). 둘의 일치는 `test/schema.test.ts` [AC-1.2], 부모 표 DROP·적용된 파일 고치기는 `harness:check migrations`가 막는다. 칸은 더하기만(NULL 허용·기본값).
 - API: `.design/02_내부설계/01_API_목록.md`의 경로·요청·응답·오류 모양 그대로. Zod `strict()`.
@@ -115,7 +115,7 @@ Closes #<번호>
 
 ## 7. 세션 끝
 
-- `docs/progress.md` 맨 위에 인계 기록을 더한다(아래 형식).
+- `docs/progress/YYYY-MM-DD-<이슈번호>.md` **새 파일**에 인계 기록을 쓴다(형식은 [progress/README](progress/README.md)). `docs/progress.md`에는 더하지 않는다 — 한 파일에 쌓으면 열린 PR끼리 늘 충돌한다.
 - 계획 파일을 `docs/plan/completed/`로 옮긴다(합쳐진 뒤).
 - 우영이 고쳐 준 실수가 있으면 `CLAUDE.md` "배운 것"에 한 줄.
 
