@@ -520,19 +520,46 @@ describe('정리만 하려고 열기 (wrapup_only, 스펙 43)', () => {
     expect(await snapshot(d.userId)).toBe(before)
   })
 
-  it('[AC-43.4] 은퇴 문항도 남은 초안은 정리하려고 열 수 있고, 새 이야기는 그대로 422다', async () => {
+  it('[AC-43.4] 은퇴 문항도 남은 초안은 정리하려고 열어 저장까지 되고, 새 이야기는 그대로 422다', async () => {
     const d = await newStudent()
-    await realDraft(d.userId, '남은 글')
+    const left = await realDraft(d.userId, '남은 글')
     const spy = vi.spyOn(catalog, 'getQuestion').mockReturnValue({ ...Q1, retired: true })
     try {
-      for (const start of ['fresh', 'resume'])
-        expect((await post(d, Q1.code, { start })).status, start).toBe(422)
+      for (const start of ['fresh', 'resume']) {
+        const res = await post(d, Q1.code, { start })
+        expect(res.status, start).toBe(422)
+        expect((await errorOf(res)).fields).toEqual([
+          { field: 'question', rule: 'retired_question' },
+        ])
+      }
       expect(await count('talks', 'user_id = ?', d.userId)).toBe(0)
       expect((await post(d, Q1.code, only)).status).toBe(201)
+      expect(await count('talks', 'user_id = ?', d.userId)).toBe(1)
+      const read = await app.request(
+        '/api/v2/question/wrapup',
+        { headers: { cookie: d.cookie, 'x-question-code': Q1.code } },
+        env,
+      )
+      const { talk_version, answer_version } = (await read.json()) as Record<string, number | null>
+      const saved = await app.request(
+        '/api/v2/question/wrapup/save',
+        {
+          method: 'POST',
+          headers: { ...writeHeaders(d), 'x-question-code': Q1.code },
+          body: JSON.stringify({
+            talk_version,
+            answer_version,
+            selected_draft_ids: [left],
+            shown_draft_ids: [left],
+          }),
+        },
+        env,
+      )
+      expect([read.status, saved.status]).toEqual([200, 200])
     } finally {
       spy.mockRestore()
     }
-    expect(await count('talks', 'user_id = ?', d.userId)).toBe(1)
+    expect(await count('slot_drafts', 'user_id = ?', d.userId)).toBe(0)
   })
 })
 

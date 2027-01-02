@@ -57,11 +57,15 @@ export function WrapupView({
   onSave,
 }: WrapupViewProps) {
   const count = chosenOf(slots, choices).length
+  const busy = saving && !notice // 안내가 떠 있으면 저장하는 중이 아니라 다시 읽는 중이다
   // 내용이 바뀌었다는 안내는 위에 두고 그리로 옮긴다: 다시 골라야 한다.
   // 저장이 안 됐다는 안내는 누른 버튼 곁에 둔다
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (notice?.tone === 'info') top.current?.focus()
+    if (notice?.tone !== 'info') return
+    top.current?.focus()
+    // focus()가 반쯤 보이는 곳까지 굴려 줄지는 브라우저마다 다를 수 있다 → 헤더에 가리지 않는 곳까지 직접 굴린다
+    top.current?.scrollIntoView({ block: 'nearest' })
   }, [notice])
 
   return (
@@ -72,7 +76,7 @@ export function WrapupView({
           tabIndex={-1}
           variant="info"
           role="status"
-          className="mb-4 max-md:mx-4 max-md:w-auto"
+          className="mb-4 scroll-mt-[calc(var(--hd-h)+var(--sp-4))] max-md:mx-4 max-md:w-auto"
         >
           <RefreshCw aria-hidden="true" />
           <NoticeText {...notice} />
@@ -86,7 +90,8 @@ export function WrapupView({
       )}
       <section
         aria-labelledby="wrapup-title"
-        className="md:rounded-card md:border md:border-line md:bg-background md:p-6 md:shadow-card"
+        // 휴대폰에서는 상자를 없앤다 — 아래에 붙는 영역이 이 상자 안에 갇혀 화면 밖으로 밀리지 않게
+        className="max-md:contents md:rounded-card md:border md:border-line md:bg-background md:p-6 md:shadow-card"
       >
         <div className="max-md:mx-4 max-md:rounded-banner max-md:border max-md:border-line max-md:p-4 max-md:shadow-card">
           <h2 id="wrapup-title" className="text-fs-20 leading-(--lh-tight) font-bold">
@@ -100,26 +105,32 @@ export function WrapupView({
           ))}
         </div>
         {/* 휴대폰에서는 늘 아래에 붙어 있다(엄지 자리) */}
-        <div className="mt-6 border-t border-line bg-background pt-5 max-md:sticky max-md:bottom-0 max-md:z-30 max-md:mt-4 max-md:max-h-[70dvh] max-md:overflow-y-auto max-md:px-3 max-md:pt-2.5 max-md:pb-[calc(var(--sp-3)+env(safe-area-inset-bottom))]">
-          <div className="text-fs-14 text-fg-2 max-md:text-fs-13">
-            <p className="font-semibold">체크하지 않은 말은 저장하면 사라져요.</p>
-            <p className="mt-1">
-              저장하면 교수님과 나눈 대화는 바로 지워져요. 칸에 담기지 않은 말도 함께 사라져요.
-            </p>
+        <div
+          data-slot="save-bar"
+          className="mt-6 border-t border-line bg-background pt-5 max-md:sticky max-md:bottom-0 max-md:z-30 max-md:mt-4 max-md:flex max-md:max-h-[70dvh] max-md:flex-col max-md:px-3 max-md:pt-2.5 max-md:pb-[calc(var(--sp-3)+env(safe-area-inset-bottom))]"
+        >
+          {/* 자리가 모자라면 이 안내만 구른다. 오류와 저장 버튼은 늘 보인다 */}
+          <div className="max-md:min-h-0 max-md:overflow-y-auto">
+            <div className="text-fs-14 text-fg-2 max-md:text-fs-13">
+              <p className="font-semibold">체크하지 않은 말은 저장하면 사라져요.</p>
+              <p className="mt-1">
+                저장하면 교수님과 나눈 대화는 바로 지워져요. 칸에 담기지 않은 말도 함께 사라져요.
+              </p>
+            </div>
+            <details className="group text-fs-13 text-fg-3">
+              <summary className="block min-h-11 cursor-pointer list-none py-3 leading-normal [&::-webkit-details-marker]:hidden">
+                <Clock aria-hidden="true" className="mr-1 inline size-3.5 align-[-0.125em]" />
+                지운 글은 가장 길게는 30일 동안 복구·감시 기록에 남을 수 있어요 ·{' '}
+                <span className="font-semibold whitespace-nowrap text-primary-700 underline">
+                  자세히
+                </span>
+              </summary>
+              <ul className="mb-2 list-disc pl-4.5 leading-relaxed">
+                <li>지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일) 남을 수 있어요.</li>
+                <li>AI에 보낸 글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.</li>
+              </ul>
+            </details>
           </div>
-          <details className="group text-fs-13 text-fg-3">
-            <summary className="block min-h-11 cursor-pointer list-none py-3 leading-normal [&::-webkit-details-marker]:hidden">
-              <Clock aria-hidden="true" className="mr-1 inline size-3.5 align-[-0.125em]" />
-              지운 글은 가장 길게는 30일 동안 복구·감시 기록에 남을 수 있어요 ·{' '}
-              <span className="font-semibold whitespace-nowrap text-primary-700 underline">
-                자세히
-              </span>
-            </summary>
-            <ul className="mb-2 list-disc pl-4.5 leading-relaxed">
-              <li>지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일) 남을 수 있어요.</li>
-              <li>AI에 보낸 글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.</li>
-            </ul>
-          </details>
           {count === 0 && (
             <p role="status" className="flex items-center gap-1.5 text-fs-14 text-danger-ink">
               <CircleAlert aria-hidden="true" className="size-4 flex-none" />한 문장 이상 골라
@@ -127,7 +138,7 @@ export function WrapupView({
             </p>
           )}
           {notice?.tone === 'error' && (
-            <Alert variant="error" className="mt-2">
+            <Alert variant="error" className="mt-2 flex-none">
               <CircleAlert aria-hidden="true" />
               <NoticeText {...notice} />
             </Alert>
@@ -137,6 +148,8 @@ export function WrapupView({
               <Button
                 asChild
                 variant="outline"
+                // 저장하는 중에는 지우고 있는 대화로 보내지 않는다
+                aria-disabled={busy || undefined}
                 className="min-h-11 max-md:border-transparent max-md:px-2"
               >
                 <Link href="/talk">
@@ -155,8 +168,7 @@ export function WrapupView({
               aria-disabled={count === 0 || saving || undefined}
               onClick={onSave}
             >
-              {/* 안내가 떠 있으면 저장하는 중이 아니라 다시 읽는 중이다 */}
-              {saving && !notice ? '저장하고 있어요' : `고른 ${count}문장 저장하기`}
+              {busy ? '저장하고 있어요' : `고른 ${count}문장 저장하기`}
             </Button>
           </div>
         </div>
@@ -172,6 +184,8 @@ const NoticeText = ({ title, body }: Notice) => (
   </p>
 )
 
+// 좁은 화면에서 학생 글의 자리를 빼앗지 않게 표시는 글 아래 줄로 내린다
+const marked = 'flex gap-2.5 max-md:flex-col max-md:gap-1'
 const mark =
   'flex-none self-start rounded-full bg-(--c-gray-100) px-2 py-0.5 text-fs-12 font-semibold text-fg-3'
 
@@ -194,7 +208,7 @@ function SlotBlock({
         )}
       </h3>
       {slot.existing.map((s) => (
-        <div key={s.id} className="mt-1.5 flex gap-2.5 px-3 py-2.5">
+        <div key={s.id} className={cn('mt-1.5 px-3 py-2.5', marked)}>
           <p data-who="me" className="min-w-0 flex-1 text-fs-15 whitespace-pre-wrap text-fg-2">
             {s.text}
           </p>
@@ -241,7 +255,8 @@ function DraftRow({
         checked={on}
         disabled={locked}
         onChange={(e) => onChange(e.target.checked)}
-        className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg"
+        // 키보드로 옮겨 온 줄이 헤더나 휴대폰 아래 영역(최대 70dvh)에 가리지 않게 굴린다
+        className="absolute inset-0 size-full cursor-pointer scroll-mt-(--hd-h) appearance-none rounded-lg max-md:scroll-mb-[70dvh]"
       />
       <span
         aria-hidden="true"
@@ -252,16 +267,18 @@ function DraftRow({
       >
         {on && <Check className="size-3.5 stroke-3" />}
       </span>
-      <span
-        data-who="me"
-        className={cn(
-          'min-w-0 flex-1 text-fs-15 whitespace-pre-wrap',
-          !on && 'text-fg-mute line-through',
-        )}
-      >
-        {draft.text}
+      <span className={cn('min-w-0 flex-1', marked)}>
+        <span
+          data-who="me"
+          className={cn(
+            'min-w-0 flex-1 text-fs-15 whitespace-pre-wrap',
+            !on && 'text-fg-mute line-through',
+          )}
+        >
+          {draft.text}
+        </span>
+        {draft.skipped && <span className={mark}>넘긴 이야기</span>}
       </span>
-      {draft.skipped && <span className={mark}>넘긴 이야기</span>}
     </label>
   )
 }

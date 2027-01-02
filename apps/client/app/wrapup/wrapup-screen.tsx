@@ -114,22 +114,40 @@ function WrappingUp({ code }: { code: string }) {
     recheck()
   }, [error, recheck])
 
-  // 다시 읽어 바꿔 그린다. 못 읽었으면 옛 내용과 체크를 그대로 두고 이유를 준다
-  async function reload(): Promise<OpenedWrapup | WrapupError> {
-    try {
-      const fresh = await openWrapup(ask)
-      // 그 사이 로그아웃했거나 화면을 떠났으면 지운 글을 되살리지 않는다
-      if (alive.current && client.getQueryData(wrapupKey)) client.setQueryData(wrapupKey, fresh)
-      return fresh
-    } catch (e) {
-      return e instanceof WrapupError ? e : new WrapupError('failed')
-    }
+  // 앞선 저장이 됐는지 아직 모른다 — 확인될 때까지 "저장하지 못했어요"라고 말하지 않는다(AC-43.17)
+  const unsure = useRef(false)
+  const failed = () => (unsure.current ? NOTICE.unknown : NOTICE.not_saved)
+
+  const reread = () =>
+    openWrapup(ask).catch((e) => (e instanceof WrapupError ? e : new WrapupError('failed')))
+
+  // 고른 문장이 이미 답변에 들어가 있으면 끝낸다
+  async function landed(wrapup: OpenedWrapup['wrapup'], ids: readonly string[]) {
+    const checked = await checkSaved(ask, wrapup, ids)
+    if (checked === 'saved') finish(ids.length)
+    if (checked === 'recheck') recheck()
+    return checked === 'saved'
   }
-  // 다시 읽은 결과에 맞는 안내. 초안이 남아 있으면 저장되지 않은 것이 확실하다(저장은 초안을 모두 지운다)
-  function noticeAfter(read: OpenedWrapup | WrapupError, ok: Notice): Notice {
-    if (!(read instanceof WrapupError)) return ok
-    if (read.reason === 'recheck') recheck()
-    return read.reason === 'empty' ? NOTICE.unknown : NOTICE.not_saved
+
+  // 저장이 막힌 뒤 다시 읽은 것으로 안내를 정한다. 저장된 것이 확인되면 null
+  async function settle(
+    wrapup: OpenedWrapup['wrapup'],
+    ids: readonly string[],
+    read: OpenedWrapup | WrapupError,
+    ok: Notice,
+  ): Promise<Notice | null> {
+    const lost = read instanceof WrapupError
+    // 저장은 초안을 모두 지운다 → 고른 초안이 하나라도 남아 있어야 저장되지 않은 것이 확실하다
+    if (!lost && read.wrapup.slots.some((s) => s.drafts.some((d) => ids.includes(d.id)))) {
+      unsure.current = false
+      // 그 사이 로그아웃했거나 화면을 떠났으면 지운 글을 되살리지 않는다
+      if (alive.current && client.getQueryData(wrapupKey)) client.setQueryData(wrapupKey, read)
+      return ok
+    }
+    // 여기부터는 화면을 바꾸지 않는다: 고른 문장이 어디로 갔는지 모른다(AC-43.18)
+    if (!lost || read.reason !== 'failed') unsure.current = true
+    if (lost && read.reason === 'recheck') recheck()
+    return (await landed(wrapup, ids)) ? null : failed()
   }
 
   function finish(count: number) {
@@ -171,32 +189,30 @@ function WrappingUp({ code }: { code: string }) {
         return null
       case 'recheck':
         recheck()
-        return NOTICE.not_saved
+        return failed()
       case 'stale':
-        return noticeAfter(await reload(), NOTICE.stale)
+        return settle(wrapup, ids, await reread(), NOTICE.stale)
       case 'pending': {
         setNotice(NOTICE.pending)
-        let read: OpenedWrapup | WrapupError | null = null
+        let read: OpenedWrapup | WrapupError = new WrapupError('failed')
         for (let n = 0; n < MAX_POLLS && alive.current; n++) {
           await wait(POLL_MS)
-          read = await reload()
+          read = await reread()
           // 답이 오면 대화의 판이 오른다
           if (read instanceof WrapupError || read.wrapup.talk_version !== wrapup.talk_version) break
         }
-        return read && noticeAfter(read, NOTICE.arrived)
+        return settle(wrapup, ids, read, NOTICE.arrived)
       }
-      case 'gone': {
-        // 404만으로는 저장된 것인지 지워진 것인지 모른다(AC-43.17)
-        const checked = await checkSaved(ask, wrapup, ids)
-        if (checked === 'saved') {
-          finish(ids.length)
-          return null
-        }
-        if (checked === 'recheck') recheck()
-        return checked === 'recheck' ? NOTICE.unknown : noticeAfter(await reload(), NOTICE.arrived)
-      }
-      default:
-        return NOTICE[result.kind]
+      case 'gone':
+        // 404만으로는 저장된 것인지 지워진 것인지 모른다
+        unsure.current = true
+        if (await landed(wrapup, ids)) return null
+        return settle(wrapup, ids, await reread(), NOTICE.arrived)
+      case 'unknown':
+        unsure.current = true
+        return failed()
+      case 'not_saved':
+        return failed()
     }
   }
 
@@ -224,7 +240,7 @@ function WrappingUp({ code }: { code: string }) {
         setChoices((now) => ({ ...now, [id]: on }))
       }}
       restarted={restarted}
-      closed={q?.retired_mine}
+      closed={q?.retired_mine ?? true} // 아직 모르면 새 이야기를 권하지 않는다
       notice={notice}
       saving={saving}
       onSave={() => void save(wrapup)}

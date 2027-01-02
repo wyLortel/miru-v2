@@ -226,6 +226,7 @@ let onOpen: Reply
 let onRead: Reply
 let onSave: Reply
 let onAnswer: Reply
+let onQuestions: Reply
 const json = (status: number, body: unknown) => Response.json(body, { status })
 const fail = (status: number, code: string) => json(status, { error: { code } })
 const talkOf = (...roles: string[]) =>
@@ -245,6 +246,7 @@ function serve(code: string | null = CODE) {
   onRead = () => json(200, wrapupOf())
   onSave = () => json(200, { answer_version: 1, saved_sentences: 7 })
   onAnswer = () => fail(404, 'NOT_FOUND')
+  onQuestions = () => json(200, RESTING)
   let alive = true
   localStorage.setItem(IDLE_KEY, String(Date.now()))
   if (code) pickQuestion(code)
@@ -258,7 +260,7 @@ function serve(code: string | null = CODE) {
       ['/question/wrapup', onRead],
       ['/question/wrapup/save', onSave],
       ['/question/answer', onAnswer],
-      ['/questions', () => json(200, RESTING)],
+      ['/questions', onQuestions],
     ]
     const reply = await (routes.find(([end]) => path.endsWith(end))?.[1]() ??
       (alive
@@ -295,6 +297,18 @@ const dropAndSave = async (root: HTMLElement) => {
   await userEvent.click(box(root, T2))
   await userEvent.click(saveButton(root))
 }
+// 그 문장들이 저장된 답변(API-21)
+const answered = () =>
+  json(200, {
+    slots: SLOTS.map((s) => ({
+      key: s.key,
+      sentences: s.drafts
+        .filter((d) => d.text !== T2)
+        .map((d) => ({ id: `n-${d.id}`, text: d.text })),
+    })),
+  })
+const UNSURE = '저장됐는지 확인하지 못했어요.'
+const STALE = '다른 창에서 이야기가 이어졌어요. 최신 내용으로 다시 고를게요.'
 const DONE = '내 답변에 6문장을 저장했어요. 교수님과 나눈 대화는 지웠어요.'
 const notSaved = async (root: HTMLElement) => {
   await expect(within(root).queryByText(/문장을 저장했어요/)).toBeNull()
@@ -336,7 +350,7 @@ export const WiredSave = meta.story({
 })
 
 export const WiredOnce = meta.story({
-  name: '[AC-43.12] 저장하는 동안 다시 눌러도 한 번만 보내고 체크도 잠긴다',
+  name: '[AC-43.12] 저장하는 동안 다시 눌러도 한 번만 보내고 체크와 대화로 돌아가는 길도 잠긴다',
   render: wired,
   beforeEach: () => serve(),
   play: async ({ canvasElement }) => {
@@ -346,6 +360,13 @@ export const WiredOnce = meta.story({
     await userEvent.click(c.getByRole('button', { name: '저장하고 있어요' }))
     await expect(saves()).toHaveLength(1)
     await expect(box(canvasElement, T1)).toBeDisabled()
+    // 지우는 중인 대화로 보내지 않는다 — 떠나면 저장됐다는 알림도 못 본다
+    const back = c.getByRole('link', { name: '대화로 돌아가기' })
+    await expect(back).toHaveAttribute('aria-disabled', 'true')
+    const went = fn()
+    window.addEventListener('click', (e) => went(e.defaultPrevented), { once: true })
+    await userEvent.click(back)
+    await expect(went).toHaveBeenCalledWith(true)
   },
 })
 
@@ -375,15 +396,7 @@ export const WiredLost = meta.story({
     await c.findByText('저장됐는지 확인하지 못했어요.')
     await notSaved(canvasElement)
     onSave = () => fail(404, 'NOT_FOUND')
-    onAnswer = () =>
-      json(200, {
-        slots: SLOTS.map((s) => ({
-          key: s.key,
-          sentences: s.drafts
-            .filter((d) => d.text !== T2)
-            .map((d) => ({ id: `n-${d.id}`, text: d.text })),
-        })),
-      })
+    onAnswer = answered
     await userEvent.click(saveButton(canvasElement))
     await c.findByText(DONE)
     await expect(at('/question/answer')[0].code).toBe(CODE)
@@ -418,6 +431,134 @@ export const WiredUnsure = meta.story({
   },
 })
 
+export const WiredUnread = meta.story({
+  name: '[AC-43.17] 404인데 답변도 정리 확인도 못 읽으면 저장 실패라고 단정하지 않는다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    await ready(canvasElement)
+    onSave = () => fail(404, 'NOT_FOUND')
+    onOpen = onAnswer = () => fail(503, 'TEXT_UNAVAILABLE')
+    await dropAndSave(canvasElement)
+    await within(canvasElement).findByText(UNSURE)
+    await notSaved(canvasElement)
+  },
+})
+
+export const WiredReplaced = meta.story({
+  name: '[AC-43.17] 다시 읽은 초안에 고른 것이 하나도 없으면 저장 안 됐다고 하지 않고 [AC-43.18] 고른 문장을 그대로 둔다. 답변에 있으면 저장됐다고 알린다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    onSave = () => Promise.reject(new TypeError('끊김'))
+    await dropAndSave(canvasElement)
+    await c.findByText(UNSURE)
+    // 저장된 뒤 다른 창이 새 대화를 열었다: 판이 다르면 409, 같으면 404다
+    const other = { ...slot('scene', '막혔던 장면', '이럴 때', []), drafts: [] as WrapupDraft[] }
+    const replies: [Reply, WrapupDraft[]][] = [
+      [() => fail(409, 'TALK_STALE'), []],
+      [() => fail(404, 'NOT_FOUND'), []],
+      [() => fail(409, 'TALK_STALE'), [{ id: 'new-0', text: '새 창에서 한 말' }]],
+    ]
+    for (const [reply, drafts] of replies) {
+      onSave = reply
+      onRead = () => json(200, wrapupOf({ talk_version: 1, slots: [{ ...other, drafts }] }))
+      const before = at('/question/answer').length
+      await userEvent.click(saveButton(canvasElement))
+      await waitFor(() => expect(at('/question/answer').length).toBeGreaterThan(before))
+      await c.findByText(UNSURE)
+      await expect(c.queryByText('새 창에서 한 말')).toBeNull()
+      await notSaved(canvasElement)
+    }
+    // 못 읽어도 앞서 모른다고 한 것을 "저장하지 못했어요"로 바꾸지 않는다
+    onRead = () => fail(503, 'TEXT_UNAVAILABLE')
+    await userEvent.click(saveButton(canvasElement))
+    await c.findByText(UNSURE)
+    await notSaved(canvasElement)
+    onAnswer = answered
+    await userEvent.click(saveButton(canvasElement))
+    await c.findByText(DONE)
+  },
+})
+
+export const WiredStaleUnread = meta.story({
+  name: '[AC-43.14] 다른 창이 바꿨는데 다시 불러오지도 못하면 옛 내용과 체크를 그대로 둔다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    await ready(canvasElement)
+    onSave = () => fail(409, 'ANSWER_STALE')
+    onRead = () => fail(503, 'TEXT_UNAVAILABLE')
+    await dropAndSave(canvasElement)
+    await within(canvasElement).findByText('저장하지 못했어요.')
+    await notSaved(canvasElement)
+  },
+})
+
+const headerBottom = () => document.querySelector('header')!.getBoundingClientRect().bottom
+export const WiredSeen = meta.story({
+  name: '[AC-43.15] 아래에서 저장을 눌러도 다시 고르라는 안내가 헤더에 가리지 않는다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    onSave = () => fail(409, 'TALK_STALE')
+    const save = saveButton(canvasElement)
+    // 안내가 생길 자리가 헤더 바로 밑에 걸치게 둔다
+    const card = save.closest('section')!
+    window.scrollBy(0, card.getBoundingClientRect().top - headerBottom() + 40)
+    await userEvent.click(save)
+    const title = await c.findByText(STALE)
+    await waitFor(() =>
+      expect(title.closest('[role=status]')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        headerBottom(),
+      ),
+    )
+  },
+})
+
+// 가장 좁고 낮은 휴대폰에서 글꼴을 120%로 키운 것
+const bigFont = () => {
+  const root = document.documentElement
+  root.style.setProperty('font-size', '120%', 'important')
+  const stop = serve()
+  return () => {
+    root.style.removeProperty('font-size')
+    stop()
+  }
+}
+export const WiredSmall = meta.story({
+  name: '[AC-43.18] 작은 휴대폰에서 글꼴을 키워도 오류 안내와 저장 버튼이 함께 보이고, 키보드로 옮긴 체크가 아래 영역에 가리지 않는다',
+  globals: mobile,
+  render: wired,
+  beforeEach: bigFont,
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    onSave = () => Promise.reject(new TypeError('끊김'))
+    await dropAndSave(canvasElement)
+    const title = await c.findByText(UNSURE)
+    await userEvent.click(c.getByText('자세히')) // 가장 길 때
+    window.scrollTo(0, 0)
+    const save = saveButton(canvasElement)
+    const bar = save.closest<HTMLElement>('[data-slot=save-bar]')!
+    const top = () => bar.getBoundingClientRect().top
+    for (const el of [title, save]) {
+      const at = el.getBoundingClientRect()
+      await expect(at.top).toBeGreaterThanOrEqual(top())
+      await expect(at.bottom).toBeLessThanOrEqual(window.innerHeight)
+      const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2)
+      await expect(el.contains(hit)).toBe(true)
+    }
+    for (const input of c.getAllByRole('checkbox')) {
+      input.focus()
+      const at = input.getBoundingClientRect()
+      await expect(at.top).toBeLessThan(top())
+      await expect(at.bottom).toBeGreaterThan(headerBottom())
+    }
+  },
+})
+
 export const WiredStale = meta.story({
   name: '[AC-43.15] 다른 창이 먼저 바꿨으면 다시 불러와 고르게 한다 [AC-43.14] 바꾼 체크는 남고 새 초안은 체크돼 온다',
   render: wired,
@@ -428,9 +569,7 @@ export const WiredStale = meta.story({
     onSave = () => fail(409, 'TALK_STALE')
     onRead = () => json(200, wrapupOf({ talk_version: 7, slots: fresh }))
     await dropAndSave(canvasElement)
-    const title = await c.findByText(
-      '다른 창에서 이야기가 이어졌어요. 최신 내용으로 다시 고를게요.',
-    )
+    const title = await c.findByText(STALE)
     await waitFor(() => expect(title.closest('[role=status]')).toHaveFocus())
     await expect(box(canvasElement, '다른 창에서 한 말이에요.')).toBeChecked()
     await notSaved(canvasElement)
@@ -499,6 +638,40 @@ export const WiredNoQuestion = meta.story({
   play: async () => {
     await waitFor(() => expect(getRouter().replace).toHaveBeenCalledWith('/'))
     await expect(at('/question/talk')).toHaveLength(0)
+  },
+})
+
+export const WiredRetired = meta.story({
+  name: '[AC-43.5] 은퇴 문항이거나 아직 모르면 새로 열린 대화로 가는 버튼을 보이지 않는다',
+  render: wired,
+  beforeEach: () => {
+    const stop = serve()
+    onOpen = () => talkOf('ai')
+    onQuestions = () => fail(503, 'TEXT_UNAVAILABLE')
+    return stop
+  },
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    await expect(c.queryByRole('link', { name: '이어서 이야기하기' })).toBeNull()
+  },
+})
+
+export const WiredRetiredMine = meta.story({
+  name: '[AC-43.5] 질문 리스트가 은퇴 문항이라고 하면 이야기하러 가는 버튼이 없다',
+  render: wired,
+  beforeEach: () => {
+    const stop = serve()
+    onOpen = () => talkOf('ai')
+    const questions = RESTING.questions.map((q) =>
+      q.code === CODE ? { ...q, retired_mine: true } : q,
+    )
+    onQuestions = () => json(200, { ...RESTING, questions })
+    return stop
+  },
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    await c.findByRole('heading', { name: HEAD.question.title })
+    await expect(c.queryByRole('link', { name: '이어서 이야기하기' })).toBeNull()
   },
 })
 
