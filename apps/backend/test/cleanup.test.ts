@@ -200,22 +200,35 @@ describe('B-01 매시 청소', () => {
     expect(await heartbeat('daily')).toEqual({ last_at: null, last_count: null })
   })
 
-  it('[AC-24.6] 묶음이 중간에 실패하면 대화도 시각도 그대로다', async () => {
+  it('[AC-24.6] 묶음이 중간에 실패하면 대화·장면·시각이 그대로고 다음 회차가 지운다', async () => {
     const u = await student()
     const t = await talk(u)
     await draft(u, { source_message_id: await message(t, u), source_fragment_no: 0 })
-    // 마지막 뒷정리 문장만 실패하게 한다
-    await run(
-      `CREATE TRIGGER fail_sweep BEFORE UPDATE OF source_fragment_no ON slot_drafts
-       BEGIN SELECT RAISE(ABORT, 'synthetic'); END`,
-    )
-    try {
-      await cleanup(END)
-    } finally {
-      await run(`DROP TRIGGER fail_sweep`)
+    // 밑그림 장면 정리도 같은 묶음이다(AC-24.5): 대화가 끝난 것과, 대화가 이미 없는 것
+    const scenes = [await scene(u), await scene(u)]
+    await sceneTalk(u, scenes[0])
+    // 뒷정리 두 문장을 하나씩 실패하게 한다
+    for (const when of ['UPDATE OF source_fragment_no ON slot_drafts', 'DELETE ON graph_scenes']) {
+      logged.length = 0
+      await run(
+        `CREATE TRIGGER fail_sweep BEFORE ${when} BEGIN SELECT RAISE(ABORT, 'synthetic'); END`,
+      )
+      try {
+        await cleanup(END)
+      } finally {
+        await run(`DROP TRIGGER fail_sweep`)
+      }
+      expect(JSON.parse(logged[0])).toMatchObject({ route: 'CRON /cleanup', result: 'UNCAUGHT' })
+      expect(await exists('talks', t)).toBe(true)
+      expect(await count('talks')).toBe(2)
+      for (const id of scenes) expect(await exists('graph_scenes', id)).toBe(true)
+      expect(await heartbeat('cleanup')).toEqual({ last_at: null, last_count: null })
     }
-    expect(await exists('talks', t)).toBe(true)
-    expect(await heartbeat('cleanup')).toEqual({ last_at: null, last_count: null })
+
+    await cleanup(END + HOUR)
+    expect(await count('talks')).toBe(0)
+    expect(await count('graph_scenes')).toBe(0)
+    expect(await heartbeat('cleanup')).toEqual({ last_at: END + HOUR, last_count: 2 })
   })
 })
 
