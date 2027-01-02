@@ -32,7 +32,7 @@
 3. [x] `lib/talk.ts` 시험 먼저 → 구현
 4. [x] 화면 + 스토리 — 검증: 스토리 시험
 5. [x] SC-04·SC-05 잇기(gcTime·무효화) — 검증: 두 화면 스토리
-6. [ ] 전체 검증 + harness:screen + 실제 서버로 눌러 보기 → pr-risk → 리뷰 → PR
+6. [x] 전체 검증 + harness:screen + 실제 서버로 눌러 보기 → pr-risk → 리뷰 → PR
 
 ## 물을 것
 
