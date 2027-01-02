@@ -1,10 +1,11 @@
 // API-27 GET /graph · API-28 POST /graph/scenes (스펙 25) — 진짜 로컬 D1에서(DC-22, I1·I3·I6·I10).
 // 학생 글은 합성만(D-048-4).
 import { env } from 'cloudflare:workers'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeCanary, sealKeyFor } from '../src/crypto/canary'
 import { loadKeyring } from '../src/crypto/keyring'
 import { openText, sealText } from '../src/crypto/textCrypto'
+import { insertScene } from '../src/graph/graph.repo'
 import { recallFirst } from '../src/graph/periods.v1'
 import app from '../src/index'
 import { CANARY, createStudent, loginAs, writeHeaders, type Device } from './helpers'
@@ -219,6 +220,12 @@ describe('GET /api/v2/graph', () => {
     ])
   })
 
+  it('[AC-25.8] what 초안이 있어도 무슨 일 칸은 한 번만 센다', async () => {
+    const d = await newStudent()
+    await sceneDraft(d.userId, await scene(d.userId), 'what')
+    expect((await graphOf(d)).points[0].filled_slots).toBe(1)
+  })
+
   it('[AC-25.9] 쉬는 장면 대화는 번호와 지워지는 한국 날짜만 온다', async () => {
     const d = await newStudent()
     const id = await scene(d.userId)
@@ -345,6 +352,27 @@ describe('POST /api/v2/graph/scenes', () => {
     })
   })
 
+  it('[AC-25.12] 첫 물음을 넣다 실패하면 장면도 대화도 0줄이다', async () => {
+    const userId = await createStudent()
+    const scene = (body: string) =>
+      ({
+        id: uuid(),
+        talkId: uuid(),
+        userId,
+        clientSendId: uuid(),
+        point: enc(4),
+        questionVersion: 1,
+        promptVersion: 1,
+        first: { id: uuid(), body },
+        now: T0,
+      }) as unknown as Parameters<typeof insertScene>[1]
+    // 마지막 문장만 DB CHECK(암호문 꼴)에 걸린다. 나눠 쓰면 대화 없는 장면이 남고,
+    // 매시 청소(#129)는 대화가 없는 한 줄 없는 장면을 지운다(D-071)
+    await expect(insertScene(DB, scene('잠그지 않은 글'))).rejects.toThrow(/CHECK/)
+    expect(await rowsOf(userId)).toEqual(NOTHING)
+    expect(await insertScene(DB, scene(enc(4)))).toBe(true)
+  })
+
   it('[AC-25.4] 방금 시작한 장면은 점이 아니라 쉬는 대화로만 보인다', async () => {
     const d = await newStudent()
     const { scene_id } = (await (await post(d, start())).json()) as Scene
@@ -355,10 +383,13 @@ describe('POST /api/v2/graph/scenes', () => {
 
   it('[AC-25.13] 첫 물음은 고른 시기의 묶음 물음이다', async () => {
     const d = await newStudent()
+    const outside = vi.spyOn(globalThis, 'fetch')
     for (const p of ['univ_1_1', 'high_1', 'middle', 'work'] as const) {
       const body = (await (await post(d, start(p))).json()) as Scene
       expect(body.talk.messages, p).toMatchObject([{ text: recallFirst(p) }])
     }
+    expect(outside).not.toHaveBeenCalled()
+    outside.mockRestore()
     expect(await count('ai_usage', 'user_id = ?', d.userId)).toBe(0)
   })
 
@@ -487,6 +518,16 @@ describe('POST /api/v2/graph/scenes', () => {
     const res = await post(d, body)
     expect([res.status, (await errorOf(res)).code]).toEqual([404, 'NOT_FOUND'])
     expect(await dump(d.userId)).toBe(before)
+  })
+
+  it('[AC-25.14] 장면까지 지워진 뒤 같은 번호를 보내면 새 장면이 201로 생긴다', async () => {
+    const d = await newStudent()
+    const body = start()
+    const old = (await (await post(d, body)).json()) as Scene
+    await run(`DELETE FROM graph_scenes WHERE id = ?`, old.scene_id)
+    const res = await post(d, body)
+    expect(res.status).toBe(201)
+    expect(((await res.json()) as Scene).scene_id).not.toBe(old.scene_id)
   })
 
   it('[AC-25.16] 모르는 시기·번호 꼴·모르는 칸은 422이고 아무 줄도 생기지 않는다', async () => {

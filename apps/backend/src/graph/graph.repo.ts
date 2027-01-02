@@ -13,6 +13,8 @@ type FilledRow = { scene_id: string; n: number }
 type RestingRow = { scene_id: string; last_at: number }
 export type ReflectionKind = 'rise' | 'fall' | 'values' | 'criteria'
 
+// 채움 수에 세는 칸. '무슨 일'은 한 줄(line_enc)로 이미 센다
+const TALK_SLOTS = SCENE_SLOTS.map((k) => `'${k}'`).join(', ')
 const LAST_AT = `coalesce(t.last_student_message_at, t.created_at)`
 
 // 글 칸은 이름만, 그것도 withNames일 때만 읽는다 — 안 읽은 글은 응답으로 샐 수 없다(BR-810).
@@ -33,7 +35,9 @@ export async function loadGraph(
     db
       .prepare(
         `SELECT scene_id, count(DISTINCT slot_key) AS n FROM slot_drafts
-         WHERE user_id = ? AND question_code = '${SCENE_QUESTION}' GROUP BY scene_id`,
+         WHERE user_id = ? AND question_code = '${SCENE_QUESTION}'
+           AND slot_key IN (${TALK_SLOTS})
+         GROUP BY scene_id`,
       )
       .bind(userId),
     db
@@ -71,6 +75,7 @@ export type NewScene = {
 }
 
 // 장면 → 대화 → 칸 상태 → 첫 물음을 한 묶음으로. 만들었으면 true.
+// 나누지 않는다: 매시 청소(#129)가 대화 없는 밑그림 장면을 지운다(D-071)
 // 같은 번호가 먼저 왔으면 유일 조건에 걸려 장면이 0줄이고, 뒤 문장들도 "내 장면 줄이 있나"를 보고
 // 함께 0줄이 된다(BR-502). 읽고 나서 쓰면 두 번 누른 요청이 모두 "없음"을 보고 지나간다
 export async function insertScene(db: D1Database, s: NewScene): Promise<boolean> {
