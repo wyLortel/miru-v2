@@ -124,7 +124,7 @@ const CONTENT_RULES = [
   [
     'must',
     /\b(DELETE\s+FROM|DROP\s+(TABLE|INDEX)|ALTER\s+TABLE\s+\w+\s+(DROP|RENAME))/i,
-    '지우는 SQL·칸 삭제 — 지우는 길은 네 곳뿐(I2), 더하기만(DC-22)',
+    '지우는 SQL·칸 삭제 — 지우는 길은 I2에 적은 때뿐(지금 코드: 7일 지난 대화·장면 지우기·탈퇴), 더하기만(DC-22)',
   ],
   [
     'must',
