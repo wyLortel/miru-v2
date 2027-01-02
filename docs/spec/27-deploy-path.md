@@ -23,7 +23,7 @@
 | AC-27.4 | MUST NOT | 운영 설정의 `AI_MODE`가 `off`가 아니면 **절대** 배포해서는 안 된다. `off`는 정한 값이 아니라서 서버가 AI를 부르지 않는다(스펙 17 AC-17.4). 실제 AI는 #151이 합쳐진 뒤 이 검사를 고치는 별도 PR로 켠다.                 |
 | AC-27.5 | MUST     | 시험과 운영은 Cloudflare 계정·Worker 이름·D1·화면 주소가 **반드시** 모두 달라야 하고, 자리 표시 값(`SET-ME`·`.invalid`)이 남아 있으면 배포를 멈춰야 한다.                                                                              |
 | AC-27.6 | MUST     | `vercel.json`은 화면 주소(host)마다 그 환경의 Worker로만 `/api/v2`를 보내**야 한다**. host 조건이 없는 rewrite는 **절대** 두지 않는다 — 모르는 주소(미리보기)에서는 어느 서버에도 닿지 않는다.                         |
-| AC-27.7 | MUST     | 로그를 켜면 `invocation_logs`는 **반드시** `false`여야 한다(06 B4). 미리보기 주소(`preview_urls`)는 꺼야 한다.                                                                                                          |
+| AC-27.7 | MUST     | `invocation_logs`는 **반드시** `false`, `redact_query_string`은 **반드시** `true`여야 한다(06 B4, 스펙 02). 미리보기 주소(`preview_urls`)는 꺼야 한다.                                                                                                          |
 | AC-27.8 | MUST     | 운영 배포는 마이그레이션보다 먼저 `check-deploy.mjs --release`(위험한 낱말 목록, #151)를 돌려야 한다. `check-deploy.mjs`가 `--release`를 모르면 **반드시** 멈춘다 — 모르는 인자를 무시하고 통과하면 검사가 없는 것과 같다. |
 
 ### DB → 서버 → 화면 (DC-22)

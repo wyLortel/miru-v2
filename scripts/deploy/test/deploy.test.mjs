@@ -158,12 +158,12 @@ test('[AC-27.6] 화면 주소가 다른 환경의 Worker를 부르거나 조건 
   )
 })
 
-test('[AC-27.7] 로그를 켜면 invocation_logs가 false여야 하고 미리보기 주소는 끈다', () => {
+test('[AC-27.7] 자동 호출 기록·주소의 물음표 뒤·미리보기 주소가 켜져 있으면 멈춘다', () => {
   const logs = (observability) => (s) => (s.configs.production.observability = observability)
-  assert.match(broken('production', logs({ enabled: true })), /invocation_logs/)
-  assert.match(broken('production', logs({ logs: { enabled: true } })), /invocation_logs/)
-  const safe = { enabled: true, logs: { enabled: true, invocation_logs: false } }
-  assert.equal(broken('production', logs(safe)), '')
+  for (const on of [undefined, { enabled: true }, { logs: { enabled: true } }])
+    assert.match(broken('production', logs(on)), /invocation_logs/)
+  const noRedact = { enabled: true, logs: { enabled: true, invocation_logs: false } }
+  assert.match(broken('production', logs(noRedact)), /redact_query_string/)
   assert.match(
     broken('staging', (s) => (s.configs.staging.preview_urls = true)),
     /preview_urls/,

@@ -4,5 +4,6 @@ import { writeFileSync } from 'node:fs'
 
 writeFileSync(
   'public/version.json',
-  JSON.stringify({ commit: process.env.VERCEL_GIT_COMMIT_SHA || 'local' }),
+  // prettier 꼴: 빌드 뒤에 돌린 format:check가 이 파일에서 걸리지 않게
+  `{ "commit": ${JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'local')} }\n`,
 )

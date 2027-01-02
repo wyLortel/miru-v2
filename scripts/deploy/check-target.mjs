@@ -35,9 +35,10 @@ export function targetProblems(target, { configs, vercel, releaseCheck }) {
   if (vars.AI_MODE !== AI_MODE[target])
     bad(`AI_MODE가 ${vars.AI_MODE}다 → ${target}은 ${AI_MODE[target]}만 내보낸다(AC-27.4)`)
   if (config.preview_urls !== false) bad('preview_urls를 끈다(AC-27.7)')
-  const logs = config.observability
-  if ((logs?.enabled || logs?.logs?.enabled) && logs.logs?.invocation_logs !== false)
-    bad('로그를 켜면 invocation_logs는 false다 — 헤더·IP가 남는다(06 B4)')
+  if (config.observability?.logs?.invocation_logs !== false)
+    bad('invocation_logs가 false가 아니다 — 헤더·IP가 남는다(06 B4)')
+  if (config.observability?.redact_query_string !== true)
+    bad('redact_query_string이 true가 아니다 — 주소에 로그인 코드가 남는다(AC-27.7)')
 
   const dbOf = (c) => c.d1_databases.find((d) => d.binding === 'DB')
   const db = dbOf(config)

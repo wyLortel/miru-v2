@@ -13,6 +13,16 @@
   "dev": {
     "port": 8787,
   },
+  // 시험·운영이 함께 물려받는다. 우리가 쓰는 한 줄(요청 번호·기능·결과·걸린 시간)만 남긴다.
+  // 자동 호출 기록에는 IP·브라우저 정보·주소가 들어간다 → 끈다(06 B4, BR-514 ③). 주소의 물음표 뒤(로그인 코드)도 가린다(스펙 02)
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+    },
+  },
   "d1_databases": [
     {
       "binding": "DB",
