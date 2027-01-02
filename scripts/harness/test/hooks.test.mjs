@@ -108,6 +108,13 @@ const cases = [
     2,
   ],
   ['Environment 바꾸기를 막는다', bash('gh api -X PUT repos/o/r/environments/production'), 2],
+  ['붙여 쓴 -XPUT도 막는다', bash('gh api -XPUT repos/o/r/environments/production'), 2],
+  ['-R을 앞에 둔 수동 실행도 막는다', bash('gh -R o/r workflow run deploy-prod.yml'), 2],
+  [
+    'graphql로 배포 승인을 막는다',
+    bash("gh api graphql -f query='mutation { approveDeployments }'"),
+    2,
+  ],
   ['Environment 보기는 통과', bash('gh api repos/o/r/environments'), 0],
   ['vercel CLI 배포를 막는다', bash('pnpm dlx vercel deploy --prod'), 2],
   ['PR 보기·검사 결과는 통과', bash('gh pr view 159 && gh pr checks 159'), 0],

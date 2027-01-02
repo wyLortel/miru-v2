@@ -30,13 +30,24 @@ export function lostTables(before, after) {
   )
 }
 
+export const canaryProblem = (rows) =>
+  rows[0]?.n === 1 ? null : '열쇠 확인값 줄이 없다 → docs/ops/deploy.md 2절 뒤 다시 돌린다'
+
 function query(target, sql) {
-  const out = execFileSync(
+  const out = run(
     'pnpm',
     ['exec', 'wrangler', 'd1', 'execute', 'DB', '--env', target, '--remote', '--json', '--command', sql],
     { cwd: join(root, 'apps/backend'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
   )
   return JSON.parse(out.slice(out.indexOf('[')))[0].results
+}
+// 실패한 wrangler의 출력을 통째로 찍지 않는다 — 공개 기록에 줄 수가 남는다
+function run(...args) {
+  try {
+    return execFileSync(...args)
+  } catch {
+    return fail('D1에 묻지 못했다 → 토큰 권한과 D1 번호를 본다')
+  }
 }
 const fail = (msg) => {
   console.error(`[배포 DB] ${msg}`)
@@ -61,8 +72,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       )
     console.log('마이그레이션 뒤 줄어든 표가 없다')
   } else if (job === 'canary') {
-    const [row] = query(target, "SELECT COUNT(*) AS n FROM key_canaries WHERE key_version = 'v1'")
-    if (row.n !== 1) fail('열쇠 확인값 줄이 없다 → docs/ops/deploy.md 2절 뒤 다시 돌린다')
+    const problem = canaryProblem(
+      query(target, "SELECT COUNT(*) AS n FROM key_canaries WHERE key_version = 'v1'"),
+    )
+    if (problem) fail(problem)
     console.log('열쇠 확인값 줄이 있다')
   } else if (job === 'revoke-sessions') {
     query(target, revokeSql(Date.now()))

@@ -40,9 +40,9 @@ export async function screenProblems(screen) {
   if (logout.status !== 204) problems.push(`로그아웃이 ${logout.status}다(기대 204)`)
   if (logout.headers.get('cache-control') !== 'no-store')
     problems.push(`로그아웃 Cache-Control이 no-store 하나가 아니다`)
-  const siteData = logout.headers.get('clear-site-data') ?? ''
-  if (!siteData || new Set(siteData.split(/,\s*/)).size !== siteData.split(/,\s*/).length)
-    problems.push('로그아웃 Clear-Site-Data가 한 번 오지 않았다')
+  const siteData = (logout.headers.get('clear-site-data') ?? '').split(/,\s*/).sort().join()
+  if (siteData !== '"cache","cookies","storage"')
+    problems.push('로그아웃 Clear-Site-Data가 cache·cookies·storage 한 번씩이 아니다')
   if (clears(logout) !== 1) problems.push('로그아웃 쿠키 삭제가 한 번 오지 않았다')
   return problems
 }
@@ -57,8 +57,10 @@ export async function secFetchSitePasses(screen) {
   return clears(await start('same-origin')) === 1 && clears(await start('cross-site')) === 0
 }
 
-async function retry(check, tries, seconds) {
+// passes: 연달아 몇 번 통과해야 하나. 새 판이 퍼지는 동안 옛 판이 대신 통과하지 않게
+export async function settle(check, { tries, seconds, passes = 1 }) {
   let problems = []
+  let passed = 0
   for (let i = 0; i < tries; i++) {
     if (i) await sleep(seconds * 1000)
     try {
@@ -66,8 +68,14 @@ async function retry(check, tries, seconds) {
     } catch (error) {
       problems = [`닿지 못했다(${error.cause?.code ?? error.name})`]
     }
-    if (!problems.length) return
+    passed = problems.length ? 0 : passed + 1
+    if (passed === passes) return []
   }
+  return problems.length ? problems : ['확인이 이어서 통과하지 않았다']
+}
+async function retry(check, options) {
+  const problems = await settle(check, options)
+  if (!problems.length) return
   for (const msg of problems) console.error(`[배포 확인] ${msg}`)
   process.exit(1)
 }
@@ -79,7 +87,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const screen = configs[target].vars.ALLOWED_ORIGINS
   if (part === 'worker') {
     const worker = new URL(rulesFor(vercel, new URL(screen).host)[0].destination).origin
-    await retry(() => workerProblems(worker), 6, 10)
+    await retry(() => workerProblems(worker), { tries: 12, seconds: 5, passes: 3 })
     console.log('Worker 확인 통과')
   } else if (part === 'screen' && commit) {
     // Deploy Hook은 "받았다"만 답한다. 그 커밋의 화면이 뜰 때까지 기다려야 진짜 성공이다
@@ -88,13 +96,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const live = (await (await fetch(`${screen}/version.json`)).json()).commit
         return live === commit ? [] : [`화면이 아직 ${commit}이 아니다(지금 ${live})`]
       },
-      40,
-      15,
+      { tries: 40, seconds: 15 },
     )
-    await retry(() => screenProblems(screen), 3, 10)
-    if (!(await secFetchSitePasses(screen)))
+    await retry(() => screenProblems(screen), { tries: 3, seconds: 10 })
+    // 알아보기만 한다. 통신 오류로 이미 나간 배포를 실패로 만들지 않는다(AC-27.14)
+    if (!(await secFetchSitePasses(screen).catch(() => false)))
       console.log(
-        '::warning::Vercel이 Sec-Fetch-Site를 Worker까지 넘기지 않는다 — 남의 글은 안전하지만 다른 사이트 링크로 로그아웃될 수 있다(스펙 21 AC-2.1)',
+        '::warning::Sec-Fetch-Site가 Worker까지 닿는 것을 확인하지 못했다. 안 닿으면 남의 글은 안전하지만 다른 사이트 링크로 로그아웃될 수 있다(스펙 21 AC-2.1)',
       )
     else console.log('Sec-Fetch-Site가 Worker까지 닿는다')
     console.log('화면 확인 통과')

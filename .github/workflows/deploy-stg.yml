@@ -65,6 +65,7 @@ jobs:
 
       # DB 더하기 (DC-22)
       - name: Count rows before migrating
+        id: count
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -75,7 +76,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 migrations apply DB --env staging --remote
+      # 마이그레이션이 중간에 실패해도 비교한다: 다시 돌리면 이미 줄어든 수가 기준이 되어 손실을 영영 모른다
       - name: Compare rows after migrating
+        if: ${{ !cancelled() && steps.count.outcome == 'success' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

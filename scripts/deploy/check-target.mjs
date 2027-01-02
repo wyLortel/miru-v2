@@ -71,6 +71,14 @@ export function targetProblems(target, { configs, vercel, releaseCheck }) {
     else if (!/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(worker))
       bad(`${worker}는 Workers 주소가 아니다`)
   }
+  // workers.dev 이름은 계정마다 하나다. 같은 계정이면 승인 없는 시험 토큰으로 운영 Worker·D1을 바꿀 수 있다
+  const account = (c) =>
+    hostOf(rulesFor(vercel, hostOf(c.vars.ALLOWED_ORIGINS))[0]?.destination).split('.')[1]
+  if (target === 'production' && account(config) === account(other))
+    bad(
+      '시험과 운영이 같은 Cloudflare 계정이다(AC-27.5)',
+      hostOf(rules[0]?.destination).endsWith('.invalid'),
+    )
   // 자동 배포가 켜져 있으면 승인·서버보다 화면이 먼저 나간다(06 A10)
   if (vercel.git?.deploymentEnabled !== false) bad('vercel.json git.deploymentEnabled를 끈다')
 

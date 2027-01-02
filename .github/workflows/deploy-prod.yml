@@ -74,6 +74,7 @@ jobs:
 
       # DB 더하기 (DC-22)
       - name: Count rows before migrating
+        id: count
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -84,7 +85,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 migrations apply DB --env production --remote
+      # 마이그레이션이 중간에 실패해도 비교한다: 다시 돌리면 이미 줄어든 수가 기준이 되어 손실을 영영 모른다
       - name: Compare rows after migrating
+        if: ${{ !cancelled() && steps.count.outcome == 'success' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -105,7 +108,11 @@ jobs:
       - name: Check the Worker
         run: node scripts/deploy/live-check.mjs worker production
 
-      # 화면
+      # 화면. Hook은 커밋이 아니라 main의 끝을 빌드한다 → 승인하지 않은 커밋이 끼어들지 않았는지 바로 앞에서 다시 본다
+      - name: Check again that this is still the latest main
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$latest" != "$GITHUB_SHA" ]; then echo "main이 앞으로 갔다 → 가장 새 실행을 승인한다"; exit 1; fi
       - name: Ask Vercel to build the screen
         env:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}

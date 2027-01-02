@@ -82,13 +82,17 @@ const RULES = [
   { test: (s) => /^gh\s+secret\b/.test(s), why: 'gh secret 금지(06 A11).' },
   {
     // 배포의 문은 우영의 승인이다. AI가 우영의 gh 로그인으로 승인하거나 문을 바꾸면 문이 없는 것과 같다(스펙 27 AC-27.1)
-    test: (s) =>
+    test: (raw) => {
+      const s = raw.replace(/^gh(\s+(-R|--repo)[=\s]\S+)+/, 'gh')
+      return (
       /^gh\s+workflow\s+(run|enable|disable)\b/.test(s) ||
       /^gh\s+variable\s+(set|delete)\b/.test(s) ||
       (/^gh\s+api\b/.test(s) &&
-        (/\/(pending_deployments|dispatches|deployment_protection_rule)\b/.test(s) ||
+        (/\/(pending_deployments|dispatches|deployment_protection_rule)\b|(approveDeployments|(create|update|delete)Environment)\b/.test(s) ||
           (/\/(environments|actions\/(variables|secrets))\b/.test(s) &&
-            /\s(-X|--method|-f|-F|--field|--raw-field|--input)\b/.test(s)))),
+            /\s(-X|-f|-F|--(method|field|raw-field|input)\b)/.test(s))))
+      )
+    },
     why: '배포 승인·워크플로 수동 실행·Environment와 저장소 변수 바꾸기 금지 — 우영이 직접 한다(D-070-1, docs/ops/deploy.md).',
   },
   {

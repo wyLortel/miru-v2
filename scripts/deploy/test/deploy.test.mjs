@@ -9,14 +9,15 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { environmentProblems } from '../check-environment.mjs'
 import { loadSettings, root, targetProblems } from '../check-target.mjs'
-import { countSql, lostTables, revokeSql, TABLES_SQL } from '../d1.mjs'
-import { screenProblems, secFetchSitePasses, workerProblems } from '../live-check.mjs'
+import { canaryProblem, countSql, lostTables, revokeSql, TABLES_SQL } from '../d1.mjs'
+import { screenProblems, secFetchSitePasses, settle, workerProblems } from '../live-check.mjs'
 
 const workflow = (name) => readFileSync(join(root, '.github/workflows', name), 'utf8')
 const DEPLOYS = ['deploy-stg.yml', 'deploy-prod.yml', 'revoke-sessions.yml']
 
 // ── 문 ──
 const gate = (over = {}) => ({
+  can_admins_bypass: false,
   protection_rules: [{ type: 'required_reviewers', reviewers: [{ type: 'User' }] }],
   deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
   ...over,
@@ -27,6 +28,8 @@ test('[AC-27.1] 환경이 없거나 승인자·브랜치 규칙이 빠지면 운
   assert.deepEqual(environmentProblems('production', gate(), main), [])
   assert.match(environmentProblems('production', null)[0], /없다/)
   assert.match(environmentProblems('production', gate({ protection_rules: [] }), main)[0], /승인자/)
+  const bypass = environmentProblems('production', gate({ can_admins_bypass: true }), main)
+  assert.match(bypass[0], /관리자 우회/)
   const open = gate({ deployment_branch_policy: null })
   assert.match(environmentProblems('production', open, [])[0], /main 하나가 아니다/)
   const two = [...main, { name: 'dev', type: 'branch' }]
@@ -60,6 +63,9 @@ test('[AC-27.3] 운영은 승인 뒤 첫 단계에서 이 커밋이 지금 main�
   const deploy = workflow('deploy-prod.yml').split('environment: production')[1]
   const latest = deploy.indexOf('git ls-remote origin refs/heads/main')
   assert.ok(latest > 0 && latest < deploy.indexOf('pnpm install'))
+  // Hook은 main의 끝을 빌드하므로 바로 앞에서 한 번 더
+  const again = deploy.lastIndexOf('git ls-remote origin refs/heads/main')
+  assert.ok(again > deploy.indexOf('live-check.mjs worker') && again < deploy.indexOf('curl --fail'))
 })
 
 // ── 설정 ──
@@ -75,7 +81,8 @@ function ready() {
   s.vercel = JSON.parse(
     JSON.stringify(s.vercel)
       .replaceAll(new URL(from).host, new URL(to).host)
-      .replaceAll('.workers.invalid', '.account.workers.dev'),
+      .replace('staging.workers.invalid', 'staging.test-account.workers.dev')
+      .replace('production.workers.invalid', 'production.live-account.workers.dev'),
   )
   s.releaseCheck = true
   return s
@@ -123,6 +130,12 @@ test('[AC-27.5] 자리 표시 값이 남거나 시험과 운영이 섞이면 멈
     }),
     /화면 주소가 같다/,
   )
+})
+
+test('[AC-27.5] 시험과 운영이 같은 Cloudflare 계정이면 운영을 멈춘다', () => {
+  const same = (s) =>
+    (s.vercel.rewrites[1].destination = s.vercel.rewrites[1].destination.replace('live', 'test'))
+  assert.match(broken('production', same), /같은 Cloudflare 계정/)
 })
 
 test('[AC-27.6] 화면 주소가 다른 환경의 Worker를 부르거나 조건 없는 rewrite가 있으면 멈춘다', () => {
@@ -208,9 +221,17 @@ test('[AC-27.9] 학생 글 표가 없던 DB에서 0002가 비우는 것은 봐�
   assert.equal(count(migrated('9999')).settings, 1)
 })
 
+test('[AC-27.9] 마이그레이션이 실패해도 줄 수를 비교한다', () => {
+  for (const name of ['deploy-stg.yml', 'deploy-prod.yml'])
+    assert.match(
+      workflow(name),
+      /Compare rows after migrating\n +if: \$\{\{ !cancelled\(\) && steps\.count\.outcome == 'success' \}\}/,
+    )
+})
+
 test('[AC-27.10] 줄 수는 기록에 찍지 않고 비밀값은 쓰는 단계에만 준다', () => {
   const source = readFileSync(join(root, 'scripts/deploy/d1.mjs'), 'utf8')
-  for (const [line] of source.matchAll(/console\.\w+\(.*/g))
+  for (const [line] of source.matchAll(/(console\.\w+|fail)\([^)]*/g))
     assert.doesNotMatch(line, /row|counts|before|after/)
   for (const name of DEPLOYS) {
     const yml = workflow(name)
@@ -219,6 +240,12 @@ test('[AC-27.10] 줄 수는 기록에 찍지 않고 비밀값은 쓰는 단계�
     for (const [, block] of yml.matchAll(/^(?:| {4})env:\n((?: {2,6}\S.*\n)+)/gm))
       assert.doesNotMatch(block, /secrets\./, name)
   }
+})
+
+test('[AC-27.11] 확인값 줄이 0개면 멈춘다', () => {
+  assert.match(canaryProblem([{ n: 0 }]), /확인값 줄이 없다/)
+  assert.ok(canaryProblem([]))
+  assert.equal(canaryProblem([{ n: 1 }]), null)
 })
 
 test('[AC-27.11] 확인값 줄을 서버 배포보다 먼저 보는 것은 시험 환경도 같다', () => {
@@ -281,11 +308,22 @@ test('[AC-27.12] 로그인 없이 열리는 API가 있으면 Worker 확인이 �
   assert.match((await withServer(api(200), workerProblems))[0], /\/me가 200/)
 })
 
+test('[AC-27.12] 한 번 통과한 뒤 깨지면 통과로 치지 않는다', async () => {
+  const answers = [[], ['깨짐'], [], [], []]
+  const check = async () => answers.shift() ?? ['끝']
+  assert.deepEqual(await settle(check, { tries: 4, seconds: 0, passes: 3 }), [
+    '확인이 이어서 통과하지 않았다',
+  ])
+  answers.splice(0, answers.length, [], ['깨짐'], [], [], [])
+  assert.deepEqual(await settle(check, { tries: 5, seconds: 0, passes: 3 }), [])
+})
+
 test('[AC-27.13] 로그아웃 헤더가 사라지거나 두 번 오면 화면 확인이 실패한다', async () => {
   const run = (logout) => withServer(screen({ logout }), screenProblems)
   assert.deepEqual(await run({}), [])
   assert.match((await run({ 'cache-control': ['no-store', 'no-store'] }))[0], /no-store/)
   assert.match((await run({ 'clear-site-data': '' }))[0], /Clear-Site-Data/)
+  assert.match((await run({ 'clear-site-data': '"cache"' }))[0], /Clear-Site-Data/)
   const twice = ['"cache", "cookies", "storage"', '"cache", "cookies", "storage"']
   assert.match((await run({ 'clear-site-data': twice }))[0], /Clear-Site-Data/)
   assert.match((await run({ 'set-cookie': [CLEAR, CLEAR] }))[0], /쿠키 삭제/)

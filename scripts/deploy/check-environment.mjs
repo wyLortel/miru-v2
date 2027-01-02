@@ -15,6 +15,9 @@ export function environmentProblems(target, environment, branchPolicies) {
     !rules.some((r) => r.type === 'required_reviewers' && r.reviewers?.length > 0)
   )
     problems.push('승인자(Required reviewers)가 없다')
+  // 혼자 쓰는 저장소라 우영이 관리자다. 우회가 켜져 있으면 승인 없이도 지나간다
+  if (target === 'production' && environment.can_admins_bypass !== false)
+    problems.push('관리자 우회(Allow administrators to bypass)가 켜져 있다')
   const names = (branchPolicies ?? []).map((p) => `${p.type ?? 'branch'}:${p.name}`)
   if (
     environment.deployment_branch_policy?.custom_branch_policies !== true ||
