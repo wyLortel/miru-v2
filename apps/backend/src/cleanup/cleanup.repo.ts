@@ -42,13 +42,16 @@ export function clearDeadFragments(db: D1Database) {
 // 대화가 없는 밑그림 장면(한 줄이 아직 없음)을 대화와 같은 묶음에서 지운다(D-071).
 // 남기면 점 목록에도 없고 학생이 열 길도 없는 줄이 쌓인다. 학생이 쓴 글이 하나라도 붙어 있으면 남긴다(큰일 2).
 // 장면과 대화를 따로 만들면 그 사이 여기 걸린다 → 장면 시작은 한 묶음이어야 한다(#145)
-export function clearEmptyScenes(db: D1Database) {
-  return db.prepare(
+// only: 학생이 누른 지우기는 그 장면 하나만 본다(스펙 39). 없으면 모든 학생의 것(매시 청소)
+export function clearEmptyScenes(db: D1Database, only?: { userId: string; sceneId: string }) {
+  const statement = db.prepare(
     `DELETE FROM graph_scenes
      WHERE line_enc IS NULL AND name_enc IS NULL AND memo_enc IS NULL
        AND NOT EXISTS (SELECT 1 FROM talks t WHERE t.scene_id = graph_scenes.id)
-       AND NOT EXISTS (SELECT 1 FROM slot_drafts d WHERE d.scene_id = graph_scenes.id)`,
+       AND NOT EXISTS (SELECT 1 FROM slot_drafts d WHERE d.scene_id = graph_scenes.id)
+       ${only ? 'AND id = ? AND user_id = ?' : ''}`,
   )
+  return only ? statement.bind(only.sceneId, only.userId) : statement
 }
 
 // 끝난 시각이 endedBy 이전인 세션(B-02): 끊은 때·총시간 한도·유휴 한도 중 가장 이른 때가 끝난 시각이다.
