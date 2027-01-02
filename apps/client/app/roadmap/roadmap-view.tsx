@@ -24,6 +24,8 @@ import {
   type Season,
 } from '@/lib/roadmap'
 
+import { EraseDialog } from '../question-list-view'
+
 import { Board, cardIn } from './board'
 import { BoardMobile } from './board-mobile'
 import { playBoarding, playMoment, reducedMotion, wait, whenShown } from './motion'
@@ -50,11 +52,13 @@ export function RoadmapView({
   state,
   onRetry,
   onBoard,
+  onErase,
   season: fixed,
 }: {
   state: RoadmapState
   onRetry: () => void
   onBoard: (q: QuestionRow) => void
+  onErase?: (code: string) => void // 넘기지 않으면 [지금 지우기]가 보이지 않는다(AC-18.12)
   season?: Season // 견본·시험에서만 정한다
 }) {
   const mobile = useMobile()
@@ -65,7 +69,13 @@ export function RoadmapView({
   return (
     <div className={`rm-page ${mobile ? 'rm-mobile' : 'rm-pc'}`} data-season={season}>
       {state.status === 'ready' ? (
-        <Ready list={state.list} season={season} mobile={mobile} onBoard={onBoard} />
+        <Ready
+          list={state.list}
+          season={season}
+          mobile={mobile}
+          onBoard={onBoard}
+          onErase={onErase}
+        />
       ) : (
         <>
           <div className={mobile ? 'rm-m-intro' : 'rm-intro'}>
@@ -105,11 +115,13 @@ function Ready({
   season,
   mobile,
   onBoard,
+  onErase,
 }: {
   list: QuestionList
   season: Season
   mobile: boolean
   onBoard: (q: QuestionRow) => void
+  onErase?: (code: string) => void
 }) {
   const rows = list.questions
   const cards = coreCards(rows)
@@ -184,7 +196,7 @@ function Ready({
   const resume = rows.find((q) => q.code === list.resume_code)
   const start = resume ?? cards.find((q) => q.card_state === '시작 전')
   const how = first && <How />
-  const note = <RestNote rows={rows} onBoard={go} />
+  const note = <RestNote rows={rows} onBoard={go} onErase={onErase} />
   const board = { season, cards, rows, active, onSelect: setActive, onBoard: go }
 
   if (mobile)
@@ -333,16 +345,20 @@ function How() {
   )
 }
 
-// 쉬는 대화 안내(D-064). [지금 지우기]는 지우는 API(#126)가 생기면 여기에 더한다
+// 쉬는 대화 안내(D-064)
 function RestNote({
   rows,
   onBoard,
+  onErase,
 }: {
   rows: readonly QuestionRow[]
   onBoard: (q: QuestionRow, from: HTMLElement) => void
+  onErase?: (code: string) => void
 }) {
   const [soonest, ...more] = restingTalks(rows)
   if (!soonest) return null
+  const erase = (q: QuestionRow, underline = false) =>
+    onErase && <EraseDialog q={q} title={taggedTitle(q)} onErase={onErase} underline={underline} />
   return (
     <div className="rm-rest-note">
       <p className="rm-rest1">
@@ -350,6 +366,7 @@ function RestNote({
           이 대화는 <b>{deleteDay(soonest.expires_at!)} 밤 12시</b>에 지워져요
           <small>더 이야기하면 그날부터 다시 7일 남아요</small>
         </span>
+        {erase(soonest, true)}
       </p>
       {more.length > 0 && (
         <details className="rm-more">
@@ -366,6 +383,7 @@ function RestNote({
                 >
                   이어 하기
                 </button>
+                {erase(q)}
               </li>
             ))}
           </ul>

@@ -124,11 +124,12 @@ describe('장면 대화 지우기', () => {
     const d = await talker()
     const empty = await scene(d.userId, { line: null })
     const other = await scene(d.userId, { line: null })
+    const alone = await scene(d.userId, { line: null }) // 대화가 없는 밑그림도 누른 장면이 아니면 청소의 일이다
     const t = await sceneTalk(d.userId, empty, Date.now())
     await message(t, d.userId)
     await sceneTalk(d.userId, other, Date.now())
     expect(await leftOf(await erase(d, at(empty)))).toEqual([200, { drafts_left: 0 }])
-    expect(await scenes(d)).toEqual([other])
+    expect(await scenes(d)).toEqual([other, alone])
     expect((await rows(d, 'talks')).map((x) => x.scene_id)).toEqual([null, other])
   })
 

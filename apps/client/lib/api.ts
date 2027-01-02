@@ -5,18 +5,22 @@ export type WriteResult =
   { ok: true; response: Response } | { ok: false; reason: 'expired' | 'forbidden' | 'failed' }
 
 export const CSRF_HEADER = 'x-csrf-token'
+// 문항 코드는 주소가 아니라 헤더로 보낸다(P1, D-045)
+export const QUESTION_HEADER = 'x-question-code'
 
 export async function apiWrite(
   path: string,
   {
     method,
     csrfToken,
+    questionCode,
     body,
   }: {
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     // null은 세션이 없는 가입 대기(SC-03)뿐 — 위조 방지 값을 받을 세션이 없다(docs/spec/04 "정하지 않은 것").
     // 세션이 있는 쓰기는 늘 값을 넘긴다. 서버는 세션이 있으면 값이 없을 때 403이다
     csrfToken: string | null
+    questionCode?: string
     body?: unknown
   },
 ): Promise<WriteResult> {
@@ -27,6 +31,7 @@ export async function apiWrite(
       cache: 'no-store',
       headers: {
         ...(csrfToken === null ? {} : { [CSRF_HEADER]: csrfToken }),
+        ...(questionCode === undefined ? {} : { [QUESTION_HEADER]: questionCode }),
         // 본문이 없어도(로그아웃·탈퇴) 늘 붙인다 — 서버는 JSON이 아닌 쓰기를 415로 막는다(BR-110, 2026-12-28 우영 결정)
         'content-type': 'application/json',
       },

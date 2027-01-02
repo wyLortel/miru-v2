@@ -48,7 +48,7 @@ type Actions = {
   // 문항 코드를 주소에 넣지 않으려고(P1) 링크가 아니라 버튼으로 받는다
   onOpen: (code: string) => void
   onCollection: () => void
-  // API-13(#126)이 없으면 넘기지 않는다 → [지금 지우기]가 보이지 않는다(AC-18.12)
+  // 넘기지 않으면 [지금 지우기]가 보이지 않는다(AC-18.12)
   onErase?: (code: string) => void
 }
 
@@ -208,7 +208,7 @@ function Resume({ data, onOpen, onErase }: { data: QuestionList } & Actions) {
                 더 이야기하면 그날부터 다시 7일 남아요
               </small>
             </p>
-            {onErase && <EraseDialog q={q} onErase={onErase} underline />}
+            {onErase && <EraseDialog q={q} title={titleOf(q)} onErase={onErase} underline />}
           </div>
           {others.length > 0 && (
             <MoreResting questions={others} onOpen={onOpen} onErase={onErase} />
@@ -258,7 +258,7 @@ function MoreResting({
                 >
                   이어 하기
                 </Button>
-                {onErase && <EraseDialog q={q} onErase={onErase} />}
+                {onErase && <EraseDialog q={q} title={titleOf(q)} onErase={onErase} />}
               </span>
             </li>
           ))}
@@ -268,14 +268,16 @@ function MoreResting({
   )
 }
 
-// ---------- 지금 지우기 확인 (OV-10, D-065) ----------
+// ---------- 지금 지우기 확인 (OV-10, D-065) — SC-05도 쓴다 ----------
 // 지워지는 것과 남는 것을 나란히 — 다 사라지는 줄 알고 겁내거나, 안 지워진 줄 아는 일이 없게.
-function EraseDialog({
+export function EraseDialog({
   q,
+  title,
   onErase,
   underline = false,
 }: {
-  q: QuestionItem
+  q: Pick<QuestionItem, 'code' | 'title' | 'expires_at' | 'drafts_left'>
+  title: string // 창에 보일 제목(번호 포함)
   onErase: (code: string) => void
   underline?: boolean
 }) {
@@ -310,7 +312,7 @@ function EraseDialog({
           <AlertDialog.Title className="text-fs-20 leading-(--lh-tight) font-bold">
             교수님과 나눈 대화를 지울까요?
           </AlertDialog.Title>
-          <p className="mt-1.5 text-fs-15 font-bold">{titleOf(q)}</p>
+          <p className="mt-1.5 text-fs-15 font-bold">{title}</p>
           <AlertDialog.Description asChild>
             <dl className="mt-3 mb-1 divide-y divide-line overflow-hidden rounded-md border border-line">
               <div className={row}>

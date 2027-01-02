@@ -102,6 +102,12 @@ export function useAuth() {
   return value
 }
 
+// 개인 자료를 직접 고치거나 무효로 만들 때 쓰는 키. usePrivateQuery와 같은 자리를 가리킨다
+export function usePrivateKey() {
+  const { me } = useAuth()
+  return (key: readonly unknown[]) => [PRIVATE_KEY, me.csrfToken, ...key]
+}
+
 // 개인 자료 조회: 키에 현재 접속을 넣어 이전 계정의 늦은 응답이 새 계정 화면에 섞이지 않게 함
 export function usePrivateQuery<T>(
   key: readonly unknown[],

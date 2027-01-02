@@ -2,9 +2,10 @@
 import { env } from 'cloudflare:workers'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HELP_LINES, INVITE, SLOT_USED_UP } from '../src/guard/phrases'
+import { writeSkip, type Skip as SkipRow } from '../src/talk/skip.repo'
 import { CARE_WORDS } from '../src/turnPolicy/careWords'
-import { CANARY, type Device } from './helpers'
-import { answer, count, run, sentence, talk } from './rows'
+import { CANARY, createStudent, type Device } from './helpers'
+import { answer, count, enc, run, sentence, talk, uuid } from './rows'
 import {
   Q1,
   Q2,
@@ -326,6 +327,35 @@ describe('남의 것·잠금', () => {
       () => call(d, 'POST', `${TALK}/skip`, { body: { talk_version: 0 }, e }),
       [503, 'KEY_UNAVAILABLE'],
     )
+  })
+
+  it('[AC-39.5] 넘기기 묶음은 판·주인·만료가 하나라도 틀리면 한 줄도 쓰지 않는다', async () => {
+    const d = await talker()
+    const { id } = (await talkRow(d))!
+    const row: SkipRow = {
+      talkId: id,
+      userId: d.userId,
+      seenVersion: 0,
+      cutoff: 0,
+      now: Date.now(),
+      slot: S1.key,
+      from: 0,
+      consecutiveQuestions: 2,
+      askedSlot: S2.key,
+      notice: { id: uuid(), kind: 'prepared', targetSlot: S2.key, body: enc(4) as never },
+    }
+    const before = await snapshot(d)
+    const wrong = [
+      { seenVersion: 1 },
+      { cutoff: Date.now() + 1000 },
+      { userId: await createStudent() },
+      { talkId: uuid() },
+    ]
+    for (const over of wrong) {
+      expect(await writeSkip(env.DB, { ...row, ...over })).toBe(false)
+      expect(await snapshot(d)).toBe(before)
+    }
+    expect(await writeSkip(env.DB, row)).toBe(true)
   })
 
   it('[I1] 넘긴 학생 글은 로그에도 응답에도 DB 평문 칸에도 없다', async () => {

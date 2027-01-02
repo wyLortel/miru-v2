@@ -227,6 +227,7 @@ export const Failed = meta.story({
 
 // ---------- 배선 ----------
 let questionsReply: () => Response | Promise<Response>
+let eraseReply: (init: RequestInit) => Response | Promise<Response>
 let session: string
 const calls: string[] = []
 const realFetch = globalThis.fetch
@@ -245,6 +246,7 @@ function serve(csrfToken: string) {
       if (reply.status === 401) alive = false
       return reply
     }
+    if (path === '/api/v2/question/talk') return eraseReply(init!)
     return alive
       ? Response.json({ loggedIn: true, consent: 'current', csrfToken: session })
       : new Response(null, { status: 401 })
@@ -262,7 +264,7 @@ const home = () => (
 )
 
 export const WiredLoad = meta.story({
-  name: '[AC-18.10] 첫 화면은 /me와 /questions만 부르고, 카드를 눌러도 주소에 문항 코드가 없다 [AC-18.12] 지우기 버튼이 없다',
+  name: '[AC-18.10] 첫 화면은 /me와 /questions만 부르고, 카드를 눌러도 주소에 문항 코드가 없다 [AC-39.15] 쉬는 대화마다 지우기 버튼이 있다',
   render: home,
   beforeEach: () => {
     questionsReply = () => Response.json(RESTING)
@@ -273,13 +275,76 @@ export const WiredLoad = meta.story({
     await c.findByText('12월 29일(화) 밤 12시')
     await expect(new Set(calls)).toEqual(new Set(['/api/v2/me', '/api/v2/questions']))
     await userEvent.click(c.getByRole('button', { name: /이어 하던 대화 2개/ }))
-    await expect(c.queryByRole('button', { name: /지금 지우기/ })).toBeNull()
+    await expect(c.getAllByRole('button', { name: /^지금 지우기: / })).toHaveLength(3)
     const before = location.href
     await userEvent.click(cards(canvasElement)[0]!)
     await within(canvasElement.ownerDocument.body).findByText('이 화면은 준비하고 있어요.')
     await expect(location.href).toBe(before)
     await expect(getRouter().push).not.toHaveBeenCalled()
     await expect(getRouter().replace).not.toHaveBeenCalled()
+  },
+})
+
+const erased = {
+  ...RESTING,
+  questions: RESTING.questions.map((q) =>
+    q.code === 'learning_struggle' ? { ...q, resting: false, expires_at: undefined } : q,
+  ),
+}
+async function eraseFirst(root: HTMLElement) {
+  const body = within(root.ownerDocument.body)
+  await userEvent.click(await body.findByRole('button', { name: /^지금 지우기: 프로그래밍/ }))
+  await userEvent.click(await body.findByRole('button', { name: '대화만 지우기' }))
+  return body
+}
+const eraseCalls = () => calls.filter((path) => path === '/api/v2/question/talk')
+
+// 성공보다 먼저 둔다: 토스트는 이야기가 바뀌어도 잠깐 남는다
+export const WiredEraseFailed = meta.story({
+  name: '[AC-39.16] 지우지 못하면 지웠다고 말하지 않고 대화가 목록에 남는다',
+  render: home,
+  beforeEach: () => {
+    questionsReply = () => Response.json(RESTING)
+    eraseReply = () => new Response(null, { status: 500 })
+    return serve('test-erase-failed')
+  },
+  play: async ({ canvasElement }) => {
+    const body = await eraseFirst(canvasElement)
+    await body.findByText('대화를 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.')
+    await expect(body.queryByText(/대화는 지웠어요/)).toBeNull()
+    await expect(body.getByRole('button', { name: /^지금 지우기: 프로그래밍/ })).toBeVisible()
+    await expect(eraseCalls()).toHaveLength(1) // 저절로 다시 보내지 않는다
+  },
+})
+
+export const WiredErase = meta.story({
+  name: '[AC-39.15] 확인 창에서 눌러야만 그 문항 하나를 지우고 [AC-39.16] 목록을 다시 읽는다',
+  render: home,
+  beforeEach: () => {
+    let sent: Headers | undefined
+    questionsReply = () => Response.json(sent ? erased : RESTING)
+    eraseReply = ({ method, headers }) => {
+      sent = new Headers(headers)
+      const right =
+        method === 'DELETE' &&
+        sent.get('x-question-code') === 'learning_struggle' &&
+        sent.get('x-csrf-token') === 'test-erase'
+      return right ? Response.json({ drafts_left: 5 }) : new Response(null, { status: 500 })
+    }
+    return serve('test-erase')
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('button', { name: /^지금 지우기: 프로그래밍/ }))
+    await userEvent.click(await body.findByRole('button', { name: '취소' }))
+    await expect(eraseCalls()).toHaveLength(0)
+    await eraseFirst(canvasElement)
+    await body.findByText('대화는 지웠어요. 칸에 담긴 말 5문장은 남아 있어요.')
+    await waitFor(() =>
+      expect(body.queryByRole('button', { name: /^지금 지우기: 프로그래밍/ })).toBeNull(),
+    )
+    await expect(eraseCalls()).toHaveLength(1)
+    await expect(location.href).not.toContain('learning_struggle')
   },
 })
 

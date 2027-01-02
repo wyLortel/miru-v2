@@ -6,6 +6,8 @@ import { toast } from 'sonner'
 import { useAuth, usePrivateQuery } from '@/_components/auth-gate'
 import { destinationOf, type QuestionList, type QuestionRow } from '@/lib/roadmap'
 
+import { useEraseTalk } from '../use-erase-talk'
+
 import { RoadmapView } from './roadmap-view'
 
 class SignedOut extends Error {}
@@ -28,6 +30,7 @@ export function RoadmapScreen() {
   const { recheck } = useAuth()
   const query = usePrivateQuery(['questions'], fetchQuestions)
   const { data, error, refetch } = query
+  const erase = useEraseTalk()
 
   // 받아 둔 목록이 있어도 들어올 때마다 다시 읽는다 — 방금 저장·작성 완료한 카드가 1분 동안 옛 상태로 보이지 않게
   useEffect(() => {
@@ -54,6 +57,7 @@ export function RoadmapScreen() {
       }
       onRetry={() => void refetch()}
       onBoard={board}
+      onErase={(code) => void erase(code)}
     />
   )
 }

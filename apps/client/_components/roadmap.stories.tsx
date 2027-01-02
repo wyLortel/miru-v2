@@ -38,6 +38,7 @@ function listOf(patches: Record<string, Patch> = {}, resume_code: string | null 
     card_state: '시작 전',
     filled: 0,
     total: 4,
+    drafts_left: 0,
     resting: false,
     ...patches[code],
   }))
@@ -408,6 +409,36 @@ export const WiredRetry = meta.story({
     broken = false
     await userEvent.click(retry)
     await expect(await c.findAllByRole('option')).toHaveLength(8)
+  },
+})
+
+const eraseServer = server(
+  () => json(MIXED),
+  () => json(eraseServer.calls.at(-1)!.endsWith('/question/talk') ? { drafts_left: 0 } : ME),
+)
+export const WiredErase = meta.story({
+  name: '[AC-39.15] 쉬는 대화마다 지금 지우기가 있고 확인 창에서 눌러야만 지운다 [AC-39.16] 목록을 다시 읽는다',
+  render: wired,
+  beforeEach: eraseServer.start,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    const count = (path: string) => eraseServer.calls.filter((p) => p.endsWith(path)).length
+    await userEvent.click(await body.findByText(/이어 하던 대화 1개 더 보기/))
+    const buttons = body.getAllByRole('button', { name: /^지금 지우기: / })
+    await expect(buttons).toHaveLength(2)
+    for (const b of buttons) {
+      await expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    }
+    await userEvent.click(buttons[0])
+    const dialog = await body.findByRole('alertdialog', { name: '교수님과 나눈 대화를 지울까요?' })
+    await expect(within(dialog).getByText('③ 어떤 엔지니어가 되고 싶나요?')).toBeVisible()
+    await expect(count('/question/talk')).toBe(0)
+    const read = count('/questions')
+    await userEvent.click(within(dialog).getByRole('button', { name: '대화만 지우기' }))
+    await body.findByText('대화는 지웠어요.')
+    await expect(count('/question/talk')).toBe(1)
+    await waitFor(() => expect(count('/questions')).toBe(read + 1))
+    await expect([location.href, ...eraseServer.calls].join()).not.toContain('engineer_vision')
   },
 })
 
