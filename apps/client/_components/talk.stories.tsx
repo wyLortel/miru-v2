@@ -420,8 +420,10 @@ type Call = { path: string; code: string | null; body: Record<string, unknown> }
 const calls: Call[] = []
 const sends = () => calls.filter((c) => c.path.endsWith('/turns'))
 const opens = () => calls.filter((c) => c.path.endsWith('/talk'))
-let onOpen: () => Response
+let onOpen: () => Response | Promise<Response>
 let onTurn: (body: Record<string, unknown>) => Response | Promise<Response>
+let onEdit: () => Response | Promise<Response>
+const edits = () => calls.filter((c) => c.path.includes('/drafts/'))
 const json = (status: number, body: unknown) => Response.json(body, { status })
 const fail = (status: number, code: string) => json(status, { error: { code } })
 
@@ -439,6 +441,7 @@ function serve(code: string | null = CODE) {
   calls.length = 0
   onOpen = () => json(201, { talk: talkOf() })
   onTurn = () => json(200, ANSWER)
+  onEdit = () => json(200, {})
   let alive = true
   localStorage.setItem(IDLE_KEY, String(Date.now()))
   if (code) pickQuestion(code)
@@ -449,13 +452,15 @@ function serve(code: string | null = CODE) {
     calls.push({ path, code: new Headers(init?.headers).get('x-question-code'), body })
     const reply = path.endsWith('/turns')
       ? await onTurn(body)
-      : path.endsWith('/question/talk')
-        ? onOpen()
-        : path.endsWith('/questions')
-          ? json(200, RESTING)
-          : alive
-            ? json(200, { loggedIn: true, consent: 'current', csrfToken })
-            : new Response(null, { status: 401 })
+      : path.includes('/drafts/')
+        ? await onEdit()
+        : path.endsWith('/question/talk')
+          ? await onOpen()
+          : path.endsWith('/questions')
+            ? json(200, RESTING)
+            : alive
+              ? json(200, { loggedIn: true, consent: 'current', csrfToken })
+              : new Response(null, { status: 401 })
     if (reply.status === 401) alive = false
     return reply
   }) as typeof fetch
@@ -752,6 +757,175 @@ export const WiredNoQuestion = meta.story({
   play: async () => {
     await waitFor(() => expect(getRouter().replace).toHaveBeenCalledWith('/'))
     await expect(opens()).toHaveLength(0)
+  },
+})
+
+// ---------- 옮기기·빼기(스펙 40) ----------
+const editing = () => {
+  const stop = serve()
+  onOpen = () => json(200, { talk: talkOf({ messages: [Q1, M1, Q2], slots: slots([M1, M2]) }) })
+  return stop
+}
+const slotOf = (root: HTMLElement, label: string) =>
+  within(
+    panel(root)
+      .getByRole('heading', { name: new RegExp(label) })
+      .closest('li')!,
+  )
+const moveFirst = async (root: HTMLElement) => {
+  await userEvent.click(panel(root).getAllByRole('button', { name: '다른 칸으로 옮기기' })[0]!)
+  await userEvent.click(await within(root).findByRole('menuitem', { name: '배운 것·다음엔' }))
+}
+const dropFirst = async (root: HTMLElement) => {
+  await userEvent.click(panel(root).getAllByRole('button', { name: '이 문장 빼기' })[0]!)
+  await userEvent.click(await within(root).findByRole('button', { name: '칸에서 빼기' }))
+}
+
+export const WiredMove = meta.story({
+  name: '[AC-40.19] 옮기면 서버의 대화를 다시 읽어 칸을 바꾸고, 바뀐 판으로 다음 말을 보낸다',
+  render: wired,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    const box = await ready(canvasElement)
+    onOpen = () =>
+      json(200, {
+        talk: talkOf({
+          version: 2,
+          messages: [Q1, M1, Q2],
+          slots: slots([M2], [], [], [M1]),
+        }),
+      })
+    await moveFirst(canvasElement)
+    await waitFor(() =>
+      expect(slotOf(canvasElement, '배운 것·다음엔').getByText(M1.text)).toBeVisible(),
+    )
+    await expect(slotOf(canvasElement, '막혔던 장면').queryByText(M1.text)).toBeNull()
+    await expect(within(canvasElement).getByRole('note')).toBeVisible() // 지워지는 날짜 줄
+    await expect(edits()).toMatchObject([
+      { code: CODE, body: { draft_id: 'scene-0', slot_key: 'meaning' } },
+    ])
+    await userEvent.type(box, '다음 말{Enter}')
+    await waitFor(() => expect(sends()).toHaveLength(1))
+    await expect(sends()[0]!.body.talk_version).toBe(2)
+  },
+})
+
+export const WiredDrop = meta.story({
+  name: '[AC-40.14] 빼면 칸과 첫마디의 인용이 함께 사라지고, 나가면 질문 리스트를 다시 읽는다',
+  render: wired,
+  beforeEach: () => {
+    const stop = editing()
+    const line = ai(
+      `지난번에는 막혔던 장면까지 이야기했어요. 마지막에 '${M1.text}'라고 했어요.`,
+      'resume',
+    )
+    onOpen = () => json(200, { talk: talkOf({ messages: [line, Q1], slots: slots([M1]) }) })
+    return stop
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await ready(canvasElement)
+    const lists = calls.filter((x) => x.path.endsWith('/questions')).length
+    const line = ai('지난번에는 막혔던 장면까지 이야기했어요.', 'resume')
+    onOpen = () => json(200, { talk: talkOf({ version: 2, messages: [line, Q1] }) })
+    await dropFirst(canvasElement)
+    await waitFor(() => expect(c.queryByRole('alertdialog')).toBeNull())
+    await waitFor(() => expect(canvasElement).not.toHaveTextContent(M1.text))
+    await expect(edits()).toMatchObject([{ code: CODE, body: { draft_ids: ['scene-0'] } }])
+    const leave = c.getByRole('button', { name: '화면 바꾸기' })
+    await userEvent.click(leave)
+    await userEvent.click(leave)
+    await waitFor(() =>
+      expect(calls.filter((x) => x.path.endsWith('/questions'))).toHaveLength(lists + 1),
+    )
+  },
+})
+
+export const WiredEditLost = meta.story({
+  name: '[AC-40.20] 응답이 끊기면 대화를 다시 읽어 실제 결과를 보인다',
+  render: wired,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    await ready(canvasElement)
+    onEdit = () => Promise.reject(new TypeError('끊김'))
+    onOpen = () => json(200, { talk: talkOf({ version: 2, messages: [Q1, M1, Q2] }) })
+    await dropFirst(canvasElement)
+    await within(canvasElement).findByText('연결이 끊겨서 대화를 최신 내용으로 다시 불러왔어요.')
+    await expect(panel(canvasElement).queryByText(M1.text)).toBeNull()
+  },
+})
+
+export const WiredEditRace = meta.story({
+  name: '[AC-40.19] 먼저 떠난 다시 읽기가 늦게 와도 뺀 문장이 되살아나지 않는다',
+  render: wired,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const box = await ready(canvasElement)
+    // 보낸 말의 답이 버려져 대화를 다시 읽는데, 이 읽기가 늦다
+    let late = () => {}
+    const old = talkOf({ version: 3, messages: [Q1, M1, Q2], slots: slots([M1, M2]) })
+    onTurn = () => json(200, { ...ANSWER, reply: null, placed: [] })
+    onOpen = () => new Promise((done) => (late = () => done(json(200, { talk: old }))))
+    await userEvent.type(box, '다음 말{Enter}')
+    await waitFor(() => expect(opens()).toHaveLength(2))
+    onOpen = () =>
+      json(200, { talk: talkOf({ version: 4, messages: [Q1, M1, Q2], slots: slots([M2]) }) })
+    await dropFirst(canvasElement)
+    await waitFor(() => expect(edits()).toHaveLength(1))
+    await new Promise((done) => setTimeout(done, 300))
+    late()
+    await waitFor(() => expect(c.queryByText('생각 중이에요')).toBeNull())
+    await new Promise((done) => setTimeout(done, 300))
+    await expect(panel(canvasElement).queryByText(M1.text)).toBeNull()
+    await expect(panel(canvasElement).getByText(M2.text)).toBeVisible()
+  },
+})
+
+const leaveClient = newClient()
+export const WiredEditLeave = meta.story({
+  name: '[AC-40.19] 빼기가 끝나기 전에 질문 리스트로 가도 그 자료를 다시 무효로 만든다',
+  render: () => <Wired client={leaveClient} />,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    await ready(canvasElement)
+    let finish = () => {}
+    onEdit = () => new Promise((done) => (finish = () => done(json(200, {}))))
+    await dropFirst(canvasElement)
+    await waitFor(() => expect(edits()).toHaveLength(1))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: '화면 바꾸기' }))
+    const list = () =>
+      leaveClient
+        .getQueryCache()
+        .getAll()
+        .find((q) => q.queryKey.includes('questions'))!
+    // 질문 리스트가 막 새로 읽은 것과 같다
+    leaveClient.setQueryData(list().queryKey, RESTING)
+    await expect(list().state.isInvalidated).toBe(false)
+    finish()
+    await waitFor(() => expect(list().state.isInvalidated).toBe(true))
+  },
+})
+
+export const WiredEditFailed = meta.story({
+  name: '[AC-40.20] 빼지 못하면 문장을 그대로 두고 알린다. 이미 없는 문장이면 다시 불러온다',
+  render: wired,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const box = await ready(canvasElement)
+    await userEvent.type(box, '쓰던 글')
+    onEdit = () => new Response(null, { status: 503 })
+    await dropFirst(canvasElement)
+    await c.findByText('문장을 빼지 못했어요. 잠시 뒤 다시 눌러 주세요.')
+    await expect(panel(canvasElement).getByText(M1.text)).toBeVisible()
+    await waitFor(() => expect(c.queryByRole('alertdialog')).toBeNull())
+    onEdit = () => fail(404, 'NOT_FOUND')
+    onOpen = () => json(200, { talk: talkOf({ version: 2, messages: [Q1, M1, Q2] }) })
+    await dropFirst(canvasElement)
+    await c.findByText('대화가 그사이 바뀌어서 최신 내용으로 다시 불러왔어요.')
+    await expect(panel(canvasElement).queryByText(M1.text)).toBeNull()
+    await expect(box).toHaveValue('쓰던 글')
   },
 })
 

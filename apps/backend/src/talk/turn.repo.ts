@@ -218,7 +218,18 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
     ),
     ...(r.askedSlot ? [slot('asked_count = asked_count + 1', r.askedSlot, 'asked_count < 3')] : []),
     ...(r.confirmedSlot ? [slot('confirm_used = 1', r.confirmedSlot, 'confirm_used = 0')] : []),
-    ...r.closedSlots.map((key) => slot(`closed_reason = 'limit'`, key, 'closed_reason IS NULL')),
+    // 빈 칸이라고 읽은 뒤 학생이 글을 옮겨 왔을 수 있다 → 찬 칸은 닫지 않는다(BR-404, 스펙 40)
+    ...r.closedSlots.map((key) =>
+      slot(
+        `closed_reason = 'limit'`,
+        key,
+        `closed_reason IS NULL AND NOT EXISTS (
+           SELECT 1 FROM slot_drafts d JOIN talks t
+             ON t.user_id = d.user_id AND t.question_code = d.question_code
+           WHERE t.id = ?1 AND d.user_id = ?2 AND d.scene_id IS NULL AND d.slot_key = ?4
+             AND d.excluded_reason IS NOT 'skipped')`,
+      ),
+    ),
     ...(r.fallbackDay ? [count('fallback_count', r.fallbackDay)] : []),
     ...(r.failDay ? [count('fail_count', r.failDay)] : []),
   ])

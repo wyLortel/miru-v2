@@ -11,7 +11,7 @@ const idsOf = (sources: readonly TextSource[], table: TextSource['table']) => [
 // 재료를 만든 뒤에도 학생은 빼거나 넘기거나 대화를 지울 수 있다. 보내기 직전의 DB가 마지막 답이다.
 // 돌아오지 않은 번호는 제외됐거나 지워졌거나 남의 글이다.
 // 줄의 표시만으로는 모자란다: 넘기기는 지난 대화에서 온 초안에 표시를 안 남기고(#126 K4),
-// 한 조각을 빼면 같은 말의 다른 조각에도 표시가 없다. 그래서 닫힌 칸과 원래 한마디까지 본다
+// 닫힌 칸으로 옮긴 초안에도 표시가 없다(스펙 40). 그래서 닫힌 칸과 원래 한마디까지 본다
 // (talk/context.ts가 재료에서 빼는 규칙과 같다).
 const ALIVE = `
   WITH sent_messages AS (SELECT value AS id FROM json_each(?1)),

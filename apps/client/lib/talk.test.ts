@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   applyTurn,
   askingSlot,
+  editSlots,
   HELP_LINES,
+  keepChips,
   openTalk,
   OpenError,
   partsOf,
@@ -87,6 +89,12 @@ describe('답 붙이기', () => {
 
   it('[AC-37.8] 답이 버려졌으면(reply null) 붙이지 않는다 — 부르는 쪽이 다시 불러온다', () => {
     expect(applyTurn(TALK, '한 말', { ...TURN, reply: null })).toBeNull()
+  })
+
+  it('[AC-37.8] 내 말이 이미 들어 있는 대화에는 판이 2 올랐어도 답을 붙이지 않는다', () => {
+    const said = { role: 'student' as const, kind: null, text: '한 말' }
+    const seen = { ...TALK, messages: [...TALK.messages, said] }
+    expect(applyTurn(seen, '한 말', TURN)).toBeNull()
   })
 
   it('[AC-37.8] 이미 불러온 대화에 들어 있는 답이면 붙이지 않는다 — 같은 말이 두 번 보이지 않게', () => {
@@ -291,5 +299,49 @@ describe('열기', () => {
       expect(error).toBeInstanceOf(OpenError)
       expect((error as OpenError).reason).toBe(reason)
     }
+  })
+})
+
+describe('옮기기·빼기 요청(스펙 40)', () => {
+  const edit = (change: Parameters<typeof editSlots>[1]) =>
+    editSlots({ code: 'why_japan', csrfToken: 'test' }, change)
+
+  it('[AC-40.1] 번호와 칸만 보내고 글은 보내지 않는다. 문항 코드는 헤더에 있다', async () => {
+    const calls: [string, RequestInit][] = []
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      calls.push([path, init])
+      return Response.json({})
+    })
+    expect(await edit({ move: 'd1', to: 'action' })).toBe('done')
+    expect(await edit({ remove: 'd1' })).toBe('done')
+    expect(calls.map(([path, init]) => [path, JSON.parse(String(init.body))])).toEqual([
+      ['/api/v2/question/drafts/move', { draft_id: 'd1', slot_key: 'action' }],
+      ['/api/v2/question/drafts/remove', { draft_ids: ['d1'] }],
+    ])
+    expect(new Headers(calls[0][1].headers).get('x-question-code')).toBe('why_japan')
+  })
+
+  it.each([
+    [401, 'recheck'],
+    [403, 'recheck'],
+    [404, 'gone'],
+    [503, 'failed'],
+  ])('[AC-40.20] %i이면 %s다', async (status, want) => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status }))
+    expect(await edit({ remove: 'd1' })).toBe(want)
+  })
+
+  it('[AC-40.20] 서버에 닿지 못했으면 됐는지 모른다고 알린다', async () => {
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('끊김')))
+    expect(await edit({ remove: 'd1' })).toBe('unknown')
+  })
+
+  it('[AC-40.19] 다시 읽어도 보기 칩은 남고, 그 사이 다른 말이 이어졌으면 없다', () => {
+    const last = { role: 'ai' as const, kind: 'choice', text: '가, 아니면 나?' }
+    const before = { ...TALK, messages: [...TALK.messages, { ...last, chips: ['가', '나'] }] }
+    const fresh = { ...TALK, messages: [...TALK.messages, last] }
+    expect(keepChips(fresh, before)).toEqual(before)
+    const longer = { ...fresh, messages: [...fresh.messages, last] }
+    expect(keepChips(longer, before)).toEqual(longer)
   })
 })

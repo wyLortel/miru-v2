@@ -25,5 +25,14 @@ export function resumeLine(
   // 힘든 말을 며칠 뒤 돌아온 첫 줄에서 다시 읽게 하지 않는다(BR-312, 2027-01-02 우영).
   // 그런 말은 칸에 안 담기지만(AC-22.9), 낱말 목록이 늘기 전에 담긴 초안이 남아 있을 수 있다
   const quotable = [...last.text].length <= MAX_QUOTE && !careOf([last.text], careWords)
-  return quotable ? `${where} 마지막에 '${last.text}'라고 했어요.` : where
+  return quotable ? where + quoteOf(last) : where
+}
+
+// 화면(client lib/talk.ts)이 이 모양으로 내 글을 찾아 가린다
+const quoteOf = (last: { text: string }) => ` 마지막에 '${last.text}'라고 했어요.`
+
+// 학생이 뺀 문장이 첫마디에 남지 않게 인용만 뗀다(스펙 40). 그 문장을 인용한 첫마디가 아니면 null
+export function withoutQuote(line: string, removed: string): string | null {
+  const quote = quoteOf({ text: removed })
+  return line.endsWith(quote) ? line.slice(0, -quote.length) : null
 }
