@@ -320,12 +320,12 @@ export const Scope = meta.story({
     await expect(box).toHaveTextContent('최근 대화 12마디')
     for (const line of [...AI_TRANSFER.sent, ...AI_TRANSFER.notSent])
       await expect(box).toHaveTextContent(line)
-    // 창 밖을 눌러 포커스가 나가도 Esc로 닫히고, 닫으면 연 버튼으로 돌아온다
+    // 글을 쓰던 중에도 Esc로 닫히고, 입력창의 포커스는 빼앗지 않는다. [닫기]는 연 버튼으로 돌아온다
     const opener = c.getByRole('button', { name: 'AI가 보는 범위' })
     await userEvent.click(input(canvasElement))
     await userEvent.keyboard('{Escape}')
     await expect(box).not.toBeVisible()
-    await expect(opener).toHaveFocus()
+    await expect(input(canvasElement)).toHaveFocus()
     await userEvent.click(opener)
     await userEvent.click(within(box).getByRole('button', { name: '닫기' }))
     await expect(opener).toHaveFocus()

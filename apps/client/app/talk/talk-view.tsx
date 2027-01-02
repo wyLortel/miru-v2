@@ -265,7 +265,10 @@ function AiScope() {
     opener.current?.focus()
   }
   const onEscape = useEffectEvent((e: globalThis.KeyboardEvent) => {
-    if (e.key === 'Escape') close()
+    if (e.key !== 'Escape') return
+    // 글을 쓰던 중이면 입력창의 포커스를 빼앗지 않는다
+    if (document.activeElement instanceof HTMLTextAreaElement) setOpen(false)
+    else close()
   })
   useEffect(() => {
     if (!open) return
