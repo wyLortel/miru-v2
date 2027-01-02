@@ -12,6 +12,14 @@
 > - 물을 것:
 > ```
 
+## 2027-01-01 · #179 · 로그인 시작 요청이 남은 앞 학생 세션을 끊는다
+
+- 한 것: `auth/google.ts` — 시작 요청이 남은 세션을 폐기하고 세션·가입 대기 쿠키를 지운다. `Sec-Fetch-Site: cross-site`면 그대로 둔다(링크로 로그아웃시키지 못하게). 콜백은 이미 가입한 학생 길에서도 앞 세션을 폐기하고, 가입 대기 쿠키를 보이는지 묻지 않고 늘 지운다. 스펙 21.
+- 상태: PR (feat/179-login-start-drops-session → dev), 🔴. invariant-reviewer(Opus 5.6) 중 2·하 1 모두 고침. 우영 결정 2027-01-01 4개(cross-site, 콜백 폐기, 가입 대기 늘 지움, 기존 시험 한 줄 바꿈).
+- 다음: 우영 확인(이해 확인 3문제). staging에서 Vercel rewrite가 `Sec-Fetch-Site`를 Worker까지 넘기는지 한 번 본다(안 넘기면 늘 끊김 — 안전한 쪽). 합쳐지면 #157에서 #179 체크.
+- 발견: ① `SameSite=Strict` 쿠키는 Google에서 돌아오는 콜백에 실려 오지 않는다. 시험이 쿠키를 손으로 붙이면 실제 브라우저에서 안 되는 것이 통과한다. 콜백 시험을 쓸 때 볼 것. ② `pnpm`이 PATH에 없으면 커밋 훅(`.husky/pre-commit`)이 127로 멈춘다 — `corepack pnpm`을 부르는 `pnpm`을 PATH에 두면 된다.
+- 물을 것: 없음.
+
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
 - 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
@@ -19,6 +27,7 @@
 - 다음: 우영 확인(꾸러미 + 이해 확인 3문제). 로컬에서 mock을 써 보려면 D1 `settings.ai_calls_enabled`를 1로 켜야 한다(처음 값 0). #123은 `callAI`의 `reason`으로 늦음·멈춤·한도를 가르고, 옛 판 동의는 409가 아니라 **403** `CONSENT_NEEDED`로 준다. #128은 월 한도(`total_month`)면 "다음 달 1일"로 안내한다. #139는 `callAI`에 `assertEligible`을 더한다.
 - 발견: ① #138 발췌에 DC-27·35·42가 없었다(27은 #105, 42는 #128에 있음, 35는 못 찾음). ② `globalThis.fetch`와 동적 `import()`는 경계 lint를 지나간다. ③ `wrangler.jsonc` 기본 설정이 `APP_ENV: production` + `AI_MODE: mock` — 그대로 운영에 나가면 정해진 물음이 교수님 말처럼 나온다(배포 점검에서). ④ `ops_heartbeat.ai_auth_error`를 쓰는 일을 맡은 이슈가 없다. ⑤ `pnpm`이 PATH에 없어 커밋 훅이 실패 → 임시 shim 또 씀. ⑥ 훅이 `test/env.d.ts` 읽기와 `OPENAI` 글자가 든 grep을 비밀값·배포 명령으로 잘못 막았다. ⑦ `server-skeleton.test.ts` `[AC-5.2]`가 가끔 우연히 실패한다: 로그에 `abc`(주소의 쿼리)가 없는지 보는데 무작위 16진수 요청 번호에 `abc`가 나올 수 있다(약 140번에 한 번, PR #188 CI에서 실제로 남). 16진수에 없는 글자(예 `zzq`)로 바꾸면 된다 — #105의 시험이라 손대지 않음.
 - 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+
 ## 2027-01-01 · #121 · SC-15 자기분석이란? 안내(로그인 전에도) · SC-16 1:1 문의
 
 - 한 것: `/about`을 AuthGate에서 꺼내 새 `PublicGate`(`_components/auth-gate.tsx`) + `PublicShell`에 둠 — 글은 늘 보이고 헤더·시작 버튼만 로그인에 따라 바뀜, 로그인한 동안은 로그아웃·15분 시계 그대로. 규칙은 `lib/public-view.ts`(순수). 시안 `landing.css`를 `app/about/landing.css`로(색은 토큰), 손글씨 서브셋 121자(28.6KB), 그림 WebP 3장. `/ask`는 메일 링크 하나(`lib/contact.ts` 값이 null이라 꺼짐). 배선까지 보는 스토리(가짜 fetch). 스펙 15.
