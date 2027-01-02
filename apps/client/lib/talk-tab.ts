@@ -38,7 +38,31 @@ export const keptInput = {
   },
 }
 
+// ---------- 가린 범위 (스펙 45, D-078) ----------
+// 새로고침에 글이 드러나지 않게 메모리가 아니라 sessionStorage에 둔다. 값은 세 낱말뿐이다(학생 글 아님)
+export type Hidden = 'me' | 'ai' | 'all'
+const HIDE = 'miru.hide'
+const hideListeners = new Set<() => void>()
+
+export const hiddenTalk = {
+  get(): Hidden | null {
+    const value = sessionStorage.getItem(HIDE)
+    return value === 'me' || value === 'ai' || value === 'all' ? value : null
+  },
+  set(hidden: Hidden | null) {
+    if (hidden) sessionStorage.setItem(HIDE, hidden)
+    else sessionStorage.removeItem(HIDE)
+    for (const notify of hideListeners) notify()
+  },
+  subscribe(listener: () => void) {
+    hideListeners.add(listener)
+    return () => void hideListeners.delete(listener)
+  },
+}
+
 export function clearTalkTab() {
   kept.clear()
-  if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(KEY)
+  if (typeof sessionStorage === 'undefined') return
+  sessionStorage.removeItem(KEY)
+  sessionStorage.removeItem(HIDE)
 }

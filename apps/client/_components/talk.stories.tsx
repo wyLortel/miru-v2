@@ -91,6 +91,7 @@ const meta = preview.meta({
     onText: fn(),
     onSend: fn(),
     onWrapup: fn(),
+    onHide: fn(),
   },
   render: (args) => <Shown {...args} />,
 })
@@ -98,10 +99,13 @@ const meta = preview.meta({
 // 입력은 쓰는 대로 보여야 하므로 글만 들고 있는다
 function Shown(args: TalkViewProps) {
   const [text, setText] = useState(args.text)
+  const [hidden, setHidden] = useState(args.hidden)
   return (
     <AppShellView onLogout={fn()} focus>
       <TalkView
         {...args}
+        hidden={hidden}
+        onHide={setHidden}
         text={text}
         onText={(next) => {
           args.onText(next)
@@ -397,6 +401,164 @@ export const MobileSheet = meta.story({
     const c = within(canvasElement)
     await userEvent.click(c.getByRole('button', { name: /^칸에 담긴 말/ }))
     await c.findByRole('dialog', { name: '칸에 담긴 말' })
+  },
+})
+
+// ---------- 가리기(스펙 45) ----------
+// 눈에 안 보이고 화면 낭독기에도 안 읽히고 초점도 안 간다
+const isCovered = (el: Element) => el.closest('[aria-hidden="true"][inert]') !== null
+// 다른 부품과 섞인 글도 찾게 글자 마디에서 찾는다
+const textIn = (root: HTMLElement, text: string) => {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const found: Element[] = []
+  while (walk.nextNode())
+    if (walk.currentNode.nodeValue!.includes(text)) found.push(walk.currentNode.parentElement!)
+  if (found.length === 0) throw new Error(`화면에 없는 글: ${text}`)
+  return found
+}
+const expectCovered = async (root: HTMLElement, text: string, covered: boolean) => {
+  for (const el of textIn(root, text)) await expect(isCovered(el), text).toBe(covered)
+}
+const inLog = (root: HTMLElement) => within(root).getByRole('log')
+const inPanel = (root: HTMLElement) => within(root).getByRole('complementary')
+const hide = async (root: HTMLElement, name: RegExp) => {
+  await userEvent.click(within(root).getByRole('button', { name: /^대화 (가리기|펼치기)$/ }))
+  const menu = await within(root).findByRole('menu')
+  await userEvent.click(
+    within(menu).getByRole(/다시/.test(name.source) ? 'menuitem' : 'menuitemradio', { name }),
+  )
+  await waitFor(() => expect(within(root).queryByRole('menu')).toBeNull())
+}
+const HIDING = talkOf({
+  ...TALKING,
+  messages: [
+    ai(`지난번에는 막혔던 장면까지 이야기했어요. 마지막에 '${M2.text}'라고 했어요.`, 'resume'),
+    M1,
+    RECAP,
+    M4,
+    ai('‘혼자’ 찾았군요. 처음엔 뭘 해 봤어요?'),
+  ],
+})
+
+export const HideMine = meta.story({
+  name: '[AC-45.2] 내 말을 고르면 내 말과 칸의 내 문장만 가리고 AI 말은 보인다 [AC-45.8] 교수님 말 속의 내 글도 가린다',
+  args: { talk: HIDING, hidden: 'me' },
+  play: async ({ canvasElement }) => {
+    const talk = inLog(canvasElement)
+    for (const text of [M1.text, M2.text, M3.text, M4.text, '혼자'])
+      await expectCovered(talk, text, true)
+    for (const m of [M1, M2, M3, M4, M5]) await expectCovered(inPanel(canvasElement), m.text, true)
+    await expectCovered(talk, '지난번에는 막혔던 장면까지 이야기했어요.', false)
+    await expectCovered(talk, '찾았군요. 처음엔 뭘 해 봤어요?', false)
+    await expectCovered(talk, '여기까지 들은 말을 모아 볼게요.', false)
+  },
+})
+
+export const HideAi = meta.story({
+  name: '[AC-45.3] AI 말을 고르면 AI 말만 가린다 — 말풍선은 통째로, 보기 칩은 눌리지 않는다',
+  args: {
+    talk: { ...HIDING, messages: [...HIDING.messages, { ...Q3, chips: ['보기 하나'] }] },
+    hidden: 'ai',
+  },
+  play: async ({ canvasElement }) => {
+    const talk = inLog(canvasElement)
+    for (const text of [
+      '지난번에는',
+      M2.text,
+      '여기까지 들은',
+      '혼자’ 찾았군요',
+      Q3.text,
+      '보기 하나',
+    ])
+      await expectCovered(talk, text, true)
+    await expect(within(canvasElement).queryByRole('button', { name: '보기 하나' })).toBeNull()
+    for (const el of talk.querySelectorAll('[data-who="me"] p'))
+      if (!el.closest('[data-who="ai"]')) await expect(isCovered(el)).toBe(false)
+    await expectCovered(inPanel(canvasElement), M1.text, false)
+  },
+})
+
+export const HideAll = meta.story({
+  name: '[AC-45.4] 전부를 고르면 대화와 칸을 모두 가린다 [AC-45.7] 화면 낭독기에는 가린 말로만 읽히고 흐림과 덮개를 함께 쓴다',
+  args: { talk: HIDING, hidden: 'all', onMove: fn(), onDrop: fn() },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    for (const el of canvasElement.querySelectorAll('[data-who] p, [data-who] li'))
+      await expect(isCovered(el)).toBe(true)
+    const hiddenText = textIn(inLog(canvasElement), M1.text)[0]!.closest('[inert]')!
+    await expect(hiddenText.parentElement).toHaveTextContent(/가린 말$/)
+    await expect(getComputedStyle(hiddenText).filter).toMatch(/^blur\(1[0-9]px\)$/)
+    await expect(getComputedStyle(hiddenText).transitionDuration).toBe('0s')
+    await expect(hiddenText.nextElementSibling).toHaveTextContent('가렸어요')
+    // 못 보는 문장을 빼거나 옮기게 하지 않는다
+    await expect(c.queryByRole('button', { name: /옮기기|빼기/ })).toBeNull()
+  },
+})
+
+export const HideKeepsButtons = meta.story({
+  name: '[AC-45.9] 내 말을 가리면 옮기기·빼기가 사라지고, AI 말만 가리면 남는다',
+  args: { onMove: fn(), onDrop: fn(), hidden: 'ai' },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(c.getAllByRole('button', { name: '이 문장 빼기' })).toHaveLength(5)
+    await hide(canvasElement, /^내 말/)
+    await expect(c.queryByRole('button', { name: /옮기기|빼기/ })).toBeNull()
+  },
+})
+
+export const HideMenu = meta.story({
+  name: '[AC-45.1] 키보드로 메뉴를 열어 고르고, 다시 보기로 펼친다. 고른 것이 표시된다',
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const eye = c.getByRole('button', { name: '대화 가리기' })
+    await expect(eye.getBoundingClientRect().width).toBeGreaterThanOrEqual(44)
+    await expect(eye.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    eye.focus()
+    await userEvent.keyboard('{Enter}')
+    const menu = within(await c.findByRole('menu'))
+    await expect(menu.getAllByRole('menuitemradio')).toHaveLength(3)
+    await expect(menu.queryByRole('menuitem', { name: '다시 보기' })).toBeNull()
+    await expect(menu.getByText('교수님 말에는 내 이야기가 남을 수 있어요.')).toBeVisible()
+    await waitFor(() => expect(menu.getByRole('menuitemradio', { name: /^내 말/ })).toHaveFocus())
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await expectCovered(inLog(canvasElement), M1.text, true)
+    await waitFor(() => expect(c.getByRole('button', { name: '대화 펼치기' })).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    await expect(await c.findByRole('menuitemradio', { name: '전부' })).toBeChecked()
+    await userEvent.click(c.getByRole('menuitem', { name: '다시 보기' }))
+    await expectCovered(inLog(canvasElement), M1.text, false)
+    await waitFor(() => expect(c.getByRole('button', { name: '대화 가리기' })).toBeVisible())
+  },
+})
+
+export const HideInput = meta.story({
+  name: '[AC-45.10] 내 말을 가려도 쓰는 중인 글은 보이고, 입력창을 떠나면 가린다',
+  args: { hidden: 'me' },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const box = input(canvasElement)
+    await userEvent.type(box, '쓰는 중')
+    await expect(c.queryByText('가렸어요. 누르면 보여요')).toBeNull()
+    box.blur()
+    await expect(await c.findByText('가렸어요. 누르면 보여요')).toBeVisible()
+    await expect(getComputedStyle(box).filter).toMatch(/blur/)
+    await userEvent.click(box)
+    await expect(c.queryByText('가렸어요. 누르면 보여요')).toBeNull()
+    await expect(box).toHaveValue('쓰는 중')
+  },
+})
+
+export const HideMobile = meta.story({
+  name: '휴대폰 [AC-45.1] 눈 아이콘이 위 띠 옆에 있다 [AC-45.2] 아래 시트의 내 문장도 가린다',
+  globals: mobile,
+  args: { talk: HIDING, onMove: fn(), onDrop: fn() },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await hide(canvasElement, /^내 말/)
+    await userEvent.click(c.getByRole('button', { name: /^칸에 담긴 말/ }))
+    const sheet = await c.findByRole('dialog', { name: '칸에 담긴 말' })
+    for (const m of [M1, M5]) await expectCovered(sheet, m.text, true)
+    await expect(within(sheet).queryByRole('button', { name: /옮기기|빼기/ })).toBeNull()
   },
 })
 
@@ -926,6 +1088,66 @@ export const WiredEditFailed = meta.story({
     await c.findByText('대화가 그사이 바뀌어서 최신 내용으로 다시 불러왔어요.')
     await expect(panel(canvasElement).queryByText(M1.text)).toBeNull()
     await expect(box).toHaveValue('쓰던 글')
+  },
+})
+
+// ---------- 가리기 배선(스펙 45) ----------
+export const WiredHide = meta.story({
+  name: '[AC-45.5] 가린 상태는 localStorage·쿠키에 남지 않는다 [AC-45.6] 가린 동안 새로 온 말도 가려진다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    let answer = () => {}
+    onTurn = () => new Promise((done) => (answer = () => done(json(200, ANSWER))))
+    const box = await ready(canvasElement)
+    const before = calls.length
+    await hide(canvasElement, /^전부/)
+    await expect(calls).toHaveLength(before) // 서버에 알리지 않는다
+    await expect(Object.keys(localStorage)).toEqual([IDLE_KEY])
+    await expect(document.cookie).not.toMatch(/hide/)
+    await expect(sessionStorage.getItem('miru.hide')).toBe('all')
+    // 화면에 처음 나타나는 순간부터 가려져 있는지 본다
+    const seen: string[] = []
+    const watch = new MutationObserver(() => {
+      for (const el of inLog(canvasElement).querySelectorAll('p'))
+        if (!isCovered(el) && el.closest('[data-who]')) seen.push(el.textContent)
+    })
+    watch.observe(canvasElement, { childList: true, subtree: true, attributes: true })
+    await userEvent.type(box, `${M1.text}{Enter}`)
+    await waitFor(() => expect(sends()).toHaveLength(1))
+    await expectCovered(inLog(canvasElement), M1.text, true)
+    answer()
+    await c.findByText(Q2.text)
+    await expectCovered(inLog(canvasElement), Q2.text, true)
+    await expectCovered(inPanel(canvasElement), M1.text, true)
+    watch.disconnect()
+    await expect(seen).toEqual([])
+    // 다른 문항으로 가도 가린 채다
+    const leave = c.getByRole('button', { name: '화면 바꾸기' })
+    await userEvent.click(leave)
+    pickQuestion('why_japan')
+    await userEvent.click(leave)
+    await ready(canvasElement)
+    await expectCovered(inLog(canvasElement), Q1.text, true)
+  },
+})
+
+export const WiredHideFailed = meta.story({
+  name: '[AC-45.10] 가린 동안 보내기에 실패해 돌아온 글은 가리고, 누르면 보인다. 글은 그대로다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    onTurn = () => new Response(null, { status: 500 })
+    const box = await ready(canvasElement)
+    await hide(canvasElement, /^내 말/)
+    await userEvent.type(box, '막혔던 이야기{Enter}')
+    await c.findByText('답을 받지 못했어요.')
+    await expect(box).toHaveValue('막혔던 이야기')
+    await expect(c.getByText('가렸어요. 누르면 보여요')).toBeVisible()
+    await userEvent.click(box)
+    await expect(c.queryByText('가렸어요. 누르면 보여요')).toBeNull()
   },
 })
 
