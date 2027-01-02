@@ -16,9 +16,17 @@
 
 - 한 것: `/`에 영역 탭·상태 칩·한 줄 카드·[이어서 하기]·"처음이라면"(`app/question-list-view.tsx`·`question-list-screen.tsx`, 규칙은 `lib/question-list.ts`), 손그림 부품 `_components/hand-marks.tsx`, 스펙 18. #103까지의 시험 화면(문장 고르기·가상 메모)은 내림. `usePrivateQuery`의 첫 사용처.
 - 상태: PR (feat/119-question-list → dev), 🔴(스토리의 `localStorage` 때문). 검증 통과. invariant-reviewer(Claude Opus 5.6) 중 2·하 5, screen-evaluator 통과(중 1·하 4) — 중은 모두 고침.
-- 다음: 우영 확인(꾸러미). #130·#135·#137은 `question-list-screen.tsx`의 `notReady`만 바꾼다. #126은 `onErase`를 넘겨 [지금 지우기]를 켠다. 학생 글·대화를 바꾸는 이슈는 끝나고 `private` 아래 `questions`를 무효화한다(스펙 18 정한 것 6).
+- 다음: 우영 이해 확인 3문제와 합치기(꾸러미 1~4는 우영 결정 2027-01-02, 모두 추천대로 예). #130·#135·#137은 `question-list-screen.tsx`의 `notReady`만 바꾼다. #126은 `onErase`를 넘겨 [지금 지우기]를 켠다. 학생 글·대화를 바꾸는 이슈는 끝나고 `private` 아래 `questions`를 무효화한다(스펙 18 정한 것 6).
 - 발견: ① API-07에 `starter` 표시가 없어 "처음이라면" 세 코드가 화면과 문항 파일 두 곳에 있다 → 응답에 칸 더하기를 추천. ② `apps/client/app/sentence-picker.tsx`는 부르는 곳 없는 옛 파일. ③ `harness:screen`이 1280에서 공통 머리줄·바닥줄 7개를 44px 미만으로 잡는다(#104의 것). ④ pr-risk가 스토리 파일의 `localStorage`(시각만)도 🔴로 본다. ⑤ `pnpm`이 PATH에 없어 임시 shim을 씀.
-- 물을 것: 꾸러미의 것만.
+- 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+
+## 2027-01-01 · #179 · 로그인 시작 요청이 남은 앞 학생 세션을 끊는다
+
+- 한 것: `auth/google.ts` — 시작 요청이 남은 세션을 폐기하고 세션·가입 대기 쿠키를 지운다. `Sec-Fetch-Site: cross-site`면 그대로 둔다(링크로 로그아웃시키지 못하게). 콜백은 이미 가입한 학생 길에서도 앞 세션을 폐기하고, 가입 대기 쿠키를 보이는지 묻지 않고 늘 지운다. 스펙 21.
+- 상태: PR (feat/179-login-start-drops-session → dev), 🔴. invariant-reviewer(Opus 5.6) 중 2·하 1 모두 고침. 우영 결정 2027-01-01 4개(cross-site, 콜백 폐기, 가입 대기 늘 지움, 기존 시험 한 줄 바꿈).
+- 다음: 우영 확인(이해 확인 3문제). staging에서 Vercel rewrite가 `Sec-Fetch-Site`를 Worker까지 넘기는지 한 번 본다(안 넘기면 늘 끊김 — 안전한 쪽). 합쳐지면 #157에서 #179 체크.
+- 발견: ① `SameSite=Strict` 쿠키는 Google에서 돌아오는 콜백에 실려 오지 않는다. 시험이 쿠키를 손으로 붙이면 실제 브라우저에서 안 되는 것이 통과한다. 콜백 시험을 쓸 때 볼 것. ② `pnpm`이 PATH에 없으면 커밋 훅(`.husky/pre-commit`)이 127로 멈춘다 — `corepack pnpm`을 부르는 `pnpm`을 PATH에 두면 된다.
+- 물을 것: 없음.
 
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
