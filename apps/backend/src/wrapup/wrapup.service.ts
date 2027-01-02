@@ -1,6 +1,7 @@
 // 정리 확인(API-18)과 저장(API-20) — 스펙 41. 둘 다 AI를 부르지 않는다.
 import { catalog, type Catalog } from '../catalog/catalog'
-import type { Question, SlotKey, SlotRole } from '../catalog/types'
+import { shownSlots } from '../catalog/shownSlots'
+import type { SlotKey, SlotRole } from '../catalog/types'
 import { cutoffFor } from '../cleanup/expiry'
 import { sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
@@ -39,25 +40,6 @@ const openRow = (
   row: TextRow,
 ) => openText(ring, { owner, table, rowId: row.id, column: 'body_enc' }, row.body_enc)
 
-// 대화가 시작한 판의 칸 + 그 판에 없는 칸 키의 글이 있으면 맨 뒤에 그 글의 판의 이름으로(모듈7 5-4).
-// 빼고 보이면 학생이 모르는 채 저장이 그 글을 지운다
-function slotsToShow(cat: Catalog, q: Question, rows: readonly TextRow[]) {
-  const shown = new Map<string, { label: string; guide: string }>(
-    q.slots.map((s) => [
-      s.key,
-      { label: s.label, guide: q.type === 'future_hope' ? '' : (PAST_GUIDES[s.role] ?? '') },
-    ]),
-  )
-  for (const row of rows) {
-    if (shown.has(row.slot_key)) continue
-    const old = cat
-      .getQuestion(q.code, row.question_version)
-      ?.slots.find((s) => s.key === row.slot_key)
-    shown.set(row.slot_key, { label: old?.label ?? '예전 칸', guide: '' })
-  }
-  return [...shown]
-}
-
 // 대화가 없거나 끝났으면 null. 읽기만 한다
 export async function getWrapup(
   env: WrapupEnv,
@@ -87,10 +69,10 @@ export async function getWrapup(
   return {
     talk_version: talk.version,
     answer_version: answerVersion,
-    slots: slotsToShow(cat, q, [...sentences, ...drafts]).map(([key, { label, guide }]) => ({
+    slots: shownSlots(cat, q, [...sentences, ...drafts]).map(({ key, label, role }) => ({
       key,
       label,
-      guide,
+      guide: role === null || q.type === 'future_hope' ? '' : (PAST_GUIDES[role] ?? ''),
       existing: sentences.flatMap((s, i) =>
         s.slot_key === key ? [{ id: s.id, text: sentenceTexts[i] }] : [],
       ),
