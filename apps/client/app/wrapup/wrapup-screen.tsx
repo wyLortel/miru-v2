@@ -2,12 +2,12 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
 import { useAuth, usePrivateKey, usePrivateQuery } from '@/_components/auth-gate'
 import { fetchQuestionList, statusOf } from '@/lib/question-list'
-import { pickedQuestion } from '@/lib/talk-tab'
+import { hiddenTalk, pickedQuestion } from '@/lib/talk-tab'
 import {
   checkSaved,
   chosenOf,
@@ -19,6 +19,7 @@ import {
 } from '@/lib/wrapup'
 
 import { wait, whenShown } from '../roadmap/motion'
+import { hides } from '../talk/cover'
 import type { Head, Notice } from '../talk/talk-view'
 import { WrapupLoading, WrapupProblem, WrapupView } from './wrapup-view'
 
@@ -89,6 +90,7 @@ function WrappingUp({ code }: { code: string }) {
   const [choices, setChoices] = useState<Choices>({})
   const [notice, setNotice] = useState<Notice | null>(null)
   const [saving, setSaving] = useState(false)
+  const covered = hides(useSyncExternalStore(hiddenTalk.subscribe, hiddenTalk.get), 'me')
 
   const alive = useRef(false)
   const forgetQuestions = useRef(() => {})
@@ -167,7 +169,7 @@ function WrappingUp({ code }: { code: string }) {
 
   async function save(wrapup: OpenedWrapup['wrapup']) {
     const ids = chosenOf(wrapup.slots, choices).map((d) => d.id)
-    if (saving || ids.length === 0) return
+    if (saving || covered || ids.length === 0) return
     setSaving(true)
     setNotice(null)
     // 저장됐으면 버튼을 잠근 채 떠난다
@@ -243,6 +245,8 @@ function WrappingUp({ code }: { code: string }) {
       closed={q?.retired_mine ?? true} // 아직 모르면 새 이야기를 권하지 않는다
       notice={notice}
       saving={saving}
+      covered={covered}
+      onShow={() => hiddenTalk.set(null)}
       onSave={() => void save(wrapup)}
     />
   )

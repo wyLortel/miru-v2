@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, CircleAlert, Clock, Info, RefreshCw } from 'lucide-react'
+import { Check, CircleAlert, Clock, Eye, EyeOff, Info, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, type ReactNode } from 'react'
 
@@ -16,6 +16,7 @@ import {
   type WrapupSlot,
 } from '@/lib/wrapup'
 
+import { Cover } from '../talk/cover'
 import { TalkFrame, type Head, type Notice } from '../talk/talk-view'
 
 // SC-07 그리기 부품 — docs/spec/43-wrapup-screen.md, 시안 docs/design/app/sc07.html.
@@ -42,6 +43,8 @@ export type WrapupViewProps = {
   closed?: boolean // 은퇴 문항 — 새 이야기를 권하지 않는다
   notice?: Notice | null
   saving?: boolean
+  covered?: boolean // 내 말을 가리는 동안(스펙 45)
+  onShow?: () => void
   onSave: () => void
 }
 
@@ -54,6 +57,8 @@ export function WrapupView({
   closed = false,
   notice = null,
   saving = false,
+  covered = false,
+  onShow,
   onSave,
 }: WrapupViewProps) {
   const count = chosenOf(slots, choices).length
@@ -68,8 +73,34 @@ export function WrapupView({
     top.current?.scrollIntoView({ block: 'nearest' })
   }, [notice])
 
+  const title = useRef<HTMLHeadingElement>(null)
+
   return (
     <Frame head={head}>
+      {covered && (
+        <Alert
+          variant="neutral"
+          role="note"
+          className="mb-4 items-center max-md:mx-4 max-md:w-auto"
+        >
+          <EyeOff aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>대화에서 가린 내 말을 여기서도 가렸어요.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                onShow?.()
+                title.current?.focus() // 이 버튼은 사라진다
+              }}
+            >
+              <Eye aria-hidden="true" />
+              다시 보기
+            </Button>
+          </div>
+        </Alert>
+      )}
       {notice?.tone === 'info' && (
         <Alert
           ref={top}
@@ -94,14 +125,26 @@ export function WrapupView({
         className="max-md:contents md:rounded-card md:border md:border-line md:bg-background md:p-6 md:shadow-card"
       >
         <div className="max-md:mx-4 max-md:rounded-banner max-md:border max-md:border-line max-md:p-4 max-md:shadow-card">
-          <h2 id="wrapup-title" className="text-fs-20 leading-(--lh-tight) font-bold">
+          <h2
+            id="wrapup-title"
+            ref={title}
+            tabIndex={-1}
+            className="text-fs-20 leading-(--lh-tight) font-bold outline-none"
+          >
             남길 문장만 체크하면 돼요
           </h2>
           <p className="mt-1 text-fs-15 text-fg-3">
             체크한 문장만 답변에 들어가요. AI가 새 문장을 만들지 않아요.
           </p>
           {slots.map((s) => (
-            <SlotBlock key={s.key} slot={s} choices={choices} onChoose={onChoose} locked={saving} />
+            <SlotBlock
+              key={s.key}
+              slot={s}
+              choices={choices}
+              onChoose={onChoose}
+              locked={saving || covered}
+              covered={covered}
+            />
           ))}
         </div>
         {/* 휴대폰에서는 늘 아래에 붙어 있다(엄지 자리) */}
@@ -131,6 +174,9 @@ export function WrapupView({
               </ul>
             </details>
           </div>
+          {covered && (
+            <p className="text-fs-14 text-fg-2">다시 보기를 누르면 고르고 저장할 수 있어요.</p>
+          )}
           {count === 0 && (
             <p role="status" className="flex items-center gap-1.5 text-fs-14 text-danger-ink">
               <CircleAlert aria-hidden="true" className="size-4 flex-none" />한 문장 이상 골라
@@ -165,7 +211,7 @@ export function WrapupView({
             )}
             <Button
               className="min-h-11 max-md:min-h-12 max-md:flex-1"
-              aria-disabled={count === 0 || saving || undefined}
+              aria-disabled={count === 0 || saving || covered || undefined}
               onClick={onSave}
             >
               {busy ? '저장하고 있어요' : `고른 ${count}문장 저장하기`}
@@ -194,7 +240,11 @@ function SlotBlock({
   choices,
   onChoose,
   locked,
-}: { slot: WrapupSlot; locked: boolean } & Pick<WrapupViewProps, 'choices' | 'onChoose'>) {
+  covered,
+}: { slot: WrapupSlot; locked: boolean; covered: boolean } & Pick<
+  WrapupViewProps,
+  'choices' | 'onChoose'
+>) {
   const id = `slot-${slot.key}`
   return (
     <div role="group" aria-labelledby={id} className="mt-5">
@@ -210,7 +260,9 @@ function SlotBlock({
       {slot.existing.map((s) => (
         <div key={s.id} className={cn('mt-1.5 px-3 py-2.5', marked)}>
           <p data-who="me" className="min-w-0 flex-1 text-fs-15 whitespace-pre-wrap text-fg-2">
-            {s.text}
+            <Cover on={covered} inline className="block">
+              {s.text}
+            </Cover>
           </p>
           <span className={mark}>저장한 문장</span>
         </div>
@@ -221,6 +273,7 @@ function SlotBlock({
           draft={d}
           on={isChosen(choices, d.id)}
           locked={locked}
+          covered={covered}
           onChange={(on) => onChoose(d.id, on)}
         />
       ))}
@@ -235,11 +288,13 @@ function SlotBlock({
 function DraftRow({
   draft,
   on,
+  covered,
   locked, // 저장하는 중에 바꾼 체크는 저장에 들어가지 않는다
   onChange,
 }: {
   draft: WrapupDraft
   on: boolean
+  covered: boolean
   locked: boolean
   onChange: (on: boolean) => void
 }) {
@@ -275,7 +330,9 @@ function DraftRow({
             !on && 'text-fg-mute line-through',
           )}
         >
-          {draft.text}
+          <Cover on={covered} inline className="block">
+            {draft.text}
+          </Cover>
         </span>
         {draft.skipped && <span className={mark}>넘긴 이야기</span>}
       </span>

@@ -9,7 +9,7 @@ import Page from '@/app/wrapup/page'
 import { WrapupProblem, WrapupView, type WrapupViewProps } from '@/app/wrapup/wrapup-view'
 import { Toaster } from '@/components/ui/sonner'
 import { IDLE_KEY } from '@/lib/idle'
-import { clearTalkTab, pickQuestion } from '@/lib/talk-tab'
+import { clearTalkTab, hiddenTalk, pickQuestion } from '@/lib/talk-tab'
 import type { Wrapup, WrapupDraft, WrapupSlot } from '@/lib/wrapup'
 
 import preview from '../.storybook/preview'
@@ -479,6 +479,82 @@ export const WiredReplaced = meta.story({
     onAnswer = answered
     await userEvent.click(saveButton(canvasElement))
     await c.findByText(DONE)
+  },
+})
+
+const withHidden = (hidden: 'me' | 'ai' | 'all') => () => {
+  const stop = serve()
+  hiddenTalk.set(hidden)
+  onRead = () =>
+    json(200, wrapupOf({ slots: [slot('scene', '막혔던 장면', '이럴 때', [T1, T2], ['옛 문장'])] }))
+  return stop
+}
+const hiddenPlay = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const c = within(canvasElement)
+  // 처음 그려질 때부터 가려져 있다: 드러난 글이 한 번이라도 있으면 잡는다
+  let leaked = false
+  const watch = new MutationObserver(() => {
+    for (const el of canvasElement.querySelectorAll('[data-who=me]'))
+      if (!el.querySelector('[inert]')) leaked = true
+  })
+  watch.observe(canvasElement, { childList: true, subtree: true })
+  const show = await c.findByRole('button', { name: '다시 보기' })
+  watch.disconnect()
+  await expect(leaked).toBe(false)
+  for (const text of [T1, T2, '옛 문장'])
+    await expect(c.getByText(text).closest('[inert][aria-hidden=true]')).not.toBeNull()
+  await expect(c.getAllByText('가린 말')).toHaveLength(3)
+  // 못 보는 문장을 지우는 일이 없게 체크와 저장을 잠근다
+  for (const input of c.getAllByRole('checkbox')) await expect(input).toBeDisabled()
+  await userEvent.click(saveButton(canvasElement))
+  await expect(saves()).toHaveLength(0)
+  await expect(c.getByText('다시 보기를 누르면 고르고 저장할 수 있어요.')).toBeVisible()
+
+  await userEvent.click(show)
+  await expect(c.getByText(T1).closest('[inert]')).toBeNull()
+  await expect(hiddenTalk.get()).toBeNull()
+  await expect(c.getByRole('heading', { name: '남길 문장만 체크하면 돼요' })).toHaveFocus()
+  await expect(box(canvasElement, T1)).toBeChecked()
+  await userEvent.click(saveButton(canvasElement))
+  await waitFor(() => expect(saves()).toHaveLength(1))
+}
+export const WiredHidden = meta.story({
+  name: '[AC-43.19] 대화에서 전부를 가린 채 오면 내 문장이 가려져 있고 [다시 보기]로 펼친다 [AC-43.20] 가린 동안에는 고르거나 저장하지 못한다',
+  render: wired,
+  beforeEach: withHidden('all'),
+  play: hiddenPlay,
+})
+export const WiredHiddenMine = meta.story({
+  name: '[AC-43.19] 내 말만 가린 채 와도 내 문장이 가려져 있다 [AC-43.20] 가린 동안에는 고르거나 저장하지 못한다',
+  render: wired,
+  beforeEach: withHidden('me'),
+  play: hiddenPlay,
+})
+export const WiredHiddenAi = meta.story({
+  name: '[AC-43.19] AI 말만 가렸으면 이 화면에는 가릴 글이 없다',
+  render: wired,
+  beforeEach: withHidden('ai'),
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    await expect(c.getByText(T1).closest('[inert]')).toBeNull()
+    await expect(c.queryByRole('button', { name: '다시 보기' })).toBeNull()
+    await expect(box(canvasElement, T1)).toBeEnabled()
+  },
+})
+// 가린 모습을 찍는 곳
+export const Covered = meta.story({
+  name: '[AC-43.19] 가린 모습 — 표시와 칸 이름은 보인다',
+  args: {
+    covered: true,
+    slots: [
+      slot('scene', '막혔던 장면', '이럴 때', [T1, { text: T2, skipped: true }], ['옛 문장']),
+      ...SLOTS.slice(1),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    await expect(c.getByText('넘긴 이야기')).toBeVisible()
+    await expect(c.getByText('저장한 문장')).toBeVisible()
   },
 })
 
