@@ -4,8 +4,8 @@ import type { WriteResult } from './api'
 import type { MeResult } from './auth-guard'
 
 // 서버 apps/backend/src/consent/consent.ts와 같은 값이어야 한다(AC-2.6, 시험으로 고정).
-// 동의서 본문(app/consent/consent-view.tsx)이 바뀌면 서버·화면 판을 함께 올린다 → 모두 다시 동의(D-074-6).
-export const CONSENT_VERSION = '2026-12-28'
+// 동의서 본문(app/consent/consent-view.tsx, lib/ai-transfer.ts)이 바뀌면 서버·화면 판을 함께 올린다 → 모두 다시 동의(D-074-6).
+export const CONSENT_VERSION = '2027-01-02'
 
 // signup: 세션 없이 가입 대기 쿠키만 있는 처음 온 학생 — 위조 방지 값을 받을 세션이 없다(스펙 04 "정하지 않은 것")
 // renew: 세션은 있고 동의서 판이 옛것인 학생(D-074-6)

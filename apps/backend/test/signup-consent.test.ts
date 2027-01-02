@@ -359,6 +359,39 @@ describe('동의 상태 (API-05)', () => {
     expect(await res.json()).toMatchObject({ consent: 'outdated' })
   })
 
+  // #202: AI 검토가 빠진 2026-12-28 동의서에 동의한 학생. 그 동의로 새 범위를 보내면 안 된다(큰일 4)
+  it('[AC-3.3] 동의서 판이 오르면 옛 판으로 동의한 학생은 다시 동의해야 한다', async () => {
+    const PREVIOUS = '2026-12-28'
+    const userId = await createStudent()
+    await db.update(users).set({ aiConsentVersion: PREVIOUS }).where(eq(users.id, userId))
+    const device = await loginAs(userId)
+    const consentOf = async () => {
+      const res = await app.request('/api/v2/me', { headers: { cookie: device.cookie } }, env)
+      return ((await res.json()) as { consent: string }).consent
+    }
+    const recordOf = async () => {
+      const row = await db.select().from(users).where(eq(users.id, userId)).get()
+      return { version: row?.aiConsentVersion, at: row?.aiConsentAt.getTime() }
+    }
+    const before = await recordOf()
+
+    expect(await consentOf()).toBe('outdated')
+
+    // 옛 동의서를 띄워 둔 탭에서 누른 동의는 새 판 동의가 아니다
+    const stale = await putConsent({ version: PREVIOUS }, writeHeaders(device))
+    expect(stale.status).toBe(422)
+    expect(await stale.json()).toMatchObject({
+      error: { fields: [{ field: 'version', rule: 'not_current' }] },
+    })
+    expect(await recordOf()).toEqual(before) // 판도 동의 시각도 그대로
+    expect(await consentOf()).toBe('outdated')
+
+    const agreed = await putConsent({ version: CONSENT_VERSION }, writeHeaders(device))
+    expect(agreed.status).toBe(200)
+    expect((await recordOf()).version).toBe(CONSENT_VERSION)
+    expect(await consentOf()).toBe('current')
+  })
+
   it('[AC-3.2] 지금 판이면 /me가 current를 돌려주고 학생 번호를 담지 않는다', async () => {
     const sub = newSub()
     const signup = await putConsent(
