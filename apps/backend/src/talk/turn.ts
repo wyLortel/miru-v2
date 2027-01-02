@@ -380,7 +380,9 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     const say: Say = { path: 'turn', verdict }
     const sentTexts = spoken.map(textOf)
     const unsaid = (line: string) => !sentTexts.some((text) => text.includes(line))
-    const nothingYet = phase === 'open' || phase === 'open_choices'
+    // phase는 이번 말을 담기 전이라, 방금 처음 담긴 말에 "안 떠올라도 괜찮아요"가 붙지 않게 따로 본다
+    const nothingYet =
+      (phase === 'open' || phase === 'open_choices') && !verdict.slots.some((s) => s.filled)
     const reply = composeReply({
       say,
       question: q,

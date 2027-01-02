@@ -108,10 +108,12 @@ function shapeOf(kind: TurnKind, role: SlotRole | undefined): string | null {
 
 // 위험한 말에 답한 줄은 대상 칸이 보통 턴 값이라, 그 뒤 [넘길게요]의 표시가 위험한 말까지 닿지 않는다.
 // DB에 표시를 더하면 그 말이 드러나므로(DC-45) 재료를 만들 때마다 여기서 계산해 뺀다(스펙 42 AC-42.1).
-// 그 칸을 묻던 첫 물음부터 뺀다 — 넘긴 이야기의 앞부분이 다시 나가지 않게(스펙 39 정한 것 2와 같다)
+// 그 칸을 묻던 첫 물음부터(스펙 39 정한 것 2) 그 뒤 처음 넘긴 곳까지 모두 뺀다. 사이의 말만 남으면
+// 위험한 낱말이 없어 care가 꺼진 채 그 사연을 묻게 된다(BR-606)
 function heavyAndSkipped(lines: readonly TalkLine[], careWords?: readonly CareWord[]): number[] {
-  const lastSkipped = lines.map((l) => l.role === 'ai' && l.excluded).lastIndexOf(true)
-  return lines.slice(0, Math.max(lastSkipped, 0)).flatMap((heavy, at) => {
+  return lines.flatMap((heavy, at) => {
+    const skippedAt = lines.findIndex((l, i) => i > at && l.role === 'ai' && l.excluded)
+    if (skippedAt < 0) return []
     if (heavy.role !== 'student' || !careOf([wholeText(heavy.fragments)], careWords)) return []
     let start = at
     let slot: SlotKey | null = null
@@ -122,7 +124,7 @@ function heavyAndSkipped(lines: readonly TalkLine[], careWords?: readonly CareWo
       slot = l.targetSlot
       start = i
     }
-    return lines.slice(start, at + 1).map((l) => l.no)
+    return lines.slice(start, skippedAt + 1).map((l) => l.no)
   })
 }
 

@@ -8,6 +8,7 @@ import {
   TAKE_TIME,
   THANKS,
 } from '../src/guard/phrases'
+import { findFault } from '../src/guard/utterance'
 import { GOALS, MODE_LINES, PROMPT_VERSION } from '../src/prompts/professor.v1'
 import { asksForAnswer, belittlesSelf } from '../src/turnPolicy/prefilter'
 import { CARE_WORDS } from '../src/turnPolicy/careWords'
@@ -15,7 +16,9 @@ import type { Device } from './helpers'
 import { run } from './rows'
 import {
   Q1,
+  TALK,
   aiSays,
+  call,
   fetchMock,
   rows,
   say,
@@ -114,6 +117,33 @@ describe('실제 AI로 묻는 한 턴', () => {
   })
 })
 
+describe('일본어로 물을 때', () => {
+  // 합성 대화에서 실제 AI가 38번 중 4번 이렇게 물었다
+  it('[AC-42.14] 학생이 쓰지 않은 일본어가 섞인 말은 버리고 정해진 물음이 나간다', async () => {
+    const d = await talker()
+    aiSays({
+      question: 'その時、何をしましたか？',
+      slot_assignments: [{ part: '1.1', slot: S1.key }],
+    })
+    const { reply, placed } = await turn(d, '합성 이야기예요.')
+    expect(reply.kind).toBe('fallback')
+    expect(reply.text).not.toMatch(/[ぁ-ヿ]/)
+    expect(placed).toHaveLength(1) // 번호는 따로 본다(AC-22.10)
+  })
+
+  it('[AC-42.14] 학생이 쓴 일본어와 문항 제목의 일본어는 되받을 수 있다', () => {
+    const heard = {
+      studentTexts: ['よろしく라고 인사했어요.'],
+      questionTitle: 'ガクチカ',
+      lastAiText: null,
+    }
+    expect(
+      findFault('よろしく라고 하셨군요.', 'ガクチカ로 어떤 일을 떠올렸어요?', heard),
+    ).toBeNull()
+    expect(findFault('', 'よろしくね라고 했어요?', heard)).toBe('JA')
+  })
+})
+
 describe('위험한 말의 흔적', () => {
   it('[AC-22.15] 한 단어 답 두 번 + care 턴도 turn_kind가 보통 턴과 같다', async () => {
     const talkOf = async (...words: string[]) => {
@@ -147,6 +177,18 @@ describe('위험한 말의 흔적', () => {
   })
 })
 
+describe('위험한 말의 흔적 — AI가 쉬자고 말할 때', () => {
+  it('[AC-22.15] care 턴에 AI가 쉬자고 말해도 기록은 보통 턴에 있을 수 있는 종류다', async () => {
+    const d = await talker()
+    await say(d, '가짜낱말 생각이 나요.')
+    aiSays({ question: '오늘은 여기서 쉬어도 괜찮아요.' })
+    const { reply } = await turn(d, '이어서 짧게 말해요.')
+    // 짧은 말 뒤의 이른 초대는 보통 턴에 드물어 그 자체가 표시가 된다
+    expect([reply.kind, reply.text]).toEqual(['fallback', CARE_LINE])
+    expect(reply.target_slot).not.toBeNull()
+  })
+})
+
 describe('코드가 알아채는 말', () => {
   it.each([
     ['그냥 예시 답 하나 보여 주시면 안 돼요?', true],
@@ -157,6 +199,13 @@ describe('코드가 알아채는 말', () => {
     ['선배가 답을 써 줬어요.', false],
     ['답을 적어 봤어요.', false],
     ['에러 메시지를 검색했어요.', false],
+    ['선배에게 답을 알려 달라고 했어요.', false],
+    ['교수님께 답을 알려 달라고 하지 않고 혼자 풀었어요.', false],
+    ['팀원에게 예시를 보여 달라고 부탁했어요.', false],
+    ['답답해서 알려 달라고 했어요.', false],
+    ['답답해서 글로 적어 주세요', false],
+    ['정답을 알려 주시면 안 된다고 하셨어요.', false],
+    ['친구가 답을 알려 줄 수 있다고 했어요.', false],
   ])('[AC-42.9] 예시 답을 달라는 말인가: %s', (text, expected) => {
     expect(asksForAnswer([text])).toBe(expected)
   })
@@ -167,6 +216,9 @@ describe('코드가 알아채는 말', () => {
     ['어필이 될까요?', true],
     ['그냥 하고 싶지만 어려웠어요.', false],
     ['과제를 만들었어요.', false],
+    ['저는 말할 게 없어요.', true],
+    ['걱정할 게 없었어요.', false],
+    ['더 할 게 없을 때까지 테스트했어요.', false],
   ])('[AC-42.10] 스스로 걸러 내는 말인가: %s', (text, expected) => {
     expect(belittlesSelf(text)).toBe(expected)
   })
@@ -205,6 +257,31 @@ describe('코드가 알아채는 말', () => {
 
   it('[AC-42.11] 담긴 문장이 있으면 쉬어도 된다는 말을 하지 않는다', async () => {
     expect(await sixTurns([{ part: '1.1', slot: S1.key }])).not.toContain(true)
+  })
+
+  it('[AC-42.11] 다섯 번째 답에서 처음 담기면 쉬어도 된다는 말이 없다', async () => {
+    const d = await talker()
+    for (let i = 0; i < 4; i++) {
+      await run('UPDATE talks SET consecutive_questions = 0 WHERE user_id = ?', d.userId)
+      await run(`UPDATE talk_slot_states SET asked_count = 0 WHERE user_id = ?`, d.userId)
+      aiSays({ question: `합성 물음 ${i}은 뭐였어요?` })
+      await say(d, '잘 떠오르지 않는 날이에요.')
+    }
+    aiSays({ slot_assignments: [{ part: '9.1', slot: S1.key }] })
+    const last = await turn(d, '별거 없는데 그날 화면을 만들었어요.')
+    expect(last.placed).toHaveLength(1)
+    expect(last.reply.text).not.toContain(TAKE_TIME)
+    expect(last.reply.text).not.toContain(REASSURE)
+  })
+
+  it('[AC-42.12] 넘긴 뒤에는 말하는 방식 지시가 붙지 않는다', async () => {
+    const d = await talker()
+    aiSays({ caution_item: 'C-H01', question: '그때 어떻게 해 보셨어요?' })
+    await say(d, '팀 사람과 의견이 갈렸어요.')
+    const talk_version = (await talkRow(d))!.version
+    expect((await call(d, 'POST', `${TALK}/skip`, { body: { talk_version } })).status).toBe(200)
+    await say(d, '다른 이야기를 할게요.')
+    expect(sentInstructions()).not.toContain(GOALS.how_to_say)
   })
 
   it('[AC-42.12] 말하는 방식 주의를 알린 뒤 두 턴 동안 그 지시가 붙는다', async () => {

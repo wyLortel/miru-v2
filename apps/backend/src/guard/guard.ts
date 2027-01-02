@@ -117,8 +117,10 @@ export function checkTurnOutput(check: TurnCheck): TurnVerdict {
       })
     : null
   // care 턴을 care의 허용으로 정하면 한 단어 답이 두 번 이어진 턴에서만 종류가 달라져 DB에서 구별된다(AC-22.15)
+  // care 지시가 부른 이른 초대도 마찬가지다: 보통 턴에 드문 종류라 기록이 표시가 된다 → 버리고 care 문장을 낸다
+  const earlyInvite = sent.care && ai?.kind === 'invite' && !sent.settleAllowed.includes('invite')
   const settled = settleTurn({
-    aiKind: ai?.kind ?? null,
+    aiKind: earlyInvite ? null : (ai?.kind ?? null),
     allowed: sent.settleAllowed,
     lastKind: sent.lastKind,
     recapsSent: check.recapsSent,

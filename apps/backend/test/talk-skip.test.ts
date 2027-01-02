@@ -339,6 +339,25 @@ describe('넘길게요', () => {
     await skip(d)
     await say(d, '다른 이야기를 할게요.')
     expect(sentInput()).not.toContain('가짜낱말')
+    // 이어서 한 말만 남으면 낱말이 없어 care가 꺼진 채 그 사연을 묻게 된다(BR-606)
+    expect(sentInput()).not.toContain('그다음 한마디')
+    expect(sentInput()).toContain('다른 이야기를 할게요.')
+  })
+
+  it('[AC-42.1] 넘긴 뒤 새로 한 이야기는 다시 넘겨도 먼저 것까지만 빠진다', async () => {
+    const d = await talker()
+    aiSays({ target_slot: S2.key })
+    await say(d, '가짜낱말 생각이 나요.')
+    await skip(d)
+    aiSays({ target_slot: S4.key })
+    await run('UPDATE talks SET consecutive_questions = 0 WHERE user_id = ?', d.userId)
+    await say(d, '넘긴 뒤 새 이야기예요.')
+    await say(d, '이건 넘길 이야기예요.')
+    await skip(d)
+    await say(d, '마지막 이야기예요.')
+    expect(sentInput()).toContain('넘긴 뒤 새 이야기예요.')
+    expect(sentInput()).not.toContain('넘길 이야기')
+    expect(sentInput()).not.toContain('가짜낱말')
   })
 
   it('[AC-39.1] 본문은 talk_version 하나이고 로그인·위조 방지 값을 먼저 본다', async () => {

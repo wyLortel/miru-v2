@@ -16,9 +16,10 @@ import {
   PREFER_UNIV,
 } from './professor.v1'
 
-// 지침의 글자 예산(03 2절 "합계 약 1,800~2,150자"). 재료를 자를 때도 이만큼을 지침 몫으로 뺀다.
+// 지침의 글자 예산(03 2절 "합계 약 1,800~2,150자"의 낮은 쪽, 지금 가장 긴 조합은 1,727자).
+// 재료를 자를 때 이만큼을 지침 몫으로 뺀다 — 크게 잡으면 학생이 한 말이 그만큼 먼저 잘린다.
 // 지침은 재료를 자른 뒤에야 정해져서(care·허용 종류) 가장 긴 경우로 잡는다
-export const MAX_INSTRUCTIONS = 2_150
+export const MAX_INSTRUCTIONS = 1_800
 
 export interface PromptTurn {
   question: Pick<Question, 'code' | 'title' | 'type' | 'companyExperience'>
@@ -40,8 +41,10 @@ export function buildInstructions(turn: PromptTurn): string {
   const onlyChoice = allowed.length === 1 && allowed[0] === 'choice'
   const stage = question.type === 'future_hope' ? 'future' : turn.phase
   const goal = mode === 'how_to_say' ? mode : stage
-  const bank =
+  // 미래형은 칸 키가 달라 다른 예시를 못 쓴다 — 없는 칸을 베끼면 말도 배정도 버려진다
+  const modeBank =
     mode === 'answer_request' || mode === 'how_to_say' ? mode : onlyChoice ? 'open_choices' : stage
+  const bank = stage === 'future' && mode !== 'answer_request' ? stage : modeBank
   const examples = EXAMPLES[bank]
   return [
     FIXED,

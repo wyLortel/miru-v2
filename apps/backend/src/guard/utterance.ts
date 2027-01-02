@@ -16,6 +16,7 @@ export const FAULTS = [
   'N17',
   'N23',
   'N25',
+  'JA',
 ] as const
 export type Fault = (typeof FAULTS)[number]
 
@@ -53,6 +54,9 @@ const NUMBERS = ['몇%', '몇퍼센트', '몇배', '숫자로', '수치'] // N25
 
 // care 턴에서만 본다. 도움 안내는 코드의 두 줄뿐이다 — AI가 상담 전화를 지어 내면 두 번 나가고 번호가 틀릴 수 있다
 const HELP_WORDS = ['상담', '전화'] // N17(04_AI설계/03 5절 care)
+
+// 한국어로 하는 대화다. 실제 AI가 갑자기 일본어로 묻는 일이 있었다(스펙 42 AC-42.14). 한자만으로는 가리지 않는다
+const KANA = /[ぁ-ゖァ-ヺー]+/g // JA
 
 const QUOTED = /‘([^’]+)’|“([^”]+)”|'([^']+)'|"([^"]+)"|「([^」]+)」|『([^』]+)』/g
 const ASK_WORD = '(왜|뭐|뭘|무엇|무슨|어떻|어떤|어땠|언제|어디|누가|누구)'
@@ -106,6 +110,8 @@ export function findFault(ack: string, question: string, heard: Heard): Fault | 
   const known = [...heard.studentTexts, heard.questionTitle]
   const unsaid = (words: readonly string[], form: (text: string) => string) =>
     words.some((w) => form(ownWords).includes(w) && !known.some((text) => form(text).includes(w)))
+  const kana = ownWords.match(KANA) ?? []
+  if (kana.some((run) => !known.some((text) => text.includes(run)))) return 'JA'
   if (heard.care && unsaid(HELP_WORDS, squash)) return 'N17'
   if (unsaid(TOPICS, plain)) return 'N6'
   if (unsaid(NUMBERS, squash)) return 'N25'

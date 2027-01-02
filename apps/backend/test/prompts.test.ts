@@ -109,6 +109,21 @@ describe('교수님 방식 파일', () => {
     }
   })
 
+  it('[AC-42.7] 어떤 조합이든 예시의 칸 키는 그 문항의 칸에 있다', () => {
+    const wrong = new Set<string>()
+    for (const question of QUESTIONS)
+      for (const phase of PHASES)
+        for (const mode of MODES)
+          for (const allowed of KINDS)
+            for (const turnNo of [0, 1]) {
+              const text = build({ question, phase, mode, allowed, turnNo })
+              const keys = [...text.matchAll(/"(?:target_slot|slot)":"(\w+)"/g)].map((m) => m[1])
+              const known = question.slots.map((s) => s.key as string)
+              for (const key of keys) if (!known.includes(key)) wrong.add(`${question.code} ${key}`)
+            }
+    expect([...wrong]).toEqual([])
+  })
+
   it('[AC-42.7] 예시의 답은 말 검사를 지난다', () => {
     const faults = Object.entries(EXAMPLES).flatMap(([tag, bank]) =>
       bank.flatMap((example) => {
