@@ -46,7 +46,6 @@ talk.get('/question/talk', requireSession, async (c) => {
 const RETRY_AFTER_MS = 1_000
 const MAX_TEXT = 1_000 // 입력창 maxlength와 같은 방식(UTF-16)으로 센다
 
-// [다시 보내기](retry)는 #128이 더한다
 const turnBody = z
   .object({
     // DB CHECK와 같은 꼴(소문자). 평문 칸이라 아무 글이나 들어가면 안 된다(스펙 03 AC-2.11)
@@ -56,9 +55,10 @@ const turnBody = z
     talk_version: z.number().int().min(0),
     text: z.string().max(MAX_TEXT).regex(/\S/).optional(),
     help: z.enum(['cant_remember', 'ask_differently']).optional(),
+    retry: z.literal(true).optional(), // [다시 보내기](스펙 32). 글은 저장된 것을 쓴다
   })
   .strict()
-  .refine((b) => (b.text === undefined) !== (b.help === undefined))
+  .refine((b) => [b.text, b.help, b.retry].filter((v) => v !== undefined).length === 1)
 
 // API-11
 talk.post(
@@ -67,12 +67,17 @@ talk.post(
   requireCsrf,
   validateJson(turnBody),
   async (c) => {
-    const { client_send_id: clientSendId, talk_version: seenVersion, text, help } = c.get('input')
+    const input = c.get('input')
+    const { client_send_id: clientSendId, talk_version: seenVersion, text, help } = input
     const result = await sendTurn(
       c.env,
       c.get('userId'),
       c.req.header(QUESTION_CODE_HEADER),
-      { clientSendId, seenVersion, ...(help ? { help } : { text: text! }) },
+      {
+        clientSendId,
+        seenVersion,
+        ...(input.retry ? { retry: true } : help ? { help } : { text: text! }),
+      },
       c.get('now'),
     )
     if ('error' in result) {
@@ -83,6 +88,8 @@ talk.post(
           return errorResponse(c, 'TALK_STALE')
         case 'pending_reply':
           return errorResponse(c, 'PENDING_REPLY')
+        case 'retry_stale':
+          return errorResponse(c, 'RETRY_STALE')
       }
     }
     if (result.status === 'thinking') {
@@ -90,7 +97,7 @@ talk.post(
       return c.json({ status: 'thinking', retry_after_ms: RETRY_AFTER_MS }, 202)
     }
     const { ai_status: status } = result.turn
-    if (status !== 'ok') c.set('result', status === 'delay' ? 'AI_DELAY' : 'AI_STOPPED')
+    if (status !== 'ok') c.set('result', `AI_${status.toUpperCase()}`)
     return c.json(result.turn)
   },
 )

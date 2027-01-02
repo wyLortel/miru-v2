@@ -5,8 +5,11 @@ import { cutoffFor } from '../cleanup/expiry'
 import { sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
 import { openText, sealText } from '../crypto/textCrypto'
+import { composeNotice } from '../guard/compose'
 import { nextCounters } from '../turnPolicy/counters'
+import { careOf } from '../turnPolicy/prefilter'
 import type { SlotState, TurnKind } from '../turnPolicy/types'
+import { failedPath, lateOf, noticeBefore, retryableOf } from './notice'
 import { resumeLine } from './resumeLine'
 import { insertTalk, loadTalk, type DraftRow } from './talk.repo'
 
@@ -27,6 +30,9 @@ export type TalkView = {
     closed: 'skipped' | 'limit' | null
     drafts: { id: string; text: string }[]
   }[]
+  // 마지막 말이 안내 줄일 때만 있다. 화면을 새로 열면 전송 번호를 잃으므로 함께 준다(스펙 32)
+  retry_available?: true
+  retry_send_id?: string
 }
 
 export type OpenResult =
@@ -89,11 +95,28 @@ export async function getTalk(
     ),
     openDrafts(ring, userId, draftRows),
   ])
+  const textOf = (m: (typeof messages)[number]) => texts[messages.indexOf(m)]
+
+  // 답이 10초 넘게 안 온 말이면 안내를 붙여 보이기만 한다. 저장은 다음 POST가 한다(AC-32.13)
+  const late = talk.kind === 'explore' ? lateOf(talk, messages, now) : null
+  const before = late && noticeBefore(messages, late.mine)
+  const notice =
+    late &&
+    composeNotice(
+      { path: failedPath(before ? textOf(before) : null) },
+      q,
+      careOf([textOf(late.mine)]),
+    )
+  const shown = late ? messages.filter((m) => m.reply_to !== late.mine.id) : messages
+  const again = late ? late.mine.excluded_reason === null && late.mine : retryableOf(messages)
   return {
     kind: talk.kind,
     version: talk.version,
     // 넘기거나 뺀 말도 그대로 보인다 — 그 표시는 AI 재료에서 빼는 표시다(BR-604·605)
-    messages: messages.map((m, i) => ({ role: m.role, kind: m.turn_kind, text: texts[i] })),
+    messages: [
+      ...shown.map((m) => ({ role: m.role, kind: m.turn_kind, text: textOf(m) })),
+      ...(notice ? [{ role: 'ai' as const, kind: notice.kind, text: notice.body }] : []),
+    ],
     slots: q.slots.map((s, i) => ({
       key: s.key,
       label: s.label,
@@ -104,6 +127,7 @@ export async function getTalk(
         .sort((a, b) => a.position - b.position)
         .map((d) => ({ id: d.id, text: d.text })),
     })),
+    ...(again && { retry_available: true as const, retry_send_id: again.client_send_id! }),
   }
 }
 

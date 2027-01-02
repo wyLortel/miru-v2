@@ -63,6 +63,7 @@ describe('위험한 말', () => {
     ['넘기기', { path: 'prepared' }, 'prepared'],
     ['늦음 안내', { path: 'delay' }, 'delay'],
     ['멈춤 안내', { path: 'stopped' }, 'delay'],
+    ['한도 안내', { path: 'limit', until: '2027-02-01' }, 'delay'],
   ]
   it.each(ways)(
     '[AC-22.14] 어느 길로 나간 응답이든 도움 두 줄이 있고 칸 물음은 없다: %s',
@@ -71,7 +72,7 @@ describe('위험한 말', () => {
       expect(r.help).toEqual(HELP)
       expect(r.body.endsWith(HELP.join('\n'))).toBe(true)
       expect(r.kind).toBe(kind)
-      if (say.path === 'delay' || say.path === 'stopped') return
+      if (say.path !== 'turn' && say.path !== 'prepared') return
       expect(r.ack).not.toBe('') // 공감 한 줄
       for (const s of QUESTION.slots) for (const q of s.prepared) expect(r.body).not.toContain(q)
       expect(r.text).toBe(CARE_LINE)

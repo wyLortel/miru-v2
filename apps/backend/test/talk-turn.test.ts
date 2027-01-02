@@ -268,7 +268,6 @@ describe('한마디 보내기', () => {
       body({ talk_version: '0' }),
       body({ user_id: uuid() }),
       { ...noText, help: 'other' },
-      { ...noText, retry: true },
     ]) {
       await expectBlocked(d, bad, 422, 'INVALID_INPUT')
     }
@@ -680,6 +679,8 @@ describe('두 묶음의 SQL', () => {
       confirmedSlot: S2.key,
       closedSlots: [S1.key],
       fallbackDay: day,
+      failDay: null,
+      noticeAt: null,
       now,
       cutoff: 0,
     }
@@ -805,7 +806,7 @@ describe('답 만들기', () => {
     const day = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
     await run('INSERT INTO ai_usage (user_id, day_kst, count) VALUES (?, ?, 50)', d.userId, day)
     const turn = await turnOf(await send(d))
-    expect([turn.ai_status, turn.reply.text]).toEqual(['stopped', STOPPED])
+    expect(turn.ai_status).toBe('limit') // 글은 스펙 32의 시험이 본다
     expect(fetchMock).not.toHaveBeenCalled()
     expect([await studentSaid(d), await calls(d)]).toEqual([1, 50])
   })
