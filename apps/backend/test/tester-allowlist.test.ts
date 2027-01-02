@@ -110,7 +110,9 @@ function expectNotInvited(res: Response) {
   expect(res.status).toBe(302)
   expect(res.headers.get('location')).toBe(NOT_INVITED)
   expect(cookieValue(res, SESSION_COOKIE)).toBeUndefined()
-  expect(cookieValue(res, SIGNUP_COOKIE)).toBeUndefined()
+  expect(res.headers.getSetCookie().find((c) => c.startsWith(`${SIGNUP_COOKIE}=`))).toMatch(
+    /^[^=]+=;.*Max-Age=0/i,
+  )
 }
 
 describe('Google에 묻는 것 (IF-01)', () => {

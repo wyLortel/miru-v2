@@ -23,6 +23,14 @@
 - 발견(이어서): ⑤ 대화가 지워지면 초안의 출처가 비어, 한 조각을 뺀 말의 다른 조각이 다음 대화 재료에 들어올 수 있다(추정) → #127에서 볼 것.
 - 물을 것: PR 꾸러미.
 
+## 2027-01-01 · #179 · 로그인 시작 요청이 남은 앞 학생 세션을 끊는다
+
+- 한 것: `auth/google.ts` — 시작 요청이 남은 세션을 폐기하고 세션·가입 대기 쿠키를 지운다. `Sec-Fetch-Site: cross-site`면 그대로 둔다(링크로 로그아웃시키지 못하게). 콜백은 이미 가입한 학생 길에서도 앞 세션을 폐기하고, 가입 대기 쿠키를 보이는지 묻지 않고 늘 지운다. 스펙 21.
+- 상태: PR (feat/179-login-start-drops-session → dev), 🔴. invariant-reviewer(Opus 5.6) 중 2·하 1 모두 고침. 우영 결정 2027-01-01 4개(cross-site, 콜백 폐기, 가입 대기 늘 지움, 기존 시험 한 줄 바꿈).
+- 다음: 우영 확인(이해 확인 3문제). staging에서 Vercel rewrite가 `Sec-Fetch-Site`를 Worker까지 넘기는지 한 번 본다(안 넘기면 늘 끊김 — 안전한 쪽). 합쳐지면 #157에서 #179 체크.
+- 발견: ① `SameSite=Strict` 쿠키는 Google에서 돌아오는 콜백에 실려 오지 않는다. 시험이 쿠키를 손으로 붙이면 실제 브라우저에서 안 되는 것이 통과한다. 콜백 시험을 쓸 때 볼 것. ② `pnpm`이 PATH에 없으면 커밋 훅(`.husky/pre-commit`)이 127로 멈춘다 — `corepack pnpm`을 부르는 `pnpm`을 PATH에 두면 된다.
+- 물을 것: 없음.
+
 ## 2027-01-01 · #138 · aiGateway — 밖으로 나가는 한 곳(동의·비상 스위치·한도·4초)
 
 - 한 것: `src/aiGateway/`(`callAI` 하나, OpenAI Responses 호출, 출력 모양), `src/settings/settings.ts`(비상 스위치), `src/limits/usage.ts`(한도 예약 묶음), `shared/clock.ts`에 `dayKst`, 403 `CONSENT_NEEDED`, `openai.ts`·`usage.ts`를 밖에서 못 부르게 하는 lint. 스펙 17. 마이그레이션 없음.
