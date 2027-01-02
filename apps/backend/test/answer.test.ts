@@ -175,6 +175,9 @@ describe('GET /api/v2/question/answer', () => {
     const { d, u, a, b, c } = await ready()
     await draft(u, { question_code: Q.code, slot_key: S3 })
     await draft(u, { question_code: Q2.code })
+    // 섞이면 안 되는 것: 내 다른 문항의 문장, 다른 학생의 같은 문항
+    await realSentence(await answer(u, Q2.code), u, '다른 문항의 문장')
+    await ready()
     const before = await dump(u)
     const res = await get(d)
     expect(res.status).toBe(200)
