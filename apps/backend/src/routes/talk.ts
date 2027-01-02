@@ -11,8 +11,8 @@ import { QUESTION_CODE_HEADER } from './questions'
 
 export const talk = new Hono<AuthEnv>()
 
-// 나머지 start(focus_slot·wrapup_only·probe·scene)는 그 화면의 이슈에서 더한다(스펙 20 정한 것 1)
-const openBody = z.object({ start: z.enum(['fresh', 'resume']) }).strict()
+// 나머지 start(focus_slot·probe·scene)는 그 화면의 이슈에서 더한다(스펙 20 정한 것 1)
+const openBody = z.object({ start: z.enum(['fresh', 'resume', 'wrapup_only']) }).strict()
 
 // API-09
 talk.post('/question/talk', requireSession, requireCsrf, validateJson(openBody), async (c) => {

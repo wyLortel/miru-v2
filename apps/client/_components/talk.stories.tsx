@@ -523,6 +523,21 @@ export const WiredSend = meta.story({
   },
 })
 
+export const WiredWrapup = meta.story({
+  name: '[AC-43.1] [여기까지 정리하기]를 누르면 정리 확인 화면으로 간다',
+  render: wired,
+  beforeEach: () => {
+    const stop = serve()
+    onOpen = () => json(200, { talk: TALKING })
+    return stop
+  },
+  play: async ({ canvasElement }) => {
+    await ready(canvasElement)
+    await userEvent.click(panel(canvasElement).getByRole('button', { name: '여기까지 정리하기' }))
+    await expect(getRouter().push).toHaveBeenCalledWith('/wrapup')
+  },
+})
+
 export const WiredFailed = meta.story({
   name: '[AC-37.7] 보내기에 실패하면 쓴 글이 입력창으로 돌아온다 [AC-37.6] 그대로 다시 보내면 같은 번호, 고치면 새 번호다',
   render: wired,

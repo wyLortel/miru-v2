@@ -465,6 +465,77 @@ describe('이어 하기 (resume)', () => {
   })
 })
 
+describe('정리만 하려고 열기 (wrapup_only, 스펙 43)', () => {
+  const only = { start: 'wrapup_only' }
+
+  it('[AC-43.3] 대화가 지워진 문항에 초안이 있으면 resume과 같은 첫 말로 열려 정리 확인까지 읽힌다', async () => {
+    const [a, b] = [await newStudent(), await newStudent()]
+    for (const d of [a, b]) {
+      await talkAt(d.userId, Q1.code, Date.now() - 9 * DAY)
+      await realDraft(d.userId, CANARY)
+    }
+    const res = await post(a, Q1.code, only)
+    expect(res.status).toBe(201)
+    const { messages } = await talkOf(res)
+    expect(messages).toEqual((await talkOf(await post(b, Q1.code, { start: 'resume' }))).messages)
+    const wrapup = await app.request(
+      '/api/v2/question/wrapup',
+      { headers: { cookie: a.cookie, 'x-question-code': Q1.code } },
+      env,
+    )
+    expect(wrapup.status).toBe(200)
+    expect(await wrapup.text()).toContain(CANARY)
+  })
+
+  it('[AC-43.3] 쉬는 대화가 있으면 200이고 아무것도 쓰지 않는다', async () => {
+    const d = await newStudent()
+    await realMessage(await talkAt(d.userId, Q1.code, Date.now()), d.userId, '한 말')
+    const before = await snapshot(d.userId)
+    const res = await post(d, Q1.code, only)
+    expect(res.status).toBe(200)
+    expect((await talkOf(res)).messages[0].text).toBe('한 말')
+    expect(await snapshot(d.userId)).toBe(before)
+  })
+
+  it('[AC-43.3] 초안이 없으면 404이고 대화를 만들지도 끝난 대화를 지우지도 않는다', async () => {
+    const [d, other] = [await newStudent(), await newStudent()]
+    await talkAt(d.userId, Q1.code, Date.now() - 9 * DAY)
+    // 다른 문항과 다른 학생의 초안은 세지 않는다(I6)
+    await realDraft(d.userId, '다른 문항 글', { question_code: Q2.code })
+    await realDraft(other.userId, '다른 학생 글')
+    const before = await snapshot(d.userId)
+    const res = await post(d, Q1.code, only)
+    expect([res.status, (await errorOf(res)).code]).toEqual([404, 'NOT_FOUND'])
+    expect(await snapshot(d.userId)).toBe(before)
+  })
+
+  it('[AC-43.3] 면접 연습이 쉬고 있으면 409이고 그 대화는 그대로다', async () => {
+    const d = await newStudent()
+    await realDraft(d.userId, '남은 글')
+    const s = await sentence(await answer(d.userId, Q1.code), d.userId)
+    await talkAt(d.userId, Q1.code, Date.now(), { kind: 'probe', target_sentence_id: s })
+    const before = await snapshot(d.userId)
+    const res = await post(d, Q1.code, only)
+    expect([res.status, (await errorOf(res)).code]).toEqual([409, 'TALK_EXISTS'])
+    expect(await snapshot(d.userId)).toBe(before)
+  })
+
+  it('[AC-43.4] 은퇴 문항도 남은 초안은 정리하려고 열 수 있고, 새 이야기는 그대로 422다', async () => {
+    const d = await newStudent()
+    await realDraft(d.userId, '남은 글')
+    const spy = vi.spyOn(catalog, 'getQuestion').mockReturnValue({ ...Q1, retired: true })
+    try {
+      for (const start of ['fresh', 'resume'])
+        expect((await post(d, Q1.code, { start })).status, start).toBe(422)
+      expect(await count('talks', 'user_id = ?', d.userId)).toBe(0)
+      expect((await post(d, Q1.code, only)).status).toBe(201)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await count('talks', 'user_id = ?', d.userId)).toBe(1)
+  })
+})
+
 describe('남의 것·잠금', () => {
   it('[I6] 남의 대화를 열면 없는 대화와 같은 404다', async () => {
     const [a, b] = [await newStudent(), await newStudent()]
