@@ -118,6 +118,17 @@ describe('넘길게요', () => {
     expect(sentInput()).toContain('첫 칸의 합성 이야기예요.')
   })
 
+  it('[AC-39.3] 넘긴 말의 조각이 다른 칸에 담겼어도 함께 빠지고 그 칸을 다시 묻는다', async () => {
+    const d = await talker()
+    aiSays({ target_slot: S1.key, slot_assignments: [{ part: '1.1', slot: S2.key }] })
+    await say(d, '둘째 칸에 담긴 합성 문장이에요.')
+    expect(await rows(d, 'slot_drafts')).toMatchObject([
+      { slot_key: S2.key, excluded_reason: null },
+    ])
+    expect(await skip(d)).toMatchObject({ closed_slot: S1.key, reply: { target_slot: S2.key } })
+    expect(await marks(d, 'slot_drafts')).toEqual(['skipped'])
+  })
+
   it('[AC-39.4] 답을 기다리는 중에 넘기면 늦게 온 AI 답은 대화에 한 줄도 남지 않는다', async () => {
     const d = await talker()
     let skipped: Skip | undefined
@@ -167,6 +178,17 @@ describe('넘길게요', () => {
       expect([late.closed_slot, late.reply]).toEqual([S1.key, (bodies[0] as Skip).reply])
     })
     await say(d, '이어 말해요.')
+  })
+
+  it('[AC-39.5] 다시 받은 넘기기 답의 판으로는 그 사이 다른 탭이 한 말을 넘길 수 없다', async () => {
+    const d = await talker()
+    await skipAt(d, 0) // 응답을 잃었다
+    during(async () => {
+      const late = (await (await skipAt(d, 0)).json()) as Skip
+      await expectBlocked(d, () => skipAt(d, late.talk.version), [409, 'TALK_STALE'])
+    })
+    await say(d, '다른 탭에서 한 말이에요.')
+    expect(await marks(d)).toEqual(['skipped', null, null, null])
   })
 
   it('[AC-39.5] 판이 다르면 409이고 아무 줄도 안 바뀐다', async () => {

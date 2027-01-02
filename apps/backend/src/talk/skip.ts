@@ -87,7 +87,8 @@ export async function skipTalk(
         chips: chipsOf(text, slots),
       },
       talk: {
-        version: state.talk.version,
+        // 지금 판이 아니라 넘긴 직후의 판. 지금 판을 주면 그 사이 다른 탭이 한 말을 못 본 채 또 넘길 수 있다
+        version: seenVersion + 1,
         slots: slots.map((s) => ({ key: s.key, closed: s.closedReason })),
       },
     }

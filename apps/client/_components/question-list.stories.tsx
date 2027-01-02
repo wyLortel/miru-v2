@@ -229,12 +229,14 @@ export const Failed = meta.story({
 let questionsReply: () => Response | Promise<Response>
 let eraseReply: (init: RequestInit) => Response | Promise<Response>
 let session: string
+let meReply: Promise<Response> | null // 있으면 로그인 확인이 이것을 기다린다
 const calls: string[] = []
 const realFetch = globalThis.fetch
 // 이야기마다 다른 접속 — 가드는 탭에 하나라 앞 이야기의 확인이 남는다
 function serve(csrfToken: string) {
   calls.length = 0
   session = csrfToken
+  meReply = null
   localStorage.setItem(IDLE_KEY, String(Date.now()))
   let alive = true
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -247,6 +249,7 @@ function serve(csrfToken: string) {
       return reply
     }
     if (path === '/api/v2/question/talk') return eraseReply(init!)
+    if (meReply) return meReply
     return alive
       ? Response.json({ loggedIn: true, consent: 'current', csrfToken: session })
       : new Response(null, { status: 401 })
@@ -293,13 +296,14 @@ const erased = {
 }
 async function eraseFirst(root: HTMLElement) {
   const body = within(root.ownerDocument.body)
+  // 앞 이야기의 토스트를 내 것으로 잘못 보지 않게
+  await waitFor(() => expect(body.queryByText(/^대화[는를] 지/)).toBeNull(), { timeout: 8000 })
   await userEvent.click(await body.findByRole('button', { name: /^지금 지우기: 프로그래밍/ }))
   await userEvent.click(await body.findByRole('button', { name: '대화만 지우기' }))
   return body
 }
 const eraseCalls = () => calls.filter((path) => path === '/api/v2/question/talk')
 
-// 성공보다 먼저 둔다: 토스트는 이야기가 바뀌어도 잠깐 남는다
 export const WiredEraseFailed = meta.story({
   name: '[AC-39.16] 지우지 못하면 지웠다고 말하지 않고 대화가 목록에 남는다',
   render: home,
@@ -314,6 +318,84 @@ export const WiredEraseFailed = meta.story({
     await expect(body.queryByText(/대화는 지웠어요/)).toBeNull()
     await expect(body.getByRole('button', { name: /^지금 지우기: 프로그래밍/ })).toBeVisible()
     await expect(eraseCalls()).toHaveLength(1) // 저절로 다시 보내지 않는다
+  },
+})
+
+export const WiredEraseForbidden = meta.story({
+  name: '[AC-39.16] 위조 방지 값이 달라 403이면 지우지 못했다고 알린다',
+  render: home,
+  beforeEach: () => {
+    questionsReply = () => Response.json(RESTING)
+    eraseReply = () => new Response(null, { status: 403 })
+    return serve('test-erase-forbidden')
+  },
+  play: async ({ canvasElement }) => {
+    const body = await eraseFirst(canvasElement)
+    await body.findByText('대화를 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.')
+    await waitFor(() => expect(calls.slice(-3)).toContain('/api/v2/me')) // 접속도 다시 확인한다
+  },
+})
+
+export const WiredEraseOddBody = meta.story({
+  name: '[AC-39.16] 200이라도 drafts_left가 없으면 지웠다고 말하지 않는다',
+  render: home,
+  beforeEach: () => {
+    questionsReply = () => Response.json(RESTING)
+    eraseReply = () => new Response('<html></html>')
+    return serve('test-erase-odd')
+  },
+  play: async ({ canvasElement }) => {
+    const body = await eraseFirst(canvasElement)
+    await body.findByText('대화를 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.')
+    await expect(body.queryByText(/대화는 지웠어요/)).toBeNull()
+  },
+})
+
+// 지우기 응답이 늦는 사이 탭을 떠났다 돌아와 가드가 화면을 가린 때를 만든다
+async function answerWhileCovered(root: HTMLElement) {
+  let answerMe!: (reply: Response) => void
+  let answerErase!: (reply: Response) => void
+  eraseReply = () => new Promise((resolve) => (answerErase = resolve))
+  const body = await eraseFirst(root)
+  await waitFor(() => expect(eraseCalls()).toHaveLength(1))
+  meReply = new Promise((resolve) => (answerMe = resolve))
+  document.dispatchEvent(new Event('visibilitychange'))
+  await body.findByText('로그인 상태를 확인하고 있어요…')
+  answerErase(Response.json({ drafts_left: 5 }))
+  await new Promise((r) => setTimeout(r, 300))
+  await expect(body.queryByText(/대화는 지웠어요/)).toBeNull()
+  return { body, answerMe }
+}
+
+export const WiredEraseCovered = meta.story({
+  name: '[AC-39.16] 화면을 가린 동안 온 지우기 알림은 본인 확인 뒤에 뜬다',
+  render: home,
+  beforeEach: () => {
+    questionsReply = () => Response.json(RESTING)
+    return serve('test-erase-covered')
+  },
+  play: async ({ canvasElement }) => {
+    const { body, answerMe } = await answerWhileCovered(canvasElement)
+    answerMe(Response.json({ loggedIn: true, consent: 'current', csrfToken: session }))
+    await body.findByText('대화는 지웠어요. 칸에 담긴 말 5문장은 남아 있어요.')
+  },
+})
+
+export const WiredEraseSignedOut = meta.story({
+  name: '[AC-39.16] 응답이 오기 전에 로그아웃하면 지우기 알림이 뜨지 않는다',
+  render: home,
+  beforeEach: () => {
+    questionsReply = () => Response.json(RESTING)
+    return serve('test-erase-signed-out')
+  },
+  play: async ({ canvasElement }) => {
+    const { body, answerMe } = await answerWhileCovered(canvasElement)
+    answerMe(new Response(null, { status: 401 }))
+    await waitFor(() =>
+      expect(getRouter().replace).toHaveBeenCalledWith('/logged-out?state=expired'),
+    )
+    await new Promise((r) => setTimeout(r, 300))
+    await expect(body.queryByText(/대화는 지웠어요/)).toBeNull()
   },
 })
 
