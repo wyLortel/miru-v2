@@ -68,7 +68,7 @@ git fetch origin && git switch -c feat/<N>-<짧은-이름> origin/dev
 corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && corepack pnpm build && corepack pnpm harness:check
 ```
 
-(`pnpm`이 PATH에 있으면 `corepack` 없이.) 화면 이슈면 `/miru-screen <SC>`도.
+(`pnpm`이 PATH에 있으면 `corepack` 없이.) 화면 코드를 바꿨으면 `pnpm test:stories`, 화면 이슈면 `/miru-screen <SC>`도.
 실패를 숨기지 않는다. 고칠 수 없으면 무엇이 왜 실패하는지 PR과 인계 기록에 쓴다.
 
 ## 6. 위험도 → 독립 리뷰 → 검토 꾸러미 (`docs/review-policy.md`)

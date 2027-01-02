@@ -12,6 +12,19 @@ export const DELAY = '답이 늦어요. 내 말은 저장됐어요.' // D-075
 export const STOPPED =
   '지금 교수님이 답을 못 하고 있어요. 내 글은 그대로 있어요. 잠시 뒤 다시 와 주세요.'
 
+export const LIMITED = 'MIRU를 더 쓸 수 없어요.' // OV-06
+// "내일"이라고 쓰지 않는다: 저장된 글이라 다음 날 다시 열면 거짓이 된다(스펙 32 정한 것 2)
+const koreanDate = (day: string) => {
+  const [, month, date] = day.split('-').map(Number)
+  return `${month}월 ${date}일`
+}
+// until은 한도가 풀리는 날, keptTo는 대화가 남아 있는 마지막 날. 월 한도는 7일보다 늦게 풀릴 수 있어
+// 늘 "그대로 있어요"라고 하면 학생이 믿고 기다리다 쓴 말을 잃는다(D-048)
+export const limitedUntil = (until: string, keptTo: string) => {
+  const kept = keptTo < until ? `${koreanDate(keptTo)}까지 남아 있어요.` : '그대로 있어요.'
+  return `${LIMITED}\n${koreanDate(until)}부터 다시 쓸 수 있어요. 보낸 말은 ${kept}`
+}
+
 export const ANSWER_REQUEST =
   '남의 답은 면접에서 설명하기 어려워요. AI로 짠 코드도 직접 설명할 수 있어야 하는 것처럼요.'
 export const REASSURE = '평범한 일부터 살펴봐도 괜찮아요.'

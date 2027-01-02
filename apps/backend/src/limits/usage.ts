@@ -1,10 +1,8 @@
 import { dayKst } from '../shared/clock'
+import type { LimitHit } from './reopen'
 
 // 호출 한도(I12, D-026). 숫자는 추정이라 첫 달 청구서로 다시 정한다(DC-27 10)
 export const LIMITS = { studentDay: 50, totalDay: 300, totalMonth: 8000 } as const
-
-// 어느 한도에 닿았나 — 다시 쓸 수 있는 때가 내일인지 다음 달인지 달라진다(D-075)
-export type LimitHit = 'student_day' | 'total_day' | 'total_month'
 
 // 부르기 전에 한 자리를 잡는다. null = 잡았음, 아니면 닿은 한도.
 // 읽고 나서 쓰면 마지막 한 자리를 여러 요청이 함께 통과한다 → 조건을 SQL 안에 두고 바뀐 줄 수로 판정한다.
@@ -54,9 +52,10 @@ export async function reserveAiCall(
   if (student.meta.changes === 1) return null
   if (total.meta.changes === 1) return 'student_day'
   // 전체에서 막힘: 이미 정해진 뒤에 안내용으로만 읽는다(통과 판정에는 쓰지 않는다)
-  const today = await db
-    .prepare('SELECT count FROM ai_usage_total WHERE day_kst = ?')
-    .bind(day)
-    .first<number>('count')
-  return (today ?? 0) >= LIMITS.totalDay ? 'total_day' : 'total_month'
+  // 둘 다 닿았으면 월 한도다 — 내일 오라고 하면 내일도 막힌다
+  const used = await db
+    .prepare('SELECT SUM(count) AS n FROM ai_usage_total WHERE day_kst BETWEEN ? AND ?')
+    .bind(`${month}-01`, `${month}-31`)
+    .first<number>('n')
+  return (used ?? 0) >= LIMITS.totalMonth ? 'total_month' : 'total_day'
 }

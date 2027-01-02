@@ -14,16 +14,17 @@ import { notFound } from '../shared/errors'
 import { accessLog } from './access-log'
 import type { AppEnv } from './app-env'
 import { originCheck } from './origin-check'
+import { reportErrors } from './report-errors'
 import { requestId } from './request-id'
 import { safeErrors } from './safe-errors'
 import { securityHeaders } from './security-headers'
 
 // 모든 API가 지나는 길(01_API_목록 5-1, 바깥 → 안):
-// requestId → accessLog → securityHeaders → (onError) → originCheck → 라우트(requireSession·validate)
+// requestId → accessLog → reportErrors → securityHeaders → (onError) → originCheck → 라우트(requireSession·validate)
 // register: 시험에서만 쓰는 경로를 같은 미들웨어 아래에 붙인다
 export function createApp(register?: (api: Hono<AppEnv>) => void) {
   const app = new Hono<AppEnv>()
-  app.use(requestId, accessLog, securityHeaders, originCheck)
+  app.use(requestId, accessLog, reportErrors, securityHeaders, originCheck)
   app.onError(safeErrors)
   // 목록 밖 경로·메서드는 모두 같은 404, 경로를 본문에 넣지 않는다(BR-113)
   app.notFound(notFound)

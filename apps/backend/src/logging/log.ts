@@ -6,6 +6,9 @@ const CODE = /^[A-Z][A-Z0-9_]{0,39}$/
 const NAME = /^[A-Za-z]{1,40}$/
 const TOKEN = /^[A-Za-z0-9._:-]{1,60}$/
 
+// 고정 코드 모양인가. Slack으로 나가는 코드도 같은 문을 지난다(스펙 34)
+export const isCode = (v: unknown) => typeof v === 'string' && CODE.test(v)
+
 function isCount(v: unknown) {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0
 }
@@ -18,7 +21,7 @@ const ALLOWED: Record<string, (v: unknown) => boolean> = {
   // 경로 틀만(예 'POST /api/v2/auth/logout'). 실제 주소·쿼리는 안 됨(BR-514 ③)
   route: (v) => v === 'NOT_FOUND' || matches(/^[A-Z]{3,7} \/[A-Za-z0-9_/:*.-]{0,100}$/)(v),
   status: isCount,
-  result: matches(CODE),
+  result: isCode,
   ms: isCount,
   error_name: matches(NAME),
   model: matches(TOKEN),

@@ -1,0 +1,41 @@
+# 아침 점검과 매달 훈련 (스펙 34, B-06). 준비·알림 읽는 법: docs/ops/health-check.md
+# 예약은 기본 브랜치(main)에 있는 파일만 돈다. 저장소가 60일 조용하면 GitHub이 예약을 끈다 → 훈련이 안 온다
+name: ops-check
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # 매일 09:00 KST 점검
+    - cron: '0 0 1 * *' # 매달 1일 09:00 KST 훈련(그날 점검도 따로 돈다)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: check = 지금 점검, drill = Slack에 훈련 알림만
+        required: true
+        type: choice
+        options: [check, drill]
+
+permissions: {}
+
+jobs:
+  ops-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 비밀값은 main에서만 쓰이는 이 환경에 둔다(D-070) — 다른 브랜치에 올린 워크플로가 못 읽게
+    environment: ops
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check health or send the drill
+        env:
+          MODE: ${{ github.event.schedule == '0 0 1 * *' && 'drill' || inputs.mode || 'check' }}
+          OPS_HEALTH_URL: ${{ vars.OPS_HEALTH_URL }}
+          OPS_HEALTH_TOKEN: ${{ secrets.OPS_HEALTH_TOKEN }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node scripts/ops/health-check.mjs "$MODE"

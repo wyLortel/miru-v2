@@ -6,6 +6,7 @@ import { OUTPUTS, type CallKind } from '../src/aiGateway/schemas'
 import { createApp } from '../src/app/create-app'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { LIMITS } from '../src/limits/usage'
+import { readErrors24h } from '../src/ops/ops.repo'
 import { dayKst } from '../src/shared/clock'
 import { CANARY } from './helpers'
 import { count, DB, run, uuid } from './rows'
@@ -358,6 +359,36 @@ describe('부르기', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1) // AC-17.13
     },
   )
+
+  it('[AC-34.9] 실패는 이유마다 고정 코드로 세고 성공은 세지 않는다', async () => {
+    await run('DELETE FROM daily_counts')
+    const u = await student()
+    await callAI(ctx(u), REQ)
+    for (const [, body, status] of cases) {
+      aiSays(body, status)
+      await callAI(ctx(u), REQ)
+    }
+    const expected: Record<string, number> = {}
+    for (const [, , , reason] of cases) {
+      const code = `AI_${reason.toUpperCase()}`
+      expected[code] = (expected[code] ?? 0) + 1
+    }
+    expect(await readErrors24h(DB, NOW)).toEqual(expected)
+  })
+
+  it('[AC-34.9] 열쇠가 없거나 AI_MODE가 openai가 아니면 AI_NOT_CONFIGURED로 센다', async () => {
+    await run('DELETE FROM daily_counts')
+    const u = await student()
+    for (const over of [{ OPENAI_API_KEY: undefined }, { AI_MODE: 'off' as never }])
+      expect(await callAI(ctx(u, over), REQ)).toEqual({ ok: false, reason: 'provider_down' })
+    expect(await readErrors24h(DB, NOW)).toEqual({ AI_NOT_CONFIGURED: 2 })
+  })
+
+  it('[AC-34.9] 오류를 세다 실패해도 돌려주는 이유는 같다', async () => {
+    aiSays(err(null), 401)
+    const broken = ctx(await student(), { DB: brokenDb(/daily_counts/) })
+    expect(await callAI(broken, REQ)).toEqual({ ok: false, reason: 'auth_error' })
+  })
 
   it('[AC-17.14] 연결 실패와 JSON이 아닌 응답은 error다', async () => {
     fetchMock.mockRejectedValue(new TypeError(CANARY))
