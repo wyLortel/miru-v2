@@ -12,6 +12,13 @@
 > - 물을 것:
 > ```
 
+## 2027-01-02 · #119 · SC-04 질문 리스트 화면 — 첫 화면이 진짜 목록이 됨
+
+- 한 것: `/`에 영역 탭·상태 칩·한 줄 카드·[이어서 하기]·"처음이라면"(`app/question-list-view.tsx`·`question-list-screen.tsx`, 규칙은 `lib/question-list.ts`), 손그림 부품 `_components/hand-marks.tsx`, 스펙 18. #103까지의 시험 화면(문장 고르기·가상 메모)은 내림. `usePrivateQuery`의 첫 사용처.
+- 상태: PR (feat/119-question-list → dev), 🔴(스토리의 `localStorage` 때문). 검증 통과. invariant-reviewer(Claude Opus 5.6) 중 2·하 5, screen-evaluator 통과(중 1·하 4) — 중은 모두 고침.
+- 다음: 우영 이해 확인 3문제와 합치기(꾸러미 1~4는 우영 결정 2027-01-02, 모두 추천대로 예). #130·#135·#137은 `question-list-screen.tsx`의 `notReady`만 바꾼다. #126은 `onErase`를 넘겨 [지금 지우기]를 켠다. 학생 글·대화를 바꾸는 이슈는 끝나고 `private` 아래 `questions`를 무효화한다(스펙 18 정한 것 6).
+- 발견: ① API-07에 `starter` 표시가 없어 "처음이라면" 세 코드가 화면과 문항 파일 두 곳에 있다 → 응답에 칸 더하기를 추천. ② `apps/client/app/sentence-picker.tsx`는 부르는 곳 없는 옛 파일. ③ `harness:screen`이 1280에서 공통 머리줄·바닥줄 7개를 44px 미만으로 잡는다(#104의 것). ④ pr-risk가 스토리 파일의 `localStorage`(시각만)도 🔴로 본다. ⑤ `pnpm`이 PATH에 없어 임시 shim을 씀.
+- 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
 ## 2027-01-02 · #120 · SC-05 로드맵 (발차 안내판 · 계절 4종)
 
 - 한 것: `app/roadmap/`(안내판 PC·휴대폰, 전철·탑승·클리어 연출), `lib/roadmap.ts`(순수 규칙), 계절 그림 29장(`public/img/roadmap/`, `scripts/roadmap/build-scenes.mjs`가 시안에서 뽑음), 계절 토큰, 스토리(가짜 서버 배선 포함). 스펙 19. 마이그레이션·API 변경 없음.
