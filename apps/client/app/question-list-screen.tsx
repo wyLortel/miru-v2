@@ -9,6 +9,7 @@ import { destinationOf } from '@/lib/roadmap'
 import { pickQuestion } from '@/lib/talk-tab'
 
 import { QuestionListView, type ListState } from './question-list-view'
+import { useEraseTalk } from './use-erase-talk'
 
 // 내 답변(#135)·모아 보기(#137) 화면이 생기면 여기만 바꾼다(스펙 18 정한 것 1)
 const notReady = () => toast('이 화면은 준비하고 있어요.')
@@ -23,6 +24,7 @@ export function QuestionListScreen() {
     (signal) => fetchQuestionList(signal, recheck),
     { gcTime: Infinity },
   )
+  const erase = useEraseTalk()
   // 로드맵과 같은 규칙으로 간다(AC-37.2). 문항 코드는 주소에 넣지 않는다(P1)
   const open = (code: string) => {
     const q = data?.questions.find((x) => x.code === code)
@@ -40,6 +42,7 @@ export function QuestionListScreen() {
       onRetry={() => void refetch()}
       onOpen={open}
       onCollection={notReady}
+      onErase={(code) => void erase(code)}
     />
   )
 }

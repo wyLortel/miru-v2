@@ -41,6 +41,7 @@ const row = (code: string, over: Partial<QuestionRow> = {}): QuestionRow => ({
   card_state: '시작 전',
   filled: 0,
   total: 4,
+  drafts_left: 0,
   resting: false,
   ...over,
 })

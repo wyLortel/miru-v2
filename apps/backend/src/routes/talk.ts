@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { validateJson } from '../app/validate'
 import { requireCsrf, requireSession, type AuthEnv } from '../auth/require-session'
 import { errorResponse, notFound } from '../shared/errors'
+import { eraseTalk } from '../talk/erase'
+import { skipTalk } from '../talk/skip'
 import { getTalk, openTalk } from '../talk/talk.service'
 import { sendTurn } from '../talk/turn'
 import { QUESTION_CODE_HEADER } from './questions'
@@ -101,3 +103,29 @@ talk.post(
     return c.json(result.turn)
   },
 )
+
+const skipBody = z.object({ talk_version: z.number().int().min(0) }).strict()
+
+// API-12
+talk.post('/question/talk/skip', requireSession, requireCsrf, validateJson(skipBody), async (c) => {
+  const result = await skipTalk(
+    c.env,
+    c.get('userId'),
+    c.req.header(QUESTION_CODE_HEADER),
+    c.get('input').talk_version,
+    c.get('now'),
+  )
+  if (!('error' in result)) return c.json(result)
+  return result.error === 'not_found' ? notFound(c) : errorResponse(c, 'TALK_STALE')
+})
+
+// API-13. 본문이 없다. 장면 대화는 장면 번호도 헤더로 받는다(P1)
+talk.delete('/question/talk', requireSession, requireCsrf, async (c) => {
+  const result = await eraseTalk(
+    c.env.DB,
+    c.get('userId'),
+    c.req.header(QUESTION_CODE_HEADER),
+    c.req.header('X-Scene-Id'),
+  )
+  return result ? c.json(result) : notFound(c)
+})
