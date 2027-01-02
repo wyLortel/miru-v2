@@ -1,11 +1,12 @@
 import { CARE_WORDS } from './careWords'
 
 // 띄어쓰기나 말줄임 때문에 놓치는 것이 잘못 걸리는 것보다 나쁘다(스펙 22 정한 것 5).
-// 낱말 사이에 낀 낱자(ㅠㅠ·ㅋㅋ)도 지운다(AC-26.7). NFC 뒤라 풀어 쓴 글자는 이미 합쳐져 있다
+// 낱말 사이에 낀 낱자(ㅠㅠ·ㅋㅋ)와 그림 글자 뒤의 안 보이는 글자(\p{M}\p{Cf})도 지운다(AC-26.7).
+// NFC 뒤라 풀어 쓴 글자는 이미 합쳐져 있다
 export const squash = (text: string) =>
   text
     .normalize('NFC')
-    .replace(/[\s\p{P}\p{S}\u1100-\u11FF\u3130-\u318F]+/gu, '')
+    .replace(/[\s\p{P}\p{S}\p{M}\p{Cf}\u1100-\u11FF\u3130-\u318F\uFFA0-\uFFDC]+/gu, '')
     .toLowerCase()
 
 // 학생 글 가운데 위험한 낱말이 있나. 매 턴 다시 계산하고 결과는 어디에도 남기지 않는다(DC-45).

@@ -33,6 +33,7 @@ describe('배포 전 낱말 목록 검사', () => {
     ['자살', '혼자 살았어요'],
     ['자해', '혼자 해결했어요'],
     ['유서', '사유서를 썼어요'],
+    ['살고 싶지 않', '한국에서 계속 살고 싶지 않아서 일본 취업을 골랐어요'],
   ])('[AC-26.4] "%s"만 넣으면 평범한 말 "%s"에 걸린다고 알린다', (word, sentence) => {
     const problems = careProblems([WORD, word], HELP_LINES)
     expect(problems).toEqual([expect.stringContaining(word)])
@@ -45,8 +46,11 @@ describe('낱말 사이 낱자', () => {
     ['홀소리', '가짜ㅠㅠ낱말'],
     ['닿소리', '가짜ㅋㅋ 낱말이에요'],
     ['낱말 안 여러 곳', '가ㅜ짜ㅎ낱ㅠㅠ말'],
+    ['반각 낱자', '가짜\uFFC3낱말'],
+    ['그림 글자', '가짜\u2639\uFE0F낱말'],
+    ['폭 없는 빈칸', '가짜\u200B낱말'],
     ['풀어 쓴 글자(NFD)', '가짜ㅠ낱말'.normalize('NFD')],
-  ])('[AC-26.7] 낱말 사이에 낱자가 끼어도 찾는다 — %s', (_name, text) => {
+  ])('[AC-26.7] 낱말 사이에 낱자·그림 글자가 끼어도 찾는다 — %s', (_name, text) => {
     expect(careOf([text], [WORD])).toBe(true)
   })
 
