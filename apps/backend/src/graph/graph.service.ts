@@ -11,10 +11,16 @@ import { recallFirst, type PeriodCode } from './periods.v1'
 import { parsePoint, pointText } from './point'
 import { SCENE_SLOTS, SCENE_VERSION, slotLabel } from './scene.v1'
 
-type GraphEnv = Pick<Env, 'DB' | 'TEXT_KEY_V1'>
+export type GraphEnv = Pick<Env, 'DB' | 'TEXT_KEY_V1'>
 
-const scenePlace = <C extends 'point_enc' | 'name_enc'>(owner: string, rowId: string, column: C) =>
-  ({ owner, table: 'graph_scenes', rowId, column }) as const
+export const scenePlace = <C extends 'point_enc' | 'line_enc' | 'name_enc' | 'memo_enc'>(
+  owner: string,
+  rowId: string,
+  column: C,
+) => ({ owner, table: 'graph_scenes', rowId, column }) as const
+
+// 지워지는 때는 다음 날 0시라, 학생에게 말하는 날짜는 그 직전의 날이다(D-064)
+export const lastDay = (lastAt: number) => dayKst(expiresAt(lastAt) - 1)
 
 // withNames: 학생이 [내 글 보이기]를 켰을 때만(BR-810)
 export async function getGraph(env: GraphEnv, userId: string, now: number, withNames: boolean) {
@@ -57,8 +63,7 @@ export async function getGraph(env: GraphEnv, userId: string, now: number, withN
     },
     resting_scene_talks: resting.map((t) => ({
       scene_id: t.scene_id,
-      // 지워지는 때는 다음 날 0시라, 학생에게 말하는 날짜는 그 직전의 날이다(D-064)
-      expires_on: dayKst(expiresAt(t.last_at) - 1),
+      expires_on: lastDay(t.last_at),
     })),
     reflections_saved: {
       rise: reflections.has('rise'),

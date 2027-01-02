@@ -110,6 +110,7 @@ AI는 묻기만 한다. 답변 문장은 모두 학생이 한 말에서 나오�
 pnpm dev                      # 화면 :3000 + 서버 :8787
 pnpm check                    # lint + typecheck + format
 pnpm test                     # 백엔드(진짜 D1 로컬) + 화면 테스트
+pnpm test:stories             # 스토리 시험(화면 상태, 진짜 크로미움). CI validate도 돈다
 pnpm build
 pnpm harness:check            # 디자인 토큰·문구·경계 검사 (scripts/harness)
 ```

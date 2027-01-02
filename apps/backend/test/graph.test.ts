@@ -2,19 +2,19 @@
 // 학생 글은 합성만(D-048-4).
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeCanary, sealKeyFor } from '../src/crypto/canary'
+import { sealKeyFor } from '../src/crypto/canary'
 import { loadKeyring } from '../src/crypto/keyring'
 import { openText, sealText } from '../src/crypto/textCrypto'
 import { insertScene } from '../src/graph/graph.repo'
 import { recallFirst } from '../src/graph/periods.v1'
 import app from '../src/index'
 import { CANARY, createStudent, loginAs, writeHeaders, type Device } from './helpers'
+import { GRAPH_TABLES, dump, putCanary, rowsOf, scene, sceneDraft, sceneTalk } from './graph-rows'
 import { DB, T0, count, draft, enc, message, run, talk, uuid } from './rows'
 
 const DAY = 86_400_000
 const GRAPH = '/api/v2/graph'
 const SCENES = '/api/v2/graph/scenes'
-const TABLES = ['graph_scenes', 'talks', 'talk_messages', 'talk_slot_states', 'slot_drafts']
 
 type Graph = {
   points: {
@@ -52,72 +52,9 @@ const start = (period_code = 'high_2', client_send_id: string = uuid()) => ({
 const errorOf = async (res: Response) =>
   ((await res.json()) as { error: { code: string; fields?: unknown } }).error
 
-type SceneColumn = 'point_enc' | 'line_enc' | 'name_enc' | 'memo_enc'
-type SceneText = {
-  p?: string
-  h?: number | null
-  line?: string | null
-  name?: string
-  memo?: string
-  at?: number
-}
-// 진짜로 잠근 장면. 한 줄을 주지 않으면 점이 되는 장면, null이면 밑그림
-async function scene(userId: string, s: SceneText = {}) {
-  const id = uuid()
-  const key = await sealKeyFor(env, DB)
-  const seal = (column: SceneColumn, text: string | null | undefined) =>
-    text == null
-      ? null
-      : sealText(key, { owner: userId, table: 'graph_scenes', rowId: id, column }, text)
-  const at = s.at ?? T0
-  await run(
-    `INSERT INTO graph_scenes (id, user_id, point_enc, line_enc, name_enc, memo_enc,
-                               client_send_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    userId,
-    await seal('point_enc', JSON.stringify({ p: s.p ?? 'high_1', h: s.h ?? null })),
-    await seal('line_enc', s.line === undefined ? '합성 한 줄' : s.line),
-    await seal('name_enc', s.name),
-    await seal('memo_enc', s.memo),
-    uuid(),
-    at,
-    at,
-  )
-  return id
-}
-const sceneTalk = (userId: string, sceneId: string, last: number) =>
-  talk(userId, {
-    question_code: 'graph_scene',
-    kind: 'scene',
-    scene_id: sceneId,
-    created_at: last,
-    last_student_message_at: last,
-  })
-const sceneDraft = (userId: string, scene_id: string, slot_key: string, position = 0) =>
-  draft(userId, { question_code: 'graph_scene', scene_id, slot_key, position })
+const NOTHING = Object.fromEntries(GRAPH_TABLES.map((t) => [t, 0]))
 
-const rowsOf = async (userId: string) =>
-  Object.fromEntries(
-    await Promise.all(TABLES.map(async (t) => [t, await count(t, 'user_id = ?', userId)])),
-  )
-const NOTHING = Object.fromEntries(TABLES.map((t) => [t, 0]))
-async function dump(userId: string) {
-  const all = await Promise.all(
-    TABLES.map((t) =>
-      DB.prepare(`SELECT * FROM ${t} WHERE user_id = ? ORDER BY rowid`).bind(userId).all(),
-    ),
-  )
-  return JSON.stringify(all.map((r) => r.results))
-}
-
-beforeEach(async () => {
-  await run(
-    `INSERT OR REPLACE INTO key_canaries (key_version, canary_enc, created_at) VALUES ('v1', ?, ?)`,
-    await makeCanary(env.TEXT_KEY_V1),
-    Date.now(),
-  )
-})
+beforeEach(putCanary)
 
 describe('GET /api/v2/graph', () => {
   it('[AC-25.2] 그래프 첫 응답은 학생 글 0자다', async () => {

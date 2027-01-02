@@ -30,6 +30,7 @@ type Turn = {
   reply: { kind: string; text: string } | null
   ai_status: string
   retry_available?: true
+  placed: { slot: string; text: string }[]
   talk: { version: number }
 }
 type Talk = {
@@ -41,12 +42,12 @@ type Talk = {
 
 // ───── 가짜 OpenAI ─────
 const fetchMock = vi.fn<typeof fetch>()
-const aiReply = (question = QUESTION) => {
+const aiReply = (question = QUESTION, slot_assignments: { part: string; slot: string }[] = []) => {
   const out = {
     ack: '',
     question,
     target_slot: S2.key,
-    slot_assignments: [],
+    slot_assignments,
     caution_item: null,
   }
   const content = [{ type: 'output_text', text: JSON.stringify(out) }]
@@ -377,6 +378,51 @@ describe('다시 보내기', () => {
     expect(JSON.parse(sent.input).recent.at(-1)).toMatchObject({ no: 1, role: 'student' })
   })
 
+  it('[AC-32.7] 다시 보낸 답이 오면 그 말의 조각도 같은 묶음에서 칸에 담기고 응답의 placed와 같다', async () => {
+    const drafts = async (d: Device) =>
+      (
+        await DB.prepare(
+          `SELECT slot_key, source_message_id, source_fragment_no FROM slot_drafts
+           WHERE user_id = ? ORDER BY rowid`,
+        )
+          .bind(d.userId)
+          .all()
+      ).results
+    const d = await talker()
+    const first = await turnOf(send(d, uuid(), 0, '첫 이야기예요.'))
+    const id = uuid()
+    aiFails()
+    const failed = await turnOf(
+      send(d, id, first.talk.version, '목록이 비어 있었어요. 줄 번호부터 봤어요.'),
+    )
+    // 늦은 말은 아직 담지 않는다(BR-215)
+    expect([failed.ai_status, failed.placed, await drafts(d)]).toEqual(['delay', [], []])
+
+    // 조각 번호의 앞자리는 이 말의 대화 안 순서(3)다
+    fetchMock.mockImplementation(async () =>
+      aiReply(QUESTION, [
+        { part: '3.1', slot: S1.key },
+        { part: '3.2', slot: S2.key },
+      ]),
+    )
+    const done = await turnOf(retry(d, id, failed.talk.version))
+    expect(done.placed.map(({ slot, text }) => [slot, text])).toEqual([
+      [S1.key, '목록이 비어 있었어요.'],
+      [S2.key, '줄 번호부터 봤어요.'],
+    ])
+    const source = await DB.prepare('SELECT id FROM talk_messages WHERE client_send_id = ?')
+      .bind(id)
+      .first<string>('id')
+    const saved = [
+      { slot_key: S1.key, source_message_id: source, source_fragment_no: 1 },
+      { slot_key: S2.key, source_message_id: source, source_fragment_no: 2 },
+    ]
+    expect(await drafts(d)).toEqual(saved)
+    // 응답을 잃고 또 보내도 같은 답이고 더 담기지 않는다
+    expect(await turnOf(retry(d, id, failed.talk.version))).toEqual(done)
+    expect(await drafts(d)).toEqual(saved)
+  })
+
   it('[AC-32.6] 도움 버튼만 누른 말도 그 버튼 그대로 다시 보낸다', async () => {
     const d = await talker()
     const id = uuid()
@@ -485,7 +531,7 @@ describe('다시 보내기', () => {
 
   it('[AC-32.10] 앞 시도의 늦은 결과는 답이든 안내든 다음 시도의 자리에 쓰지 않는다', async () => {
     for (const late of [
-      () => aiReply('늦게 온 물음이에요?'),
+      () => aiReply('늦게 온 물음이에요?', [{ part: '1.1', slot: S1.key }]),
       () => new Response('{}', { status: 500 }),
     ]) {
       const d = await talker()
@@ -503,6 +549,7 @@ describe('다시 보내기', () => {
       two.release()
       expect((await turnOf(second)).reply).toMatchObject({ kind: 'question', text: QUESTION })
       expect([await said(d), await replies(d), await calls(d)]).toEqual([1, 1, 2])
+      expect(await count('slot_drafts', 'user_id = ?', d.userId)).toBe(0) // 늦은 답의 배정도 버린다
     }
   })
 
@@ -649,6 +696,7 @@ describe('다시 보내기의 SQL', () => {
       askedSlot: null,
       confirmedSlot: null,
       closedSlots: [],
+      drafts: [],
       fallbackDay: null,
       failDay: null,
     }
