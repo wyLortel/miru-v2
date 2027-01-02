@@ -2,16 +2,20 @@
 // 진짜 로컬 D1 + 가짜 OpenAI(fetch만 바꿈). 학생 글은 합성만(D-048-4).
 import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { catalog } from '../src/catalog/catalog'
+import { buildCatalog, catalog } from '../src/catalog/catalog'
+import { questionsV1 } from '../src/catalog/questions.v1'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { makeCanary, sealKeyFor } from '../src/crypto/canary'
-import { sealText } from '../src/crypto/textCrypto'
+import { loadKeyring } from '../src/crypto/keyring'
+import { sealText, type SealKey } from '../src/crypto/textCrypto'
 import app from '../src/index'
+import { moveToSlot } from '../src/talk/drafts'
+import { finishTurn } from '../src/talk/turn.repo'
 import { createStudent, loginAs, writeHeaders, type Device } from './helpers'
 import { DB, count, draft, enc, message, run, talk, uuid } from './rows'
 
 const [Q1, Q2] = catalog.listQuestions()
-const [S1, S2, S3] = Q1.slots
+const [S1, S2, S3, S4] = Q1.slots
 const TALK = '/api/v2/question/talk'
 const MOVE = '/api/v2/question/drafts/move'
 const REMOVE = '/api/v2/question/drafts/remove'
@@ -297,6 +301,77 @@ describe('옮기기', () => {
     }
   })
 
+  it('[AC-40.6] 옛 판으로 시작한 대화에서는 새 판에만 있는 칸으로 옮길 수 없다', async () => {
+    const both = buildCatalog([
+      questionsV1,
+      {
+        ...questionsV1,
+        version: 2,
+        questions: questionsV1.questions.map((q) =>
+          q.code === Q1.code ? { ...q, type: 'future_hope' as const, prepared: undefined } : q,
+        ),
+      },
+    ])
+    const { d, t, d1 } = await resting()
+    const to = (slot: string) =>
+      moveToSlot(env, d.userId, Q1.code, { draftId: d1, slot }, Date.now(), both)
+    expect(await to('now_doing')).toEqual({ error: 'unknown_slot' })
+    expect(await to(S3.key)).toEqual({ talk_version: 1 })
+    await run('DELETE FROM talks WHERE id = ?', t)
+    expect(await to(S2.key)).toEqual({ error: 'unknown_slot' })
+    expect(await to('now_doing')).toEqual({})
+  })
+
+  it('[AC-40.17] 닫힌 칸으로 옮기면 그 한마디는 AI 재료에 없고 칸에는 그대로 보인다', async () => {
+    const { d, d1 } = await resting()
+    await run(
+      `UPDATE talk_slot_states SET closed_reason = 'limit' WHERE user_id = ? AND slot_key = ?`,
+      d.userId,
+      S4.key,
+    )
+    expect((await move(d, d1, S4.key)).status).toBe(200)
+    expect((await viewOf(d)).slots[3].drafts).toEqual([{ id: d1, text: PART1 }])
+    await say(d, 1)
+    expect(sentInput()).toContain(OTHER)
+    expect(sentInput()).not.toContain(PART1)
+    expect(sentInput()).not.toContain(PART2)
+  })
+
+  it('[AC-40.18] 답을 저장하기 직전에 옮겨 채운 칸은 limit으로 닫히지 않는다', async () => {
+    const { d, t, m2, d1 } = await resting()
+    await move(d, d1, S3.key)
+    await run('UPDATE talks SET pending_reply_to = ? WHERE id = ?', m2, t)
+    const id = uuid()
+    const wrote = await finishTurn(DB, {
+      id,
+      talkId: t,
+      userId: d.userId,
+      replyTo: m2,
+      noticeAt: null,
+      kind: 'question',
+      targetSlot: null,
+      body: await sealText(
+        await sealKeyFor(env, DB),
+        { owner: d.userId, table: 'talk_messages', rowId: id, column: 'body_enc' } as const,
+        '합성 답',
+      ),
+      consecutiveQuestions: 1,
+      tipShown: 0,
+      progressSignalSent: 0,
+      wrapupSuggestions: 0,
+      askedSlot: null,
+      confirmedSlot: null,
+      closedSlots: [S3.key, S4.key], // 옮기기 전에 둘 다 비었다고 읽었다
+      drafts: [],
+      fallbackDay: null,
+      failDay: null,
+      now: Date.now(),
+      cutoff: 0,
+    })
+    expect(wrote).toBe(true)
+    expect((await viewOf(d)).slots.map((s) => s.closed)).toEqual([null, null, null, 'limit'])
+  })
+
   it('[AC-40.7] 같은 요청을 두 번 보내도 한 번 옮긴 것과 같다', async () => {
     const { d, d1 } = await resting()
     await move(d, d1, S2.key)
@@ -430,6 +505,13 @@ describe('빼기', () => {
     expect(await count('talk_slot_states', 'user_id = ? AND asked_count > 0', d.userId)).toBe(0)
   })
 
+  it('[AC-40.13] 행동 칸에 옆 조각만 남으면 비추기 근거로 세지 않는다', async () => {
+    const { d, d1, d3 } = await resting()
+    await remove(d, [d1, d3])
+    await say(d, 1)
+    expect((JSON.parse(sentInput()) as { phase: string }).phase).toBe('process')
+  })
+
   it('[AC-40.13] 넘긴 칸의 옆 조각은 skipped로 남는다', async () => {
     const { d, d1, d2 } = await resting()
     await run(`UPDATE slot_drafts SET excluded_reason = 'skipped' WHERE id = ?`, d2)
@@ -473,6 +555,38 @@ describe('빼기', () => {
     )
     const before = await snapshot(d)
     await expectBlocked(await remove(d, [d3]), d, before, [503, 'TEXT_UNAVAILABLE'])
+  })
+
+  it('[AC-40.16] 열쇠 확인값이 안 풀리면 503이고 하나도 안 바뀐다', async () => {
+    // 글은 이 열쇠로 풀리지만 확인값은 다른 열쇠로 만든 것이다
+    const other = { TEXT_KEY_V1: btoa('keys'.repeat(8)) }
+    const key = { version: 'v1', key: (await loadKeyring(other)).keys.get('v1')! } as SealKey
+    const { d, d3 } = await resting()
+    await resumeTalk(d)
+    const relock = async (table: 'talk_messages' | 'slot_drafts', id: string, text: string) =>
+      run(
+        `UPDATE ${table} SET body_enc = ? WHERE id = ?`,
+        await sealText(key, { owner: d.userId, table, rowId: id, column: 'body_enc' }, text),
+        id,
+      )
+    const line = await DB.prepare(
+      `SELECT id FROM talk_messages WHERE user_id = ? AND turn_kind = 'resume'`,
+    )
+      .bind(d.userId)
+      .first<string>('id')
+    await relock('slot_drafts', d3, OTHER)
+    await relock('talk_messages', line!, `${WHERE} 마지막에 '${OTHER}'라고 했어요.`)
+    const before = await snapshot(d)
+    const res = await app.request(
+      REMOVE,
+      {
+        method: 'POST',
+        headers: { ...writeHeaders(d), 'x-question-code': Q1.code },
+        body: JSON.stringify({ draft_ids: [d3] }),
+      },
+      { ...env, ...other },
+    )
+    await expectBlocked(res, d, before, [503, 'KEY_UNAVAILABLE'])
   })
 
   it('[AC-40.15] 답을 기다리는 사이에 빼면 늦게 온 답이 그 한마디의 조각을 담지 못한다', async () => {
