@@ -80,7 +80,7 @@
 
 ## 범위 밖
 
-- `fail_count`를 올리는 일 — #128. 그전까지 `ai_yesterday.fail`은 0이다.
+- `fail_count`를 올리는 일 — 학생 턴의 묶음이 한다(스펙 32 AC-32.5). AI 호출 실패와, 10초가 지나 안내 줄을 저장한 시도를 센다. 한도·스위치·동의로 부르지 않은 시도와 모양·검사 탈락은 세지 않는다. 열쇠가 없어 부르지 못한 것은 그날 호출 줄이 이미 있을 때만 세어진다(스펙 32 "정한 것" 8). 그래서 이 고장은 `errors_24h`의 `AI_NOT_CONFIGURED`로 본다(AC-34.9). `ai_yesterday.fail`이 이 수다.
 - Workers 자동 호출 기록 끄기(`invocation_logs`) — #153에서 껐다.
 - 로그인 설정이 빠졌을 때의 알림 — #220.
 - Environment·비밀값 넣기, 합성 표식 글자로 기록 검색 — 우영([docs/ops/health-check.md](../ops/health-check.md)).
