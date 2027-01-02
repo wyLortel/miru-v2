@@ -68,7 +68,7 @@ gh issue view <번호>
 pnpm check            # lint(경계 규칙 포함) + typecheck + format
 pnpm test:typecheck
 pnpm test
-pnpm test:stories     # 화면 코드를 바꿨을 때 — 스토리 시험(진짜 크로미움). CI는 늘 돌린다
+pnpm test:stories     # 화면 코드를 바꿨을 때 — 스토리 시험(진짜 크로미움). 문서만 바뀐 PR이 아니면 CI도 돌린다
 pnpm build
 pnpm harness:check    # 토큰·문구·금지 패턴
 ```
