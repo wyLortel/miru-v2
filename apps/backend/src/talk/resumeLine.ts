@@ -1,5 +1,6 @@
 // 이어 하기 첫마디(DC-29) — 순수 함수. AI에게 맡기면 요약이 되고, 요약에는 학생이 안 한 말이 섞인다(큰일 3).
 // 그래서 칸 이름과 학생 원문만 쓰고, 원문은 한 글자도 바꾸거나 자르지 않는다.
+import type { CareWord } from '../turnPolicy/careWords'
 import { careOf } from '../turnPolicy/prefilter'
 
 export interface ResumeDraft {
@@ -14,7 +15,7 @@ const MAX_QUOTE = 60 // 코드 포인트(DC-29). 넘으면 칸 이름만
 export function resumeLine(
   drafts: readonly ResumeDraft[],
   slots: readonly { key: string; label: string }[],
-  careWords?: readonly string[], // 시험에서만 넣는다. 빼면 진짜 목록
+  careWords?: readonly CareWord[], // 시험에서만 넣는다. 빼면 진짜 목록
 ): string | null {
   const usable = drafts.filter((d) => !d.excluded)
   const labels = slots.filter((s) => usable.some((d) => d.slotKey === s.key)).map((s) => s.label)
