@@ -107,6 +107,14 @@ export const Spring = meta.story({
     await expect(cards.map(code)).toEqual(Object.keys(ROAD))
     const states = cards.slice(0, 4).map((el) => el.querySelector('.rm-c-st')!.textContent)
     await expect(new Set(states).size).toBe(4)
+    // 좁은 카드에서도 상태 글자가 영역 글자 위로 넘치지 않는다(우영 2027-01-02)
+    for (const el of cards) {
+      const st = el.querySelector('.rm-c-st')!
+      const end = st.getBoundingClientRect().left + st.scrollWidth
+      await expect(end).toBeLessThanOrEqual(
+        el.querySelector('.rm-c-plat')!.getBoundingClientRect().left,
+      )
+    }
     // AC-19.3: 쉬는 대화는 꼬리표만 붙는다
     await expect(cards[2]).toHaveTextContent('이야기 중 2/4')
     await expect(cards[2]).toHaveTextContent('이어 타기')
