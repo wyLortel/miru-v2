@@ -23,7 +23,7 @@ import {
   type SlotEdit,
   type Talk,
 } from '@/lib/talk'
-import { keptInput, pickedQuestion } from '@/lib/talk-tab'
+import { hiddenTalk, keptInput, pickedQuestion } from '@/lib/talk-tab'
 
 import { TalkLoading, TalkProblem, TalkView, type Head, type Notice } from './talk-view'
 
@@ -106,6 +106,7 @@ function Talking({ code }: { code: string }) {
 
   const kept = useSyncExternalStore(keptInput.subscribe, () => keptInput.get(inputKey))
   const { text, sending, failure } = kept
+  const hidden = useSyncExternalStore(hiddenTalk.subscribe, hiddenTalk.get)
 
   const [flash, setFlash] = useState<readonly string[]>([])
   const [polls, setPolls] = useState(0)
@@ -282,6 +283,8 @@ function Talking({ code }: { code: string }) {
         notice === FAILED && text === kept.attempt?.text ? { ...FAILED, body: AGAIN } : notice
       }
       flash={flash}
+      hidden={hidden}
+      onHide={hiddenTalk.set}
       text={text}
       onText={(next) => keptInput.set(inputKey, { text: next })}
       onSend={() => void send()}

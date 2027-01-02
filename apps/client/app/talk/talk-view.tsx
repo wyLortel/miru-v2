@@ -34,14 +34,17 @@ import {
   askingSlot,
   filledCount,
   MAX_TEXT,
+  mineIn,
   partsOf,
   quotedIn,
   type Message,
   type OpenReason,
   type Talk,
 } from '@/lib/talk'
+import type { Hidden } from '@/lib/talk-tab'
 
 import { road, STATUS_TAG, tag } from '../question-list-view'
+import { Cover, HideMenu, hides } from './cover'
 import { SlotPanel, type SlotActions } from './slot-panel'
 
 // SC-06 그리기 부품 — docs/spec/37-talk-screen.md, 시안 docs/design/app/sc06.html(D-051).
@@ -58,6 +61,8 @@ export type TalkViewProps = SlotActions & {
   resumedUntil?: string | null
   notice?: Notice | null
   flash?: readonly string[]
+  hidden?: Hidden | null // 가린 범위(스펙 45)
+  onHide: (hidden: Hidden | null) => void
   text: string
   onText: (text: string) => void
   onSend: () => void
@@ -72,6 +77,8 @@ export function TalkView({
   resumedUntil,
   notice = null,
   flash = [],
+  hidden = null,
+  onHide,
   text,
   onText,
   onSend,
@@ -85,6 +92,7 @@ export function TalkView({
     slots: talk.slots,
     asking: askingSlot(talk),
     flash,
+    covered: hides(hidden, 'me'),
     onWrapup,
     onMove,
     onDrop,
@@ -94,8 +102,15 @@ export function TalkView({
 
   // 보기는 입력창에 넣기만 한다. 쓰던 글은 지우지 않는다(AC-37.14)
   const pick = (chip: string) => {
-    onText(text.trim() === '' ? chip : `${text} ${chip}`)
     input.current?.focus()
+    write(text.trim() === '' ? chip : `${text} ${chip}`)
+  }
+
+  // 내 말을 가리는 동안에는 지금 쓰고 있는 글만 보인다. 떠났거나, 실패해 저절로 돌아온 글은 가린다(AC-45.10)
+  const [writing, setWriting] = useState<string | null>(null)
+  const write = (next: string) => {
+    setWriting(next)
+    onText(next)
   }
 
   return (
@@ -105,11 +120,12 @@ export function TalkView({
           aria-label="교수님과 이야기하기"
           className="relative flex h-[clamp(31.25rem,calc(100vh-18.125rem),47.5rem)] flex-col overflow-hidden rounded-card border border-line bg-background shadow-card max-md:h-auto max-md:min-h-0 max-md:flex-1 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-none"
         >
-          <SlotSheet {...panel} />
-          <div className="flex min-h-14 items-center gap-2.5 border-b border-line px-4 py-1 text-fs-14 max-md:hidden">
-            <h2 className="font-bold">교수님과 이야기하기</h2>
-            <span className="text-fs-13 text-fg-mute">한 번에 하나만 물어봐요</span>
+          <div className="flex min-h-14 flex-none items-center gap-2.5 border-b border-line py-1 pr-2 pl-4 text-fs-14 max-md:min-h-11 max-md:gap-0 max-md:p-0">
+            <SlotSheet {...panel} />
+            <h2 className="font-bold max-md:hidden">교수님과 이야기하기</h2>
+            <span className="text-fs-13 text-fg-mute max-md:hidden">한 번에 하나만 물어봐요</span>
             <AiScope />
+            <HideMenu hidden={hidden} onHide={onHide} container={container} />
           </div>
           <Messages
             talk={talk}
@@ -118,12 +134,18 @@ export function TalkView({
             resumedUntil={resumedUntil}
             chips={chips}
             onPick={pick}
+            hidden={hidden}
           />
           <Composer
             inputRef={input}
             text={text}
-            onText={onText}
-            onSend={onSend}
+            onText={write}
+            onSend={() => {
+              setWriting(null)
+              onSend()
+            }}
+            covered={hides(hidden, 'me') && text !== '' && writing !== text}
+            onWriting={(now) => setWriting(now ? text : null)}
             locked={thinking}
             notice={notice}
           />
@@ -226,8 +248,8 @@ function SlotSheet(panel: Parameters<typeof SlotPanel>[0]) {
         <button
           type="button"
           className={cn(
-            'flex min-h-11 w-full flex-none items-center gap-2 border-b border-line bg-primary-50/40 py-1.5 pr-3 pl-4 text-left text-fs-14 text-fg-2 focus-visible:-outline-offset-3 md:hidden',
-            flash.length > 0 && 'border-primary-600 bg-primary-50',
+            'flex min-h-11 min-w-0 flex-1 items-center gap-2 bg-primary-50/40 py-1.5 pr-3 pl-4 text-left text-fs-14 text-fg-2 focus-visible:-outline-offset-3 md:hidden',
+            flash.length > 0 && 'bg-primary-50',
           )}
         >
           <span className="min-w-0 flex-1 truncate">
@@ -293,7 +315,7 @@ function AiScope() {
     return () => document.removeEventListener('keydown', listen)
   }, [open])
   return (
-    <div className="ml-auto">
+    <div className="ml-auto max-md:hidden">
       <Button
         ref={opener}
         variant="link"
@@ -343,11 +365,13 @@ function Messages({
   resumedUntil,
   chips,
   onPick,
+  hidden,
 }: Required<Pick<TalkViewProps, 'talk' | 'thinking'>> &
   Pick<TalkViewProps, 'resumedUntil'> & {
     said: string | null
     chips: readonly string[]
     onPick: (chip: string) => void
+    hidden: Hidden | null
   }) {
   const box = useRef<HTMLDivElement>(null)
   const count = talk.messages.length
@@ -390,27 +414,31 @@ function Messages({
         </Alert>
       )}
       {talk.messages.map((m, i) => (
-        <MessageRow key={i} message={m} />
+        <MessageRow key={i} message={m} hidden={hidden} />
       ))}
-      {said !== null && <MessageRow message={{ role: 'student', kind: null, text: said }} />}
+      {said !== null && (
+        <MessageRow message={{ role: 'student', kind: null, text: said }} hidden={hidden} />
+      )}
       {chips.length > 0 && (
         <div role="group" aria-label="보기 고르기" className="-mt-1.5 ml-10">
           <p className="mb-1.5 text-fs-13 text-fg-3">
             보기를 누르면 입력창에 들어가요. 고쳐서 보내도 돼요.
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {chips.map((c) => (
-              <Button
-                key={c}
-                variant="chip"
-                size="chip"
-                className="min-h-11"
-                onClick={() => onPick(c)}
-              >
-                {c}
-              </Button>
-            ))}
-          </div>
+          <Cover on={hides(hidden, 'ai')}>
+            <div className="flex flex-wrap gap-1.5">
+              {chips.map((c) => (
+                <Button
+                  key={c}
+                  variant="chip"
+                  size="chip"
+                  className="min-h-11"
+                  onClick={() => onPick(c)}
+                >
+                  {c}
+                </Button>
+              ))}
+            </div>
+          </Cover>
         </div>
       )}
       {thinking && (
@@ -449,16 +477,19 @@ const bubble =
   'min-w-0 rounded-2xl px-3.5 py-2.5 text-fs-15 leading-(--lh-body) whitespace-pre-wrap max-md:text-fs-16'
 
 // data-who: 누구의 말인지. 가리기(#217)가 이 표시로 고른다(AC-37.18)
-function MessageRow({ message }: { message: Message }) {
+function MessageRow({ message, hidden }: { message: Message; hidden: Hidden | null }) {
+  const mine = hides(hidden, 'me')
   if (message.role === 'student') {
     // 도움 버튼만 누른 말은 빈 글로 온다 — 어느 버튼인지는 API가 알려 주지 않는다
     if (message.text === '') return <SystemLine>도움 버튼을 눌렀어요</SystemLine>
     return (
       <div data-who="me" className="max-w-[88%] self-end max-md:max-w-[92%]">
         <span className="sr-only">나:</span>
-        <p className={cn(bubble, 'rounded-tr-sm bg-(--bubble-me) text-primary-foreground')}>
-          {message.text}
-        </p>
+        <Cover on={mine} className="rounded-2xl rounded-tr-sm">
+          <p className={cn(bubble, 'rounded-tr-sm bg-(--bubble-me) text-primary-foreground')}>
+            {message.text}
+          </p>
+        </Cover>
       </div>
     )
   }
@@ -466,50 +497,62 @@ function MessageRow({ message }: { message: Message }) {
   if (message.kind === 'delay') return <SystemLine>{message.text}</SystemLine>
 
   const { text, quotes, after, help } = partsOf(message)
-  const quoted = quotedIn(message.kind, text)
+  // AI 말을 가리면 말풍선째 가린다. 내 말만 가리면 그 속의 내 글만 가린다(AC-45.3·45.8)
+  const whole = hides(hidden, 'ai')
+  const inner = mine && !whole
+  const quoted = inner ? mineIn(message.kind, text) : quotedIn(message.kind, text)
   return (
     <div data-who="ai" className="flex max-w-[88%] flex-col gap-1.5 max-md:max-w-[92%]">
       {text !== '' && (
         <div className="flex items-start gap-2.5">
           <Avatar />
-          <div className={cn(bubble, 'rounded-tl-sm bg-(--bubble-ai)')}>
-            <span className="sr-only">교수님:</span>
-            <p>
-              {quoted ? (
-                <>
-                  {quoted[0]}
-                  <span data-who="me">{quoted[1]}</span>
-                  {quoted[2]}
-                </>
-              ) : (
-                text
+          <span className="sr-only">교수님:</span>
+          <Cover on={whole} className="rounded-2xl rounded-tl-sm">
+            <div className={cn(bubble, 'rounded-tl-sm bg-(--bubble-ai)')}>
+              <p>
+                {quoted ? (
+                  <>
+                    {quoted[0]}
+                    <span data-who="me">
+                      <Cover on={inner} inline>
+                        {quoted[1]}
+                      </Cover>
+                    </span>
+                    {quoted[2]}
+                  </>
+                ) : (
+                  text
+                )}
+              </p>
+              {quotes.length > 0 && (
+                // 교수님 말풍선 안에 있어도 글은 내 말이다
+                <div data-who="me" className="my-1.5 border-l-3 border-line-strong py-1.5 pl-3">
+                  <Cover on={inner}>
+                    <ul className="list-none">
+                      {quotes.map((q, i) => (
+                        <li key={i} className="my-0.5">
+                          {q}
+                        </li>
+                      ))}
+                    </ul>
+                  </Cover>
+                </div>
               )}
-            </p>
-            {quotes.length > 0 && (
-              // 교수님 말풍선 안에 있어도 글은 내 말이다
-              <ul
-                data-who="me"
-                className="my-1.5 list-none border-l-3 border-line-strong py-1.5 pl-3"
-              >
-                {quotes.map((q, i) => (
-                  <li key={i} className="my-0.5">
-                    {q}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {after !== '' && <p>{after}</p>}
-          </div>
+              {after !== '' && <p>{after}</p>}
+            </div>
+          </Cover>
         </div>
       )}
       {help.length > 0 && (
         <div className="flex items-start gap-2.5">
           <Avatar hidden={text !== ''} />
-          <div className={cn(bubble, 'rounded-tl-sm bg-(--bubble-ai)')}>
-            {help.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
+          <Cover on={whole} className="rounded-2xl rounded-tl-sm">
+            <div className={cn(bubble, 'rounded-tl-sm bg-(--bubble-ai)')}>
+              {help.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          </Cover>
         </div>
       )}
     </div>
@@ -528,9 +571,13 @@ function Composer({
   text,
   onText,
   onSend,
+  covered,
+  onWriting,
   locked,
   notice,
 }: Pick<TalkViewProps, 'text' | 'onText' | 'onSend'> & {
+  covered: boolean
+  onWriting: (now: boolean) => void // 입력창에 들어왔다 / 떠났다
   inputRef: React.RefObject<HTMLTextAreaElement | null>
   locked: boolean
   notice: Notice | null
@@ -582,23 +629,36 @@ function Composer({
         <label htmlFor={`${id}-text`} className="sr-only">
           교수님에게 보낼 말
         </label>
-        <textarea
-          id={`${id}-text`}
-          ref={inputRef}
-          rows={1}
-          autoComplete="off"
-          placeholder={
-            mobile
-              ? '짧게 여러 번 보내도 괜찮아요.'
-              : '길게 써도 괜찮아요. 문장마다 나눠서 칸에 담을게요.'
-          }
-          value={text}
-          onChange={(e) => onText(e.target.value)}
-          onKeyDown={onKeyDown}
-          aria-invalid={over || undefined}
-          aria-describedby={over ? `${id}-over` : undefined}
-          className="field-sizing-content max-h-35 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent py-2.5 text-fs-15 leading-normal outline-none placeholder:text-fg-mute max-md:text-fs-16"
-        />
+        <div className="relative min-w-0 flex-1 overflow-hidden">
+          <textarea
+            id={`${id}-text`}
+            ref={inputRef}
+            rows={1}
+            autoComplete="off"
+            placeholder={
+              mobile
+                ? '짧게 여러 번 보내도 괜찮아요.'
+                : '길게 써도 괜찮아요. 문장마다 나눠서 칸에 담을게요.'
+            }
+            value={text}
+            onChange={(e) => onText(e.target.value)}
+            onKeyDown={onKeyDown}
+            onFocus={() => onWriting(true)}
+            onClick={() => onWriting(true)} // 실패해 돌아온 글은 초점이 그대로다 → 누르면 보인다
+            onBlur={() => onWriting(false)}
+            aria-invalid={over || undefined}
+            aria-describedby={over ? `${id}-over` : undefined}
+            className={cn(
+              'block field-sizing-content max-h-35 min-h-11 w-full resize-none bg-transparent py-2.5 text-fs-15 leading-normal outline-none placeholder:text-fg-mute max-md:text-fs-16',
+              covered && 'blur-md',
+            )}
+          />
+          {covered && (
+            <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md bg-(--c-gray-100)/85 text-fs-13 font-medium text-fg-2">
+              가렸어요. 누르면 보여요
+            </span>
+          )}
+        </div>
         <Button
           aria-label="보내기"
           aria-disabled={blocked || undefined}

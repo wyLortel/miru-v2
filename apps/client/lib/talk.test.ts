@@ -10,6 +10,7 @@ import {
   editSlots,
   HELP_LINES,
   keepChips,
+  mineIn,
   openTalk,
   OpenError,
   partsOf,
@@ -343,5 +344,46 @@ describe('옮기기·빼기 요청(스펙 40)', () => {
     expect(keepChips(fresh, before)).toEqual(before)
     const longer = { ...fresh, messages: [...fresh.messages, last] }
     expect(keepChips(longer, before)).toEqual(longer)
+  })
+})
+
+describe('교수님 말 속의 내 글 [AC-45.8]', () => {
+  it.each([
+    [
+      '한 낱말',
+      'question',
+      '‘println’부터 한 건 왜였어요?',
+      ['‘', 'println', '’부터 한 건 왜였어요?'],
+    ],
+    [
+      '둘이면 사이까지',
+      'question',
+      '“에러”를 보고 "println"을 찍었네요. 왜요?',
+      ['“', '에러”를 보고 "println', '"을 찍었네요. 왜요?'],
+    ],
+    [
+      '모양을 못 알아본 중간 정리',
+      'mid_recap',
+      '모아 볼게요. ‘하나’ · ‘둘’. 이어서 써요.',
+      ['모아 볼게요. ‘', '하나’ · ‘둘', '’. 이어서 써요.'],
+    ],
+    [
+      '닫히지 않으면 끝까지',
+      'question',
+      '그때 ‘println을 썼어요',
+      ['그때 ‘', 'println을 썼어요', ''],
+    ],
+    [
+      '내 글 속에 따옴표가 있어도',
+      'resume',
+      "지난번에는 장면까지 이야기했어요. 마지막에 '그는 '됐다'고 했다'라고 했어요.",
+      ["지난번에는 장면까지 이야기했어요. 마지막에 '", "그는 '됐다'고 했다", "'라고 했어요."],
+    ],
+  ])('[AC-45.8] %s', (_, kind, text, parts) => {
+    expect(mineIn(kind, text)).toEqual(parts)
+  })
+
+  it('[AC-45.8] 따옴표가 없으면 가릴 것이 없다', () => {
+    expect(mineIn('question', '처음엔 뭘 해 봤어요?')).toBeNull()
   })
 })

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { filledCount, type Draft, type Slot } from '@/lib/talk'
 
+import { Cover } from './cover'
+
 // 칸에 담긴 말(SC-06 오른쪽, 휴대폰은 아래 시트) — docs/spec/37-talk-screen.md, 시안 app.css .panel·.slot·.sent
 
 export type SlotActions = {
@@ -19,6 +21,7 @@ export type SlotPanelProps = SlotActions & {
   slots: readonly Slot[]
   asking: string | null
   flash: readonly string[] // 방금 담긴 칸
+  covered?: boolean // 내 말을 가리는 동안(스펙 45)
   onWrapup: () => void
   // 메뉴와 창을 그릴 곳. 로그인 가드가 가리는 곳 안이어야 한다(AC-37.15)
   container: HTMLElement | null
@@ -74,10 +77,11 @@ function SlotBox({
   others,
   now,
   flash,
+  covered = false,
   onMove,
   onDrop,
   container,
-}: Pick<SlotPanelProps, 'onMove' | 'onDrop' | 'container'> & {
+}: Pick<SlotPanelProps, 'covered' | 'onMove' | 'onDrop' | 'container'> & {
   slot: Slot
   others: readonly Slot[]
   now: boolean
@@ -113,11 +117,16 @@ function SlotBox({
       )}
       {slot.drafts.map((d) => (
         <div key={d.id} className="mt-1.5 flex items-start gap-1 text-fs-14 text-fg-2">
-          <p data-who="me" className="min-w-0 flex-1 leading-normal whitespace-pre-wrap">
-            {d.text}
-          </p>
-          {onMove && <MoveMenu draft={d} others={others} onMove={onMove} container={container} />}
-          {onDrop && <DropDialog draft={d} onDrop={onDrop} container={container} />}
+          <div data-who="me" className="min-w-0 flex-1 leading-normal whitespace-pre-wrap">
+            <Cover on={covered}>
+              <p>{d.text}</p>
+            </Cover>
+          </div>
+          {/* 못 보는 문장을 빼면 되돌릴 수 없다 → 가린 동안에는 버튼을 두지 않는다(AC-45.9) */}
+          {!covered && onMove && (
+            <MoveMenu draft={d} others={others} onMove={onMove} container={container} />
+          )}
+          {!covered && onDrop && <DropDialog draft={d} onDrop={onDrop} container={container} />}
         </div>
       ))}
     </li>
