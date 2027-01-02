@@ -8,6 +8,7 @@ import { consentRoute } from '../consent/consent-route'
 import { me } from '../me'
 import { ops } from '../routes/ops'
 import { questions } from '../routes/questions'
+import { talk } from '../routes/talk'
 import { notFound } from '../shared/errors'
 import { accessLog } from './access-log'
 import type { AppEnv } from './app-env'
@@ -44,6 +45,7 @@ export function createApp(register?: (api: Hono<AppEnv>) => void) {
   api.route('/me', me)
   api.route('/me', account) // API-25 탈퇴
   api.route('/', questions) // API-07 /questions · API-08 /question
+  api.route('/', talk) // API-09·10 /question/talk
   api.route('/ops', ops)
   register?.(api)
 
