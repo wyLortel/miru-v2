@@ -25,10 +25,10 @@
 남의 글이 보이는 동안에는 아무도 못 들어오게 한다. 로그인만 끊으면 학생이 다시 들어와 같은 글을 또 본다.
 
 1. **새 로그인 막기**: Cloudflare 대시보드 → Worker → Settings에서 비밀값 `TESTER_EMAIL_SHA256`을 `none`으로 바꾼다. 원래 값은 비밀번호 관리자에 있는지 먼저 본다. 맞는 이메일이 없어 이미 쓰던 학생도 로그인하지 못한다.
-2. **이미 들어온 사람 끊기**: Actions → `revoke-sessions` → Run workflow에서 운영을 고른다(#153, PR #203이 합쳐진 뒤에 생긴다). 글은 그대로 있다.
+2. **이미 들어온 사람 끊기**: Actions → `revoke-sessions` → Run workflow에서 브랜치 `main`, 대상 `production`을 고르고 **승인한다**. 글은 그대로 있다.
 3. 내 계정으로 로그인해 막히는지 본다.
 
-GitHub 계정이 의심되거나 워크플로가 없을 때만 D1 Console에서 직접 끊는다. 시각은 밀리초다.
+GitHub 계정이 의심되거나 워크플로가 돌지 않을 때만 D1 Console에서 직접 끊는다. 시각은 밀리초다.
 
 ```sql
 UPDATE login_sessions SET revoked_at = max(unixepoch() * 1000, created_at) WHERE revoked_at IS NULL;
