@@ -115,6 +115,15 @@ export function quotedIn(kind: string | null, text: string): [string, string, st
   return found ? [found[1], found[2], found[3]] : null
 }
 
+// 다시 읽은 대화에는 보기 칩이 없다(스펙 37 정한 것 5). 마지막 물음이 그대로면 보던 칩을 남긴다
+export function keepChips(fresh: Talk, before: Talk): Talk {
+  const chips = before.messages.at(-1)?.chips
+  const last = fresh.messages.at(-1)
+  const same = last?.text === before.messages.at(-1)?.text
+  if (!chips || !last || !same || fresh.messages.length !== before.messages.length) return fresh
+  return { ...fresh, messages: [...fresh.messages.slice(0, -1), { ...last, chips }] }
+}
+
 // 답을 못 받은 말. 글이 같을 때만 번호를 다시 쓴다(AC-37.6)
 export type Attempt = { id: string; text: string }
 export const sendIdFor = (
@@ -211,4 +220,25 @@ export async function sendTurn(
     default:
       return { kind: 'failed' }
   }
+}
+
+// 칸 초안 옮기기·빼기(API-16·17, 스펙 40). 글자를 보내는 길이 없다(D-007)
+export type SlotEdit = { move: string; to: string } | { remove: string }
+export async function editSlots(
+  { code, csrfToken }: { code: string; csrfToken: string },
+  edit: SlotEdit,
+): Promise<'done' | 'recheck' | 'gone' | 'failed'> {
+  const [path, body] =
+    'move' in edit
+      ? ['move', { draft_id: edit.move, slot_key: edit.to }]
+      : ['remove', { draft_ids: [edit.remove] }]
+  const result = await apiWrite(`/api/v2/question/drafts/${path}`, {
+    method: 'POST',
+    csrfToken,
+    questionCode: code,
+    body,
+  })
+  if (result.ok) return 'done'
+  if (result.reason !== 'failed') return 'recheck'
+  return result.response?.status === 404 ? 'gone' : 'failed'
 }

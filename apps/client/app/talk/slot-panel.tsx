@@ -10,7 +10,7 @@ import { filledCount, type Draft, type Slot } from '@/lib/talk'
 // 칸에 담긴 말(SC-06 오른쪽, 휴대폰은 아래 시트) — docs/spec/37-talk-screen.md, 시안 app.css .panel·.slot·.sent
 
 export type SlotActions = {
-  // API-16·17(#127)이 없으면 넘기지 않는다 → 버튼이 보이지 않는다(AC-37.16)
+  // API-16·17(스펙 40). 넘기지 않으면 버튼이 보이지 않는다(AC-37.16)
   onMove?: (draftId: string, to: string) => void
   onDrop?: (draftId: string) => void
 }
