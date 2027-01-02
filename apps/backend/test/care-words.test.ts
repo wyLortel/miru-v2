@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { HELP_LINES } from '../src/guard/phrases'
 import { careProblems } from '../src/turnPolicy/careCheck'
+import { careOf } from '../src/turnPolicy/prefilter'
 
 const WORD = '가짜낱말'
 
@@ -14,8 +15,10 @@ describe('배포 전 낱말 목록 검사', () => {
   })
 
   it('[AC-26.2] 아무 말도 찾지 못하는 낱말이 섞이면 몇 번째인지 알린다', () => {
-    const problems = careProblems([WORD, ' … '], HELP_LINES)
-    expect(problems).toEqual([expect.stringContaining('2번째')])
+    for (const useless of [' … ', 'ㅈㅅ']) {
+      const problems = careProblems([WORD, useless], HELP_LINES)
+      expect(problems, useless).toEqual([expect.stringContaining('2번째')])
+    }
   })
 
   it.each([
@@ -34,5 +37,20 @@ describe('배포 전 낱말 목록 검사', () => {
     const problems = careProblems([WORD, word], HELP_LINES)
     expect(problems).toEqual([expect.stringContaining(word)])
     expect(problems[0]).toContain(sentence)
+  })
+})
+
+describe('낱말 사이 낱자', () => {
+  it.each([
+    ['홀소리', '가짜ㅠㅠ낱말'],
+    ['닿소리', '가짜ㅋㅋ 낱말이에요'],
+    ['낱말 안 여러 곳', '가ㅜ짜ㅎ낱ㅠㅠ말'],
+    ['풀어 쓴 글자(NFD)', '가짜ㅠ낱말'.normalize('NFD')],
+  ])('[AC-26.7] 낱말 사이에 낱자가 끼어도 찾는다 — %s', (_name, text) => {
+    expect(careOf([text], [WORD])).toBe(true)
+  })
+
+  it('[AC-26.7] 낱자만 있는 말은 걸리지 않는다', () => {
+    expect(careOf(['ㅠㅠ', 'ㅋㅋㅋ'], [WORD, 'ㅠㅠ'])).toBe(false)
   })
 })
