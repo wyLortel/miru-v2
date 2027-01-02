@@ -91,6 +91,12 @@ describe('답 붙이기', () => {
     expect(applyTurn(TALK, '한 말', { ...TURN, reply: null })).toBeNull()
   })
 
+  it('[AC-37.8] 내 말이 이미 들어 있는 대화에는 판이 2 올랐어도 답을 붙이지 않는다', () => {
+    const said = { role: 'student' as const, kind: null, text: '한 말' }
+    const seen = { ...TALK, messages: [...TALK.messages, said] }
+    expect(applyTurn(seen, '한 말', TURN)).toBeNull()
+  })
+
   it('[AC-37.8] 이미 불러온 대화에 들어 있는 답이면 붙이지 않는다 — 같은 말이 두 번 보이지 않게', () => {
     expect(applyTurn({ ...TALK, version: TURN.talk.version }, '한 말', TURN)).toBeNull()
   })
@@ -323,6 +329,11 @@ describe('옮기기·빼기 요청(스펙 40)', () => {
   ])('[AC-40.20] %i이면 %s다', async (status, want) => {
     vi.stubGlobal('fetch', async () => new Response(null, { status }))
     expect(await edit({ remove: 'd1' })).toBe(want)
+  })
+
+  it('[AC-40.20] 서버에 닿지 못했으면 됐는지 모른다고 알린다', async () => {
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('끊김')))
+    expect(await edit({ remove: 'd1' })).toBe('unknown')
   })
 
   it('[AC-40.19] 다시 읽어도 보기 칩은 남고, 그 사이 다른 말이 이어졌으면 없다', () => {

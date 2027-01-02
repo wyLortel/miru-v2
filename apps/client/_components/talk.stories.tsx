@@ -420,7 +420,7 @@ type Call = { path: string; code: string | null; body: Record<string, unknown> }
 const calls: Call[] = []
 const sends = () => calls.filter((c) => c.path.endsWith('/turns'))
 const opens = () => calls.filter((c) => c.path.endsWith('/talk'))
-let onOpen: () => Response
+let onOpen: () => Response | Promise<Response>
 let onTurn: (body: Record<string, unknown>) => Response | Promise<Response>
 let onEdit: () => Response | Promise<Response>
 const edits = () => calls.filter((c) => c.path.includes('/drafts/'))
@@ -455,7 +455,7 @@ function serve(code: string | null = CODE) {
       : path.includes('/drafts/')
         ? await onEdit()
         : path.endsWith('/question/talk')
-          ? onOpen()
+          ? await onOpen()
           : path.endsWith('/questions')
             ? json(200, RESTING)
             : alive
@@ -838,6 +838,47 @@ export const WiredDrop = meta.story({
     await waitFor(() =>
       expect(calls.filter((x) => x.path.endsWith('/questions'))).toHaveLength(lists + 1),
     )
+  },
+})
+
+export const WiredEditLost = meta.story({
+  name: '[AC-40.20] 응답이 끊기면 대화를 다시 읽어 실제 결과를 보인다',
+  render: wired,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    await ready(canvasElement)
+    onEdit = () => Promise.reject(new TypeError('끊김'))
+    onOpen = () => json(200, { talk: talkOf({ version: 2, messages: [Q1, M1, Q2] }) })
+    await dropFirst(canvasElement)
+    await within(canvasElement).findByText('연결이 끊겨서 대화를 최신 내용으로 다시 불러왔어요.')
+    await expect(panel(canvasElement).queryByText(M1.text)).toBeNull()
+  },
+})
+
+export const WiredEditRace = meta.story({
+  name: '[AC-40.19] 먼저 떠난 다시 읽기가 늦게 와도 뺀 문장이 되살아나지 않는다',
+  render: wired,
+  beforeEach: editing,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const box = await ready(canvasElement)
+    // 보낸 말의 답이 버려져 대화를 다시 읽는데, 이 읽기가 늦다
+    let late = () => {}
+    const old = talkOf({ version: 3, messages: [Q1, M1, Q2], slots: slots([M1, M2]) })
+    onTurn = () => json(200, { ...ANSWER, reply: null, placed: [] })
+    onOpen = () => new Promise((done) => (late = () => done(json(200, { talk: old }))))
+    await userEvent.type(box, '다음 말{Enter}')
+    await waitFor(() => expect(opens()).toHaveLength(2))
+    onOpen = () =>
+      json(200, { talk: talkOf({ version: 4, messages: [Q1, M1, Q2], slots: slots([M2]) }) })
+    await dropFirst(canvasElement)
+    await waitFor(() => expect(edits()).toHaveLength(1))
+    await new Promise((done) => setTimeout(done, 300))
+    late()
+    await waitFor(() => expect(c.queryByText('생각 중이에요')).toBeNull())
+    await new Promise((done) => setTimeout(done, 300))
+    await expect(panel(canvasElement).queryByText(M1.text)).toBeNull()
+    await expect(panel(canvasElement).getByText(M2.text)).toBeVisible()
   },
 })
 

@@ -120,8 +120,17 @@ function Talking({ code }: { code: string }) {
   // 판이 올랐으면 서버가 이미 저장해서 읽은 대화에 들어 있다 → 겹쳐 그리지 않는다
   const said = sending && data && data.talk.version <= sending.version ? sending.text : null
 
+  // 다시 읽기는 한 번에 하나씩: 먼저 떠난 읽기가 늦게 와서 뺀 문장이나 방금 온 답을 되돌리지 않게.
+  // 판 숫자로는 가를 수 없다 — 대화가 새로 열리면 판이 작아진다
+  const reading = useRef<Promise<unknown>>(Promise.resolve())
+  const reload = () => {
+    const mine = reading.current.then(readAgain)
+    reading.current = mine
+    return mine
+  }
+
   // 못 읽었으면 false
-  async function reload() {
+  async function readAgain() {
     try {
       const { talk } = await openTalk(code, csrfToken)
       show(talk)
@@ -146,7 +155,9 @@ function Talking({ code }: { code: string }) {
 
   // 대화가 바뀐 것을 안 뒤의 다시 읽기. 실패하면 옛 대화를 최신인 것처럼 두지 않는다
   async function refresh() {
-    keptInput.set(inputKey, { outdated: !(await reload()) })
+    const read = await reload()
+    keptInput.set(inputKey, { outdated: !read })
+    return read
   }
 
   // 떠날 때 질문 리스트를 무효로 한다. 아니면 방금 한 이야기가 "미작성"으로 보인다(AC-37.20)
@@ -237,8 +248,10 @@ function Talking({ code }: { code: string }) {
         const what = 'move' in change ? '옮기지' : '빼지'
         return say(`문장을 ${what} 못했어요. 잠시 뒤 다시 눌러 주세요.`)
       }
-      await refresh()
-      if (result === 'gone') say(NOTICE.stale.title)
+      const read = await refresh()
+      if (result === 'unknown') {
+        if (read) say('연결이 끊겨서 대화를 최신 내용으로 다시 불러왔어요.')
+      } else if (result === 'gone') say(NOTICE.stale.title)
       else if ('move' in change) setFlash([change.to])
       forgetQuestions.current()
     }))

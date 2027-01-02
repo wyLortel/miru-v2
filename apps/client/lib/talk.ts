@@ -48,6 +48,8 @@ const TURN_STEPS = 2
 // [다시 보내기](retry, #131)에는 쓰지 않는다: 새 말 없이 안내 줄만 답으로 바뀌는데 판은 똑같이 오른다
 export function applyTurn(talk: Talk, said: string, turn: Turn): Talk | null {
   const { reply, placed } = turn
+  // 보내는 사이 옮기거나 빼서 다시 읽었으면 내 말이 이미 들어 있다(스펙 40)
+  if (isWaiting(talk)) return null
   if (!reply || turn.talk.version !== talk.version + TURN_STEPS) return null
   const { kind, text, chips } = reply
   return {
@@ -227,7 +229,7 @@ export type SlotEdit = { move: string; to: string } | { remove: string }
 export async function editSlots(
   { code, csrfToken }: { code: string; csrfToken: string },
   edit: SlotEdit,
-): Promise<'done' | 'recheck' | 'gone' | 'failed'> {
+): Promise<'done' | 'recheck' | 'gone' | 'failed' | 'unknown'> {
   const [path, body] =
     'move' in edit
       ? ['move', { draft_id: edit.move, slot_key: edit.to }]
@@ -240,5 +242,6 @@ export async function editSlots(
   })
   if (result.ok) return 'done'
   if (result.reason !== 'failed') return 'recheck'
-  return result.response?.status === 404 ? 'gone' : 'failed'
+  if (!result.response) return 'unknown' // 서버가 했는데 응답만 끊겼을 수 있다
+  return result.response.status === 404 ? 'gone' : 'failed'
 }
