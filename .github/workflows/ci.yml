@@ -145,6 +145,21 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: pnpm test
 
+      #화면 상태를 보는 스토리 시험(포커스·Esc·오류 화면 등)은 진짜 브라우저가 있어야 해서 pnpm test(unit)와 따로 돈다(#208)
+      #validate 안의 단계로 둔다 — 새 잡은 브랜치 보호의 필수 검사가 아니라서 빨개도 합칠 수 있다
+      #버전은 잠금 파일의 playwright를 따른다. 창 없는 크로미움 하나만 받는다. 실행에 필요한 시스템 라이브러리는 러너에 이미 있다
+      - name: Install headless browser for stories
+        if: steps.scope.outputs.scope != 'docs'
+        run: pnpm --filter ./apps/client exec playwright install --only-shell chromium
+
+      #다시 해 보기(retry)는 켜지 않는다 — 가끔 깨지는 시험을 초록으로 숨긴다
+      - name: Run story tests
+        if: steps.scope.outputs.scope != 'docs'
+        env:
+          #스토리북 사용 통계를 밖으로 보내지 않는다
+          STORYBOOK_DISABLE_TELEMETRY: '1'
+        run: pnpm test:stories
+
       - name: Build applications
         if: steps.scope.outputs.scope != 'docs'
         run: pnpm build

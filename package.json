@@ -16,6 +16,7 @@
     "db:migrate": "pnpm --filter ./apps/backend db:migrate",
     "db:status": "pnpm --filter ./apps/backend db:status",
     "test": "pnpm --filter ./apps/backend test && pnpm --filter ./apps/client test",
+    "test:stories": "pnpm --filter ./apps/client test:stories",
     "test:watch": "pnpm --filter ./apps/backend test:watch",
     "test:typecheck": "pnpm --filter ./apps/backend test:typecheck",
     "build:client": "pnpm --filter ./apps/client build",
