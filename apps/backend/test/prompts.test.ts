@@ -134,8 +134,6 @@ describe('교수님 방식 파일', () => {
         return fault ? [[tag, fault]] : []
       }),
     )
-    // 원본의 예시 3은 한 물음에 물음표가 둘이라 우리 검사(N2)에 걸린다. 문장은 우영이 고친다 —
-    // 고치면 이 줄이 빨개지니 빈 목록으로 바꾼다(스펙 42 정한 것 6)
-    expect(faults).toEqual([['answer_request', 'N2']])
+    expect(faults).toEqual([])
   })
 })
