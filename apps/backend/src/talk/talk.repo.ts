@@ -41,6 +41,7 @@ export type DraftRow = {
   excluded_reason: string | null
   source_message_id: string | null
   source_fragment_no: number | null
+  created_at: number
 }
 
 const ALIVE = `t.user_id = ?1 AND t.question_code = ?2 AND t.scene_id IS NULL
@@ -76,7 +77,7 @@ export async function loadTalk(db: D1Database, userId: string, code: string, cut
     db
       .prepare(
         `SELECT id, slot_key, position, body_enc, excluded_reason, source_message_id,
-                source_fragment_no FROM slot_drafts
+                source_fragment_no, created_at FROM slot_drafts
          WHERE user_id = ? AND question_code = ? AND scene_id IS NULL
          ORDER BY created_at, rowid`,
       )
