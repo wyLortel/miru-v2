@@ -18,6 +18,7 @@ gh issue view <번호>
 
 - 진행 중 계획이 `docs/plan/active/`에 있으면 그것부터 이어 간다.
 - `pnpm dev`가 뜨고 `/api/v2/health`가 `ok`인지 먼저 본다. 깨져 있으면 새 일보다 그걸 먼저 고친다.
+- 새 로컬 DB라 대화 시작이 503 `KEY_UNAVAILABLE`이면 **우영이** `pnpm db:migrate` 뒤 `pnpm --filter ./apps/backend db:canary`를 한 번 돌린다(로컬 전용, 스펙 29). AI는 진짜 열쇠가 있는 곳에서 돌리지 않는다.
 
 ## 1. 계획 (코드 쓰기 전)
 

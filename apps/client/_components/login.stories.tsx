@@ -1,4 +1,5 @@
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { useState } from 'react'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import preview from '../.storybook/preview'
 
@@ -61,18 +62,109 @@ export const GoogleDown = meta.story({
   },
 })
 
+// 안내 창은 body에 따로 그려진다(포털) — docs/spec/30-not-invited-dialog.md
+const findNotice = () =>
+  within(document.body).findByRole('alertdialog', { name: '아직 테스트 참여자만 쓸 수 있어요.' })
+const expectNoDialog = () =>
+  waitFor(() => expect(within(document.body).queryByRole('alertdialog')).toBeNull())
+
 export const NotInvited = meta.story({
-  name: '[AC-2.3] 테스트 참여자 아님은 노란 띠와 다른 계정 버튼이다',
+  name: '[AC-1.1] 테스트 참여자가 아닌 계정이면 안내 창이 열린다',
   args: { code: 'not_invited' },
   play: async ({ canvasElement }) => {
+    const dialog = await findNotice()
+    const d = within(dialog)
+    await expect(dialog).toHaveAccessibleDescription('참여하고 싶으면 만드는 사람에게 말해 주세요.')
+    // AC-1.2·1.6: 주 버튼은 Google로 가는 링크, 둘 다 44px 이상
+    const start = d.getByRole('link', { name: '다른 Google 계정으로 시작하기' })
+    await expect(start).toHaveAttribute('href', '/api/v2/auth/google')
+    const close = d.getByRole('button', { name: '닫기' })
+    for (const el of [start, close]) {
+      await expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    }
+    // AC-1.3: 포커스는 창 안, 뒤 화면은 보조 기술에서 가려진다
+    await waitFor(() => expect(close).toHaveFocus())
     const c = within(canvasElement)
-    await expect(c.getByRole('alert')).toHaveTextContent(
-      '아직 테스트 참여자만 쓸 수 있어요.참여하고 싶으면 만드는 사람에게 말해 주세요.',
+    await expect(c.queryByRole('link', { name: '다른 Google 계정으로 시작하기' })).toBeNull()
+    // 띠 "대신" 창이다
+    await expect(canvasElement.querySelector('[role="alert"]')).toBeNull()
+  },
+})
+
+export const NotInvitedEsc = meta.story({
+  name: '[AC-1.4] 안내 창은 Esc로 닫히고 포커스가 시작 버튼으로 돌아온다',
+  args: { code: 'not_invited' },
+  play: async ({ canvasElement, args }) => {
+    await findNotice()
+    await userEvent.keyboard('{Escape}')
+    await expectNoDialog()
+    const start = within(canvasElement).getByRole('link', { name: '다른 Google 계정으로 시작하기' })
+    await waitFor(() => expect(start).toHaveFocus())
+    await expect(args.onStart).not.toHaveBeenCalled()
+  },
+})
+
+export const NotInvitedClose = meta.story({
+  name: '[AC-1.4] 안내 창은 닫기 버튼으로도 닫히고 포커스가 시작 버튼으로 돌아온다',
+  args: { code: 'not_invited' },
+  play: async ({ canvasElement, args }) => {
+    const dialog = await findNotice()
+    await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await expectNoDialog()
+    const start = within(canvasElement).getByRole('link', { name: '다른 Google 계정으로 시작하기' })
+    await waitFor(() => expect(start).toHaveFocus())
+    await expect(args.onStart).not.toHaveBeenCalled()
+  },
+})
+
+export const NotInvitedStart = meta.story({
+  name: '[AC-1.2] 안내 창에서 다른 계정으로 시작하면 창이 닫히고 시작 버튼이 로딩이 된다',
+  args: { code: 'not_invited' },
+  // 실제 화면(LoginScreen)처럼 누르면 busy가 된다
+  render: function Render(args) {
+    const [busy, setBusy] = useState(false)
+    const onStart = () => {
+      args.onStart?.()
+      setBusy(true)
+    }
+    return (
+      <GuestShell>
+        <LoginView code={args.code} busy={busy} onStart={onStart} />
+      </GuestShell>
     )
-    await expect(c.getByRole('link', { name: '다른 Google 계정으로 시작하기' })).toHaveAttribute(
-      'href',
-      '/api/v2/auth/google',
+  },
+  play: async ({ canvasElement, args }) => {
+    const dialog = await findNotice()
+    const start = within(dialog).getByRole('link', { name: '다른 Google 계정으로 시작하기' })
+    // 시험 화면이 Google 주소로 떠나지 않게 이동만 막는다
+    // (그 앞에서 우리 코드가 이동을 막지 않았는지도 본다 — 막으면 로딩만 돌고 Google로 못 간다)
+    let blockedByUs = true
+    window.addEventListener(
+      'click',
+      (e) => {
+        blockedByUs = e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
     )
+    await userEvent.click(start)
+    await expect(args.onStart).toHaveBeenCalledTimes(1)
+    await expect(blockedByUs).toBe(false)
+    await expectNoDialog()
+    const btn = within(canvasElement).getByRole('button', { name: '다른 Google 계정으로 시작하기' })
+    await expect(btn).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(btn).toHaveFocus())
+  },
+})
+
+export const OtherCodes = meta.story({
+  name: '[AC-1.5] 다른 오류 코드는 창 없이 띠 그대로다',
+  args: { code: 'signup_expired' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
+      '가입 확인 시간이 지났어요. 처음부터 다시 로그인해 주세요.',
+    )
+    await expect(within(document.body).queryByRole('alertdialog')).toBeNull()
   },
 })
 

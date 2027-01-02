@@ -6,6 +6,7 @@ import { googleAuth } from '../auth/google'
 import { logout } from '../auth/logout'
 import { consentRoute } from '../consent/consent-route'
 import { me } from '../me'
+import { graph } from '../routes/graph'
 import { ops } from '../routes/ops'
 import { questions } from '../routes/questions'
 import { talk } from '../routes/talk'
@@ -46,6 +47,7 @@ export function createApp(register?: (api: Hono<AppEnv>) => void) {
   api.route('/me', account) // API-25 탈퇴
   api.route('/', questions) // API-07 /questions · API-08 /question
   api.route('/', talk) // API-09·10 /question/talk
+  api.route('/', graph) // API-27 /graph · API-28 /graph/scenes
   api.route('/ops', ops)
   register?.(api)
 

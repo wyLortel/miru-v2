@@ -129,6 +129,8 @@ pnpm install --frozen-lockfile
 cp -n apps/client/.env.example apps/client/.env.local
 cp -n apps/backend/.dev.vars.example apps/backend/.dev.vars   # 주석대로 로컬 값을 채운다. 운영 값은 쓰지 않는다
 pnpm --filter ./apps/backend cf-typegen
+pnpm db:migrate                          # 로컬 DB에 표를 만든다
+pnpm --filter ./apps/backend db:canary   # 로컬 DB에 열쇠 확인값 줄을 만든다. 없으면 대화 시작이 503
 pnpm dev
 ```
 
