@@ -1,6 +1,6 @@
 import { CircleAlert, Cloud, Info, Server } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { AI_TRANSFER, CHANGED_LINES } from '@/lib/ai-transfer'
@@ -8,7 +8,7 @@ import type { ConsentForm } from '@/lib/consent'
 import { ACCOUNT_DELETE_HREF, ACCOUNT_HREF } from '@/lib/nav'
 
 // SC-03 가입 동의 그리기 부품 — docs/spec/06-consent-screen.md, 시안 docs/design/app/sc03.html.
-// 약속 화면이라 손그림 없음(키트 4-1, AC-1.6). 동의서 본문 문구는 시안 그대로, 스펙 06 "정한 것" 9의 세 줄만 다르다(AC-1.5).
+// 약속 화면이라 손그림 없음(키트 4-1, AC-1.6). 동의서 본문 문구는 시안 그대로, 스펙 06 "정한 것" 9의 글만 다르다(AC-1.5).
 // AI로 가는 글은 lib/ai-transfer.ts 한 곳에서 온다(처리방침과 같은 글, AC-1.8).
 // 본문을 바꾸면 lib/consent.ts와 서버의 CONSENT_VERSION을 함께 올린다(모두 다시 동의, D-074-6).
 
@@ -18,20 +18,26 @@ function H2({ children }: { children: ReactNode }) {
   return <h2 className="mt-6 mb-2 text-fs-16 font-bold text-fg">{children}</h2>
 }
 
-// markChanged: 새 판 모양에서만 앞 판과 달라진 줄에 글자로 "바뀜"을 붙인다(AC-1.7, 색만으로 알리지 않는다)
+// 앞 판과 달라진 글 앞에만 글자로 "바뀜"을 붙인다(AC-1.7, 색만으로 알리지 않는다).
+// 글 앞에 둔다: 뒤에 붙이면 "내 답변 바뀜"으로 읽히고, 좁은 화면에서 표시만 다음 줄로 떨어진다
+function ChangedMark({ line }: { line: string }) {
+  if (!CHANGED_LINES.includes(line)) return null
+  return (
+    <>
+      <span className="inline-block rounded-full border border-primary-100 bg-info-bg px-1.5 text-fs-12 leading-normal font-semibold text-primary-800">
+        바뀜
+      </span>{' '}
+    </>
+  )
+}
+
+// markChanged: 새 판 모양에서만 켠다
 function List({ items, markChanged = false }: { items: readonly string[]; markChanged?: boolean }) {
   return (
     <ul className="m-0 list-disc pl-4.5 text-fs-14 leading-[1.7] text-fg-2">
       {items.map((t) => (
         <li key={t}>
-          {/* 줄 앞에 둔다: 뒤에 붙이면 "내 답변 바뀜"으로 읽히고, 좁은 화면에서 표시만 다음 줄로 떨어진다 */}
-          {markChanged && CHANGED_LINES.includes(t) && (
-            <>
-              <span className="inline-block rounded-full border border-primary-100 bg-info-bg px-1.5 text-fs-12 leading-normal font-semibold text-primary-800">
-                바뀜
-              </span>{' '}
-            </>
-          )}
+          {markChanged && <ChangedMark line={t} />}
           {t}
         </li>
       ))}
@@ -73,7 +79,7 @@ const KNOW = [
   '본문에 직접 쓴 이름은 다 찾아 빼지 못해요.',
   '힘든 이야기가 나오면 도움받을 곳을 알려 드려요.',
   AI_TRANSFER.withdrawal,
-  '보내는 곳이나 보내는 것이 바뀌면 다음에 들어올 때 다시 물어봐요.',
+  AI_TRANSFER.askAgain,
 ] as const
 
 // 스펙 06 "정한 것" 1 — 새 판 학생은 이미 계정이 있어 "계정도 만들지 않아요"를 빼다(시안과 일부러 다름)
@@ -119,14 +125,20 @@ export function ConsentView({
         className="rounded-card border border-line bg-background p-6 shadow-card max-md:p-4"
       >
         <p className="mb-1.5 text-fs-13 text-fg-mute">
-          {view ? '가입할 때 동의한 내용이에요' : '시작하기 전에 한 번만 읽어 주세요'}
+          {view ? '지금 동의한 내용이에요' : '시작하기 전에 한 번만 읽어 주세요'}
         </p>
         <h1 id="consent-title" className="text-fs-24 font-bold text-fg">
           MIRU는 교수님(AI)과 이야기하는 서비스예요
         </h1>
         {/* D-055-5: AI임을 화면에서 한 번 밝힌다 */}
         <p className="mt-1.5 text-fg-3">
-          {AI_TRANSFER.purpose} 그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.
+          {AI_TRANSFER.purpose.map((sentence) => (
+            <Fragment key={sentence}>
+              {renew && <ChangedMark line={sentence} />}
+              {sentence}{' '}
+            </Fragment>
+          ))}
+          그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.
         </p>
 
         <H2>글이 지나가는 곳</H2>
