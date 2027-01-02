@@ -76,7 +76,7 @@ const PATH_RULES = [
   ],
   [
     'must',
-    /^(\.claude\/|AGENTS\.md|CLAUDE\.md|scripts\/harness\/|\.github\/|lint-staged|\.husky\/)/,
+    /^(\.claude\/|AGENTS\.md|CLAUDE\.md|scripts\/(harness|deploy)\/|\.github\/|lint-staged|\.husky\/)/,
     '하네스·검사 자체 — 문을 약하게 하는 변경은 문을 지나야 한다',
   ],
   [

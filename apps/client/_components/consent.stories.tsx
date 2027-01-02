@@ -116,7 +116,7 @@ export const ReadOnly = meta.story({
   ),
   play: async ({ canvasElement }) => {
     const c = within(canvasElement)
-    await expect(c.getByText('가입할 때 동의한 내용이에요')).toBeVisible()
+    await expect(c.getByText('지금 동의한 내용이에요')).toBeVisible()
     await expect(
       c.getByRole('heading', { level: 1, name: 'MIRU는 교수님(AI)과 이야기하는 서비스예요' }),
     ).toBeVisible()
