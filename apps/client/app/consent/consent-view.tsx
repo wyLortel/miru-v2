@@ -1,6 +1,6 @@
 import { CircleAlert, Cloud, Info, Server } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { AI_TRANSFER, CHANGED_LINES } from '@/lib/ai-transfer'
@@ -132,8 +132,13 @@ export function ConsentView({
         </h1>
         {/* D-055-5: AI임을 화면에서 한 번 밝힌다 */}
         <p className="mt-1.5 text-fg-3">
-          {renew && <ChangedMark line={AI_TRANSFER.purpose} />}
-          {AI_TRANSFER.purpose} 그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.
+          {AI_TRANSFER.purpose.map((sentence) => (
+            <Fragment key={sentence}>
+              {renew && <ChangedMark line={sentence} />}
+              {sentence}{' '}
+            </Fragment>
+          ))}
+          그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.
         </p>
 
         <H2>글이 지나가는 곳</H2>

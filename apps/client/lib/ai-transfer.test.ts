@@ -38,6 +38,7 @@ function privacyRows() {
 // 본문을 바꾸면 새 판 이름으로 한 벌을 더하고 CONSENT_VERSION(서버·화면)과 CHANGED_LINES를 함께 고친다(D-074-6)
 const SHARED = [
   'OpenAI, 미국',
+  'MIRU의 교수님(AI)이 내 말에 맞춰 하나씩 물어봐요.',
   '네 칸에 담긴 말, 어느 칸이 비었는지',
   '정리할 때는 칸에 담긴 말(교수님 관찰용)',
   '면접 연습 때는 고른 문장과 이 문항의 내 답변',
@@ -54,7 +55,6 @@ const PUBLISHED = [
     version: '2026-12-28',
     lines: [
       ...SHARED,
-      'MIRU의 교수님(AI)이 내 말에 맞춰 하나씩 물어봐요.',
       '이 문항의 최근 대화 20마디',
       'AI 회사에 저장하지 말라고 요청해요. 그래도 남용 감시 기록에 최대 30일 남을 수 있어요.',
       '보내는 곳이나 보내는 것이 바뀌면 다음에 들어올 때 다시 물어봐요.',
@@ -64,7 +64,7 @@ const PUBLISHED = [
     version: '2027-01-02',
     lines: [
       ...SHARED,
-      'MIRU의 교수님(AI)이 내 말에 맞춰 하나씩 물어봐요. 내 답변에서 면접 때 조심할 곳도 찾아봐요.',
+      '내 답변에서 면접 때 조심할 곳도 찾아봐요.',
       '이 문항의 최근 대화 12마디',
       'AI 검토 때는 이 문항의 내 답변',
       'AI 회사에 저장하지 말라고 요청해요. 그래도 남용 감시 기록에 보통 최대 30일 남을 수 있어요. 법이나 안전 때문에 더 오래 남는 예외가 있어요.',
@@ -75,7 +75,7 @@ const PUBLISHED = [
 
 const shownLines = () => [
   `${AI_TRANSFER.receiver}, ${AI_TRANSFER.country}`,
-  AI_TRANSFER.purpose,
+  ...AI_TRANSFER.purpose,
   ...[...render('signup').matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]),
 ]
 
@@ -92,7 +92,7 @@ describe('글이 가는 곳 (BR-614)', () => {
     const html = render('signup')
     const shown = [
       `${AI_TRANSFER.receiver}, ${AI_TRANSFER.country}`,
-      AI_TRANSFER.purpose,
+      AI_TRANSFER.purpose.join(' '),
       ...AI_TRANSFER.sent,
       ...AI_TRANSFER.notSent,
       AI_TRANSFER.retention,
@@ -136,9 +136,9 @@ describe('글이 가는 곳 (BR-614)', () => {
     const marked = [...render('renew').matchAll(/<span[^>]*>바뀜<\/span> ([^<]+)</g)].map(
       (m) => m[1],
     )
-    expect(marked).toHaveLength(CHANGED_LINES.length)
-    // 목적은 문단 안의 글이라 뒤에 다른 문장이 이어진다 → 시작이 같은지 본다
-    CHANGED_LINES.forEach((line, i) => expect(marked[i].startsWith(line), line).toBe(true))
+    // 목적은 문단 안의 글이라 시안의 다음 문장이 이어진다
+    const [purpose, ...lines] = CHANGED_LINES
+    expect(marked).toEqual([`${purpose} 그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.`, ...lines])
     expect(render('signup')).not.toContain('바뀜')
     expect(render('view')).not.toContain('바뀜')
   })

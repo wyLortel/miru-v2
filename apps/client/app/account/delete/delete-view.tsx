@@ -10,7 +10,7 @@ import { canWithdraw, WITHDRAW_WORD } from '@/lib/account'
 import { ACCOUNT_HREF } from '@/lib/nav'
 
 // SC-14 탈퇴 확인 그리기 부품 — docs/spec/12-account-screens.md, 시안 docs/design/app/sc14.html.
-// 약속 화면: 손그림 없음(키트 4-1). 빨강은 [탈퇴하고 모두 지우기] 하나뿐(09 화면 규칙 3). 문구는 시안 그대로(AC-12.7).
+// 약속 화면: 손그림 없음(키트 4-1). 빨강은 [탈퇴하고 모두 지우기] 하나뿐(09 화면 규칙 3). 문구는 시안 그대로, 감시 기록의 예외만 다르다(AC-12.7, 스펙 12 "정한 것" 5).
 
 // 지우는 것(시안 sc14). 서버는 학생 번호가 있는 모든 표를 지운다(스펙 10 AC-10.1)
 const ERASED = [
