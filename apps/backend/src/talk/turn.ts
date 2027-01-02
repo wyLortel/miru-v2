@@ -7,9 +7,9 @@ import { CAUTIONS_V1 } from '../catalog/cautions.v1'
 import type { Question, SlotKey } from '../catalog/types'
 import { cutoffFor } from '../cleanup/expiry'
 import { ConsentNeededError, consentState } from '../consent/consent'
-import { sealKeyFor } from '../crypto/canary'
+import { KeyError, sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
-import { openText, sealText, type SealKey } from '../crypto/textCrypto'
+import { openText, sealText, TextOpenError, type SealKey } from '../crypto/textCrypto'
 import { chipsOf, composeReply, type Say, type ScreenReply } from '../guard/compose'
 import { checkTurnOutput } from '../guard/guard'
 import { STOPPED } from '../guard/phrases'
@@ -41,7 +41,7 @@ export type TurnView = {
     text: string
     target_slot: SlotKey | null
     chips: readonly string[]
-  }
+  } | null // 말은 저장됐고 답만 버려졌다(기다리는 사이 넘김)
   ai_status: 'ok' | 'delay' | 'stopped'
   wrapup_suggested: boolean
   progress_signal: SlotKey | null
@@ -153,23 +153,36 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     const mine = state.messages.find((m) => m.client_send_id === clientSendId)
     if (!mine) return null
     const reply = state.messages.find((m) => m.reply_to === mine.id)
-    if (reply) return { status: 'done', turn: await view(state, reply, nudges) }
-    if (state.talk.pending_reply_to !== mine.id) return { error: 'talk_stale' } // 넘기기가 지나갔다
-    return (await releaseLate(state)) ? resultOf(clientSendId) : { status: 'thinking' }
+    // 답도 기다림도 없으면 그 사이 넘기기가 지나갔다. 409로 "다시 보내 주세요"라고 하면 같은 말이 두 번 남는다
+    if (reply || state.talk.pending_reply_to !== mine.id) {
+      return { status: 'done', turn: await view(state, reply, nudges) }
+    }
+    try {
+      return (await releaseLate(state)) ? resultOf(clientSendId) : { status: 'thinking' }
+    } catch (e) {
+      // KeyError의 문구는 "저장되지 않았어요"인데 이 말은 이미 저장돼 있다
+      throw e instanceof KeyError ? new TextOpenError() : e
+    }
   }
 
-  async function view(state: Loaded, reply: MessageRow, nudges: Nudges): Promise<TurnView> {
-    const text = await openRow(await loadKeyring(env), 'talk_messages', reply)
+  async function view(
+    state: Loaded,
+    reply: MessageRow | undefined,
+    nudges: Nudges,
+  ): Promise<TurnView> {
+    const text = reply ? await openRow(await loadKeyring(env), 'talk_messages', reply) : ''
     const slots = slotsOf(state)
     const stopped = text.startsWith(STOPPED)
     return {
-      reply: {
-        kind: reply.turn_kind,
-        text,
-        target_slot: reply.target_slot_key,
-        chips: chipsOf(text, slots),
-      },
-      ai_status: reply.turn_kind !== 'delay' ? 'ok' : stopped ? 'stopped' : 'delay',
+      reply: reply
+        ? {
+            kind: reply.turn_kind,
+            text,
+            target_slot: reply.target_slot_key,
+            chips: chipsOf(text, slots),
+          }
+        : null,
+      ai_status: reply?.turn_kind !== 'delay' ? 'ok' : stopped ? 'stopped' : 'delay',
       ...nudges,
       talk: {
         version: state.talk.version,
@@ -270,7 +283,8 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     const counters = reply.counted
       ? nextCounters(talk.consecutive_questions, reply.kind, reply.targetSlot, verdict.slots)
       : countersOf(talk)
-    const signal = sent.care ? null : progressSignal(verdict.slots, talk.progress_signal_sent === 1)
+    // care 턴은 신호를 내지 않지만 표시는 보통 턴처럼 남긴다 — 비워 두면 DB에서 그 턴이 구별된다(DC-45)
+    const signal = progressSignal(verdict.slots, talk.progress_signal_sent === 1)
     const turns = messages.length - spoken.length + 1
     const wrapup = wrapupSuggestion(turns, verdict.slots, 0, talk.wrapup_suggestions)
 
@@ -287,7 +301,9 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
       // care 턴은 세지 않는다 — 세면 그 수에서 위험한 말이 있었음이 드러난다(DC-45)
       fallbackDay: verdict.rejected !== null && !sent.care ? dayKst(now) : null,
     })
-    return saved ? { wrapup_suggested: wrapup, progress_signal: signal } : NO_NUDGES
+    return saved
+      ? { wrapup_suggested: wrapup, progress_signal: sent.care ? null : signal }
+      : NO_NUDGES
   }
 
   async function askAi(req: Parameters<typeof callAI<'turn'>>[1]): Promise<GatewayResult<'turn'>> {

@@ -452,7 +452,7 @@ describe('답 묶음', () => {
     expect(await count('talk_messages', 'user_id = ?', d.userId)).toBe(0)
   })
 
-  it('[AC-23.11] 기다리는 사이 칸을 넘기면 늦은 답은 칸도 횟수도 바꾸지 않는다', async () => {
+  it('[AC-23.11] 기다리는 사이 칸을 넘기면 답만 버려지고, 말은 저장됐다고 알린다', async () => {
     const d = await talker()
     let before = ''
     during(async () => {
@@ -467,8 +467,14 @@ describe('답 묶음', () => {
       )
       before = await snapshot(d)
     })
-    const res = await send(d)
-    expect([res.status, await errorOf(res)]).toEqual([409, 'TALK_STALE'])
+    const b = body()
+    const res = await send(d, b)
+    // 409로 "다시 보내 주세요"라고 하면 같은 말이 두 번 저장된다
+    expect(res.status).toBe(200)
+    const turn = await turnOf(res)
+    expect(turn).toMatchObject({ reply: null, ai_status: 'ok', talk: { version: 2 } })
+    expect(turn.talk.slots.find((s) => s.key === S1.key)!.closed).toBe('skipped')
+    expect(await turnOf(await send(d, b))).toEqual(turn)
     expect(await snapshot(d)).toBe(before)
   })
 
@@ -544,6 +550,52 @@ describe('답 묶음', () => {
     })
     expect((await turnOf(await send(d, b))).reply.kind).toBe('delay')
     expect(late).toBe([DELAY, ...HELP_LINES].join('\n'))
+  })
+
+  // 답 묶음만 고장 나는 DB. 학생 말을 쓰는 시작 묶음은 그대로 간다
+  const noAnswerDb = new Proxy(DB, {
+    get(target, prop) {
+      if (prop === 'prepare') {
+        return (sql: string) => {
+          if (sql.includes('SET pending_reply_to = NULL')) throw new Error(`D1_ERROR ${CANARY}`)
+          return target.prepare(sql)
+        }
+      }
+      const value = Reflect.get(target, prop)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+  const tenSecondsLater = (d: Device) =>
+    run(
+      `UPDATE talk_messages SET created_at = created_at - 10000 WHERE user_id = ? AND role = 'student'`,
+      d.userId,
+    )
+
+  it('[AC-23.12] 답 묶음이 실패해도 학생 말은 남고 10초 뒤 같은 번호로 풀린다', async () => {
+    const d = await talker()
+    const b = body()
+    const res = await send(d, b, { ...REAL, DB: noAnswerDb })
+    expect([res.status, await errorOf(res)]).toEqual([500, 'INTERNAL'])
+    expect(await studentSaid(d)).toBe(1)
+    expect((await send(d, b)).status).toBe(202)
+    await tenSecondsLater(d)
+    expect((await turnOf(await send(d, b))).reply.kind).toBe('delay')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('[AC-23.12] 저장된 말을 풀어 주다 열쇠 확인이 막혀도 저장되지 않았다고 하지 않는다', async () => {
+    const d = await talker()
+    const b = body()
+    await send(d, b, { ...REAL, DB: noAnswerDb })
+    await tenSecondsLater(d)
+    const wrong = { ...REAL, TEXT_KEY_V1: btoa('best'.repeat(8)) } as Env
+    const before = await snapshot(d)
+    const same = await send(d, b, wrong)
+    expect([same.status, await errorOf(same)]).toEqual([503, 'TEXT_UNAVAILABLE'])
+    // 다른 번호의 새 말은 정말 저장되지 않았다
+    const other = await send(d, body({ talk_version: 1 }), wrong)
+    expect([other.status, await errorOf(other)]).toEqual([503, 'KEY_UNAVAILABLE'])
+    expect(await snapshot(d)).toBe(before)
   })
 
   it('[AC-23.12] 10초가 지난 말이 대화를 잠그지 않는다: 다른 번호는 409이고 다시 불러오면 보낼 수 있다', async () => {
@@ -892,7 +944,8 @@ describe('답 만들기', () => {
     aiSays({ question: '정말 훌륭해요. 그다음은요?' })
     const turn = await turnOf(await send(d, body({ text: '가짜낱말 생각이 나요.' })))
     expect(turn.progress_signal).toBeNull()
-    expect((await talkRow(d))!.progress_signal_sent).toBe(0)
+    // 표시는 보통 턴처럼 남긴다 — 0으로 두면 DB에서 그 턴이 구별된다(DC-45)
+    expect((await talkRow(d))!.progress_signal_sent).toBe(1)
     expect(await count('ai_usage_total', 'fallback_count > 0')).toBe(0)
   })
 
