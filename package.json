@@ -21,12 +21,9 @@
     "build:client": "pnpm --filter ./apps/client build",
     "build:backend": "pnpm --filter ./apps/backend build",
     "build": "pnpm build:client && pnpm build:backend",
-    "deploy:backend:staging": "pnpm --filter ./apps/backend exec wrangler deploy --env staging",
-    "deploy:client:staging": "pnpm dlx vercel deploy --prod",
-    "deploy:staging": "pnpm run deploy:backend:staging && pnpm run deploy:client:staging",
     "prepare": "husky",
     "harness:check": "node scripts/harness/check.mjs",
-    "harness:test": "node scripts/harness/test/hooks.test.mjs && node scripts/harness/test/pr-risk.test.mjs && node scripts/harness/test/static.test.mjs && node scripts/harness/test/testids.test.mjs && node scripts/harness/test/migrations.test.mjs && node scripts/harness/test/ci-scope.test.mjs && node scripts/harness/test/deploy-check.test.mjs",
+    "harness:test": "node scripts/harness/test/hooks.test.mjs && node scripts/harness/test/pr-risk.test.mjs && node scripts/harness/test/static.test.mjs && node scripts/harness/test/testids.test.mjs && node scripts/harness/test/migrations.test.mjs && node scripts/harness/test/ci-scope.test.mjs && node --test scripts/deploy/test/deploy.test.mjs && node scripts/harness/test/deploy-check.test.mjs",
     "harness:screen": "node scripts/harness/screen-check.mjs",
     "harness:pr-risk": "node scripts/harness/pr-risk.mjs"
   },

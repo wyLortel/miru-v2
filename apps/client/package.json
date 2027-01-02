@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node ../../scripts/harness/static-build-check.mjs",
+    "build": "node ../../scripts/deploy/stamp-build.mjs && next build && node ../../scripts/harness/static-build-check.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",

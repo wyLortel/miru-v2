@@ -36,10 +36,12 @@ const { CARE_WORDS } = await import('./src/turnPolicy/careWords.ts')
 const { HELP_LINES } = await import('./src/guard/phrases.ts')
 const problems = careProblems(CARE_WORDS, HELP_LINES)
 // 가짜 AI인 동안은 우영이 낱말을 정하는 사이 다른 PR을 막지 않는다(AC-26.6)
+// off는 AI를 아예 부르지 않아 낱말 목록이 쓰이지 않는다(#153 운영 첫 값) → mock과 같이 본다. 그 밖의 값(오타 포함)은 실제 AI로 본다
 // 환경 이름을 적어 두면 새 환경(production)만 실제 AI일 때 조용히 지나간다 → 설정 파일의 환경을 모두 본다
 const { rawConfig } = experimental_readRawConfig({ config: 'wrangler.jsonc' })
+const NO_REAL_AI = ['mock', 'off']
 const realAi = [undefined, ...Object.keys(rawConfig.env)].some(
-  (env) => readConfig({ config: 'wrangler.jsonc', env }).vars.AI_MODE !== 'mock',
+  (env) => !NO_REAL_AI.includes(readConfig({ config: 'wrangler.jsonc', env }).vars.AI_MODE),
 )
 if (process.argv.includes('--release') || realAi) assert.deepEqual(problems, [])
 else for (const problem of problems) console.warn(`운영 배포 전에 고칠 것: ${problem}`)

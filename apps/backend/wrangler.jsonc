@@ -13,6 +13,16 @@
   "dev": {
     "port": 8787,
   },
+  // 시험·운영이 함께 물려받는다. 우리가 쓰는 한 줄(요청 번호·기능·결과·걸린 시간)만 남긴다.
+  // 자동 호출 기록에는 IP·브라우저 정보·주소가 들어간다 → 끈다(06 B4, BR-514 ③). 주소의 물음표 뒤(로그인 코드)도 가린다(스펙 02)
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+    },
+  },
   //예약 작업(UTC): 매시 5분 청소(B-01) · 03:00 KST 하루 정리(B-02). src/cleanup/crons.ts와 같아야 함
   //env.staging에도 그대로 이어짐. 로컬 dev에서는 스스로 돌지 않음
   "triggers": {
@@ -58,6 +68,8 @@
   //env 안에서는 위의 d1_databases, vars가 이어지지 않아서 따로 적어줘야 함
   "env": {
     "staging": {
+      // 미리보기 주소는 끈다: 화면 주소 밖에서 학생 글 서버가 하나 더 열리지 않게(스펙 27 AC-27.7)
+      "preview_urls": false,
       "d1_databases": [
         {
           "binding": "DB",
@@ -83,6 +95,38 @@
         //구글 로그인 후 돌아올 주소 (프론트 주소, rewrites로 백엔드에 전달됨)
         "GOOGLE_REDIRECT_URI": "https://miru-client.vercel.app/api/v2/auth/google/callback",
         "ALLOWED_ORIGINS": "https://miru-client.vercel.app",
+        "SESSION_IDLE_SECONDS": "7200",
+        "SESSION_ABSOLUTE_SECONDS": "604800",
+      },
+    },
+    // 운영. main에 합칠 때 Actions(deploy-prod)만 내보낸다(D-070-1, 스펙 27)
+    // SET-ME·.invalid는 자리 표시 — 남아 있으면 scripts/deploy/check-target.mjs가 배포를 멈춘다(docs/ops/deploy.md)
+    "production": {
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "miru-prod",
+          "database_id": "SET-ME",
+          "migrations_dir": "drizzle",
+        },
+      ],
+      "secrets": {
+        "required": [
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "SIGNUP_COOKIE_SECRET",
+          "TESTER_EMAIL_SHA256",
+          "TEXT_KEY_V1",
+        ],
+      },
+      "vars": {
+        "APP_ENV": "production",
+        // mock이면 준비된 물음이 교수님 말처럼 학생에게 보인다. off는 정한 값이 아니라 호출이 0번이다(스펙 17 AC-17.4).
+        // 실제 AI는 #151(위험한 낱말 목록) 뒤에 check-target.mjs와 함께 고쳐 켠다(스펙 27 AC-27.4)
+        "AI_MODE": "off",
+        "GOOGLE_REDIRECT_URI": "https://miru-production.invalid/api/v2/auth/google/callback",
+        "ALLOWED_ORIGINS": "https://miru-production.invalid",
         "SESSION_IDLE_SECONDS": "7200",
         "SESSION_ABSOLUTE_SECONDS": "604800",
       },

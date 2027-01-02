@@ -16,8 +16,12 @@ const swap = (text, from, to) => {
   return text.replace(from, to)
 }
 const realAi = (text) => swap(text, '"AI_MODE": "mock"', '"AI_MODE": "openai"')
+// 이미 있는 환경(production)과 이름이 겹치지 않게 새 이름을 쓴다
 const newRealEnv = (text) =>
-  swap(text, '"env": {', '"env": { "production": { "vars": { "AI_MODE": "openai" } },')
+  swap(text, '"env": {', '"env": { "preview": { "vars": { "AI_MODE": "openai" } },')
+
+const offAi = (text) => swap(text, '"AI_MODE": "mock"', '"AI_MODE": "off"')
+const typoAi = (text) => swap(text, '"AI_MODE": "mock"', '"AI_MODE": "mok"')
 
 mkdirSync(join(backend, '.wrangler'), { recursive: true })
 function check({ list, wrangler = (t) => t, args = [] }) {
@@ -45,6 +49,18 @@ const cases = [
   ['[AC-26.5] 새 환경만 실제 AI → 실패', { list: listOf(), wrangler: newRealEnv }, false, EMPTY],
   ['[AC-26.5] 낱말이 있으면 실제 AI도 통과', { list: listOf('가짜낱말'), wrangler: realAi }, true],
   ['[AC-26.6] 빈 목록 + mock → 경고만', { list: listOf() }, true, EMPTY],
+  [
+    '[AC-26.6] 빈 목록 + off(AI 안 부름) → 경고만',
+    { list: listOf(), wrangler: offAi },
+    true,
+    EMPTY,
+  ],
+  [
+    '[AC-26.5] 빈 목록 + 모르는 AI_MODE(오타) → 실패',
+    { list: listOf(), wrangler: typoAi },
+    false,
+    EMPTY,
+  ],
 ]
 
 let failed = 0

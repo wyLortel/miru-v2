@@ -145,6 +145,12 @@ const cases = [
   ],
 ]
 
+cases.push([
+  '배포 검사 스크립트는 must',
+  () => put('scripts/deploy/check-target.mjs', 'export const x = 1\n'),
+  'must',
+])
+
 let fail = 0
 for (const [name, change, want] of cases) {
   const got = tierOf(`c${cases.findIndex((c) => c[0] === name)}`, change)
