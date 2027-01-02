@@ -200,10 +200,21 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
   const messageIds = new Map(
     args.lines.flatMap((l) => (l.role === 'student' ? [[l.no, l.id] as const] : [])),
   )
+  const sentDrafts = drafts.map(({ id, slot, text, source }) => ({
+    id,
+    slot,
+    text,
+    messageId: (source && messageIds.get(source.no)) ?? null,
+  }))
+  // 초안의 원래 말은 12마디 밖이라도 넣는다: 그 말이 빠지면 초안도 나가면 안 된다
+  const sentMessages = new Set([
+    ...studentLines().map((l) => l.id),
+    ...sentDrafts.flatMap((d) => d.messageId ?? []),
+  ])
   return {
     ...built,
     sources: [
-      ...studentLines().map((l) => ({ table: 'talk_messages', id: l.id }) as const),
+      ...[...sentMessages].map((id) => ({ table: 'talk_messages', id }) as const),
       ...drafts.map((d) => ({ table: 'slot_drafts', id: d.id }) as const),
     ],
     helpNeeded: careOf([wholeText(current.fragments)], careWords),
@@ -216,11 +227,6 @@ export function buildTurnInput(args: TurnInputArgs): TurnInput | null {
         return { id, messageId: l.id, no: f.no, text: f.text, placed: placed.has(id) }
       }),
     ),
-    drafts: drafts.map(({ id, slot, text, source }) => ({
-      id,
-      slot,
-      text,
-      messageId: (source && messageIds.get(source.no)) ?? null,
-    })),
+    drafts: sentDrafts,
   }
 }

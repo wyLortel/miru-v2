@@ -4,7 +4,7 @@ import { CARE_WORDS } from './careWords'
 const squash = (text: string) =>
   text
     .normalize('NFC')
-    .replace(/[\s\p{P}]+/gu, '')
+    .replace(/[\s\p{P}\p{S}]+/gu, '')
     .toLowerCase()
 
 // 학생 글 가운데 위험한 낱말이 있나. 매 턴 다시 계산하고 결과는 어디에도 남기지 않는다(DC-45).

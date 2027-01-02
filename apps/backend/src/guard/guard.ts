@@ -23,7 +23,7 @@ export interface TurnCheck {
   output: TurnOutput | null // null = 모양 검사 실패(callAI의 reason 'shape')
   sent: TurnInput
   slots: readonly SlotState[] // AI 답이 온 뒤 다시 읽은 것
-  // AI 답이 온 뒤 다시 읽은, 제외되지 않은 말·초안의 id. 빠진 것이 아니라 남은 것을 받는다:
+  // sent.sources의 번호 중 AI 답이 온 뒤 다시 읽어도 제외되지 않은 말·초안의 id. 빠진 것이 아니라 남은 것을 받는다:
   // 빼기는 초안 줄을 지워서 빠진 것 목록에는 안 나온다
   aliveNow: ReadonlySet<string>
   lastAiText: string | null
