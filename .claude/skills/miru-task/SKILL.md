@@ -69,7 +69,7 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 ```
 
 (`pnpm`이 PATH에 있으면 `corepack` 없이.) 화면 이슈면 `/miru-screen <SC>`도.
-실패를 숨기지 않는다. 고칠 수 없으면 무엇이 왜 실패하는지 PR과 progress.md에 쓴다.
+실패를 숨기지 않는다. 고칠 수 없으면 무엇이 왜 실패하는지 PR과 인계 기록에 쓴다.
 
 ## 6. 위험도 → 독립 리뷰 → 검토 꾸러미 (`docs/review-policy.md`)
 
@@ -81,7 +81,7 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 
 - 프롬프트에 이슈 번호, 계획 파일 경로, `git diff origin/dev...HEAD`, pr-risk 결과, 그리고 **내가 이미 돌린 검증 결과 줄과 `.harness/screens/SC-XX/` 캡처 경로·찍은 커밋 해시**를 준다(캡처는 마지막 커밋 뒤에 찍는다). "이미 돌린 검사는 다시 돌리지 말고 결과와 그림을 보라"고 쓴다.
 - 리뷰어가 볼 파일을 diff와 그 파일이 부르는 곳으로 좁혀 준다.
-- 🟢인데 diff가 학생 글·로그인·주소(URL)·브라우저 저장소에 닿아 보이면 등급이 틀린 것 → 이번엔 🟡처럼 부르고, pr-risk 내용 규칙을 더하자고 progress "발견"에 적는다.
+- 🟢인데 diff가 학생 글·로그인·주소(URL)·브라우저 저장소에 닿아 보이면 등급이 틀린 것 → 이번엔 🟡처럼 부르고, pr-risk 내용 규칙을 더하자고 인계 기록 "발견"에 적는다.
 - 꾸러미 "AI가 확인한 것"에 리뷰어가 적은 **검토 모델**을 옮긴다. 🟢면 "AI 리뷰어 안 부름(🟢) — 기계 검사 통과".
   3-1. 🔴 PR에서 불변조건 테스트가 있으면, 그 테스트가 지키는 구현을 **일부러 한 줄 깨서** 테스트가 빨개지는지 본다(넣어 본 결함). 보고 나면 되돌린다. 결과를 꾸러미 "AI가 확인한 것"에 적는다.
 
@@ -103,7 +103,7 @@ corepack pnpm check && corepack pnpm test:typecheck && corepack pnpm test && cor
 
 ## 8. 끝
 
-- `docs/progress.md` 맨 위 인계 기록.
+- `docs/progress/YYYY-MM-DD-<이슈번호>.md` 새 파일에 인계 기록(`docs/progress.md`는 읽기만 — 한 파일에 쌓으면 PR끼리 충돌한다).
 - 우영이 고쳐 준 것이 `CLAUDE.md` "배운 것"에 **이미 있으면**(두 번째), 글 대신 훅·`harness:check`·린트로 옮기자고 제안한다(`/miru-reflect`).
 - 우영에게: PR 링크, **위험도와 "꼭 볼 것" 개수**, 한 줄 요약, 확인 못 한 것. 🟢면 "확인할 것 없음, 합쳐도 됩니다"라고 분명히 말한다.
-- **이슈 하나 = 세션 하나.** PR을 올리고 인계 기록을 쓴 뒤 "다음 이슈는 새 세션(`/clear`)에서 `/miru-task <번호>`로 시작하면 토큰이 덜 든다"고 말한다. 긴 세션은 앞의 대화를 매번 다시 읽어 같은 일도 비싸진다. 다음 세션은 `progress.md` 맨 위 인계에서 이어 간다.
+- **이슈 하나 = 세션 하나.** PR을 올리고 인계 기록을 쓴 뒤 "다음 이슈는 새 세션(`/clear`)에서 `/miru-task <번호>`로 시작하면 토큰이 덜 든다"고 말한다. 긴 세션은 앞의 대화를 매번 다시 읽어 같은 일도 비싸진다. 다음 세션은 `docs/progress/`의 가장 늦은 인계에서 이어 간다.
