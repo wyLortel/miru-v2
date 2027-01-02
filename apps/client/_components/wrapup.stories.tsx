@@ -558,6 +558,24 @@ export const Covered = meta.story({
   },
 })
 
+export const WiredDropped = meta.story({
+  name: '[AC-43.15] 다른 창이 고른 초안만 뺐으면 남은 초안을 다시 보여 고르게 한다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    for (const input of c.getAllByRole('checkbox').slice(1)) await userEvent.click(input)
+    onSave = () => fail(409, 'TALK_STALE')
+    const [scene, ...rest] = SLOTS
+    const slots = [{ ...scene, drafts: scene.drafts.slice(1) }, ...rest]
+    onRead = () => json(200, wrapupOf({ talk_version: 6, slots }))
+    await userEvent.click(saveButton(canvasElement))
+    await c.findByText(STALE)
+    await expect(c.queryByText(T1)).toBeNull()
+    await expect(box(canvasElement, T2)).not.toBeChecked()
+  },
+})
+
 export const WiredStaleUnread = meta.story({
   name: '[AC-43.14] 다른 창이 바꿨는데 다시 불러오지도 못하면 옛 내용과 체크를 그대로 둔다',
   render: wired,
@@ -632,6 +650,27 @@ export const WiredSmall = meta.story({
       await expect(at.top).toBeLessThan(top())
       await expect(at.bottom).toBeGreaterThan(headerBottom())
     }
+  },
+})
+
+export const WiredSeenSmall = meta.story({
+  name: '[AC-43.15] 작은 휴대폰에서 글꼴을 키워도 다시 고르라는 안내가 아래 영역에 가리지 않는다',
+  globals: mobile,
+  render: wired,
+  beforeEach: bigFont,
+  play: async ({ canvasElement }) => {
+    const c = await ready(canvasElement)
+    onSave = () => fail(409, 'TALK_STALE')
+    window.scrollTo(0, 0)
+    const save = saveButton(canvasElement)
+    await userEvent.click(save)
+    const title = await c.findByText(STALE)
+    const bar = save.closest<HTMLElement>('[data-slot=save-bar]')!
+    await waitFor(() => {
+      const at = title.closest('[role=status]')!.getBoundingClientRect()
+      expect(at.top).toBeGreaterThanOrEqual(headerBottom())
+      expect(at.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top)
+    })
   },
 })
 

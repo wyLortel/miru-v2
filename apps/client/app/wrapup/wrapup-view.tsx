@@ -69,8 +69,8 @@ export function WrapupView({
   useEffect(() => {
     if (notice?.tone !== 'info') return
     top.current?.focus()
-    // focus()가 반쯤 보이는 곳까지 굴려 줄지는 브라우저마다 다를 수 있다 → 헤더에 가리지 않는 곳까지 직접 굴린다
-    top.current?.scrollIntoView({ block: 'nearest' })
+    // focus()가 반쯤 보이는 곳까지 굴려 줄지는 브라우저마다 다를 수 있다 → 헤더 바로 아래로 직접 굴린다(휴대폰 아래 영역에도 안 가린다)
+    top.current?.scrollIntoView({ block: 'start' })
   }, [notice])
 
   const title = useRef<HTMLHeadingElement>(null)
@@ -129,7 +129,7 @@ export function WrapupView({
             id="wrapup-title"
             ref={title}
             tabIndex={-1}
-            className="text-fs-20 leading-(--lh-tight) font-bold outline-none"
+            className="text-fs-20 leading-(--lh-tight) font-bold"
           >
             남길 문장만 체크하면 돼요
           </h2>

@@ -139,8 +139,9 @@ function WrappingUp({ code }: { code: string }) {
     ok: Notice,
   ): Promise<Notice | null> {
     const lost = read instanceof WrapupError
-    // 저장은 초안을 모두 지운다 → 고른 초안이 하나라도 남아 있어야 저장되지 않은 것이 확실하다
-    if (!lost && read.wrapup.slots.some((s) => s.drafts.some((d) => ids.includes(d.id)))) {
+    // 저장은 고르지 않은 초안까지 모두 지운다 → 보인 초안이 하나라도 남아 있으면 저장되지 않은 것이 확실하다
+    const shown = new Set(wrapup.slots.flatMap((s) => s.drafts.map((d) => d.id)))
+    if (!lost && read.wrapup.slots.some((s) => s.drafts.some((d) => shown.has(d.id)))) {
       unsure.current = false
       // 그 사이 로그아웃했거나 화면을 떠났으면 지운 글을 되살리지 않는다
       if (alive.current && client.getQueryData(wrapupKey)) client.setQueryData(wrapupKey, read)
