@@ -1,5 +1,7 @@
 // 이어 하기 첫마디(DC-29) — 순수 함수. AI에게 맡기면 요약이 되고, 요약에는 학생이 안 한 말이 섞인다(큰일 3).
 // 그래서 칸 이름과 학생 원문만 쓰고, 원문은 한 글자도 바꾸거나 자르지 않는다.
+import { careOf } from '../turnPolicy/prefilter'
+
 export interface ResumeDraft {
   slotKey: string
   text: string
@@ -12,11 +14,15 @@ const MAX_QUOTE = 60 // 코드 포인트(DC-29). 넘으면 칸 이름만
 export function resumeLine(
   drafts: readonly ResumeDraft[],
   slots: readonly { key: string; label: string }[],
+  careWords?: readonly string[], // 시험에서만 넣는다. 빼면 진짜 목록
 ): string | null {
   const usable = drafts.filter((d) => !d.excluded)
   const labels = slots.filter((s) => usable.some((d) => d.slotKey === s.key)).map((s) => s.label)
   if (labels.length === 0) return null
   const last = usable[usable.length - 1]
   const where = `지난번에는 ${labels.join(', ')}까지 이야기했어요.`
-  return [...last.text].length > MAX_QUOTE ? where : `${where} 마지막에 '${last.text}'라고 했어요.`
+  // 힘든 말을 며칠 뒤 돌아온 첫 줄에서 다시 읽게 하지 않는다(BR-312, 2027-01-02 우영).
+  // 그런 말은 칸에 안 담기지만(AC-22.9), 낱말 목록이 늘기 전에 담긴 초안이 남아 있을 수 있다
+  const quotable = [...last.text].length <= MAX_QUOTE && !careOf([last.text], careWords)
+  return quotable ? `${where} 마지막에 '${last.text}'라고 했어요.` : where
 }

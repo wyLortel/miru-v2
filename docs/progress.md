@@ -12,6 +12,20 @@
 > - 물을 것:
 > ```
 
+## 2027-01-02 · #119 · SC-04 질문 리스트 화면 — 첫 화면이 진짜 목록이 됨
+
+- 한 것: `/`에 영역 탭·상태 칩·한 줄 카드·[이어서 하기]·"처음이라면"(`app/question-list-view.tsx`·`question-list-screen.tsx`, 규칙은 `lib/question-list.ts`), 손그림 부품 `_components/hand-marks.tsx`, 스펙 18. #103까지의 시험 화면(문장 고르기·가상 메모)은 내림. `usePrivateQuery`의 첫 사용처.
+- 상태: PR (feat/119-question-list → dev), 🔴(스토리의 `localStorage` 때문). 검증 통과. invariant-reviewer(Claude Opus 5.6) 중 2·하 5, screen-evaluator 통과(중 1·하 4) — 중은 모두 고침.
+- 다음: 우영 이해 확인 3문제와 합치기(꾸러미 1~4는 우영 결정 2027-01-02, 모두 추천대로 예). #130·#135·#137은 `question-list-screen.tsx`의 `notReady`만 바꾼다. #126은 `onErase`를 넘겨 [지금 지우기]를 켠다. 학생 글·대화를 바꾸는 이슈는 끝나고 `private` 아래 `questions`를 무효화한다(스펙 18 정한 것 6).
+- 발견: ① API-07에 `starter` 표시가 없어 "처음이라면" 세 코드가 화면과 문항 파일 두 곳에 있다 → 응답에 칸 더하기를 추천. ② `apps/client/app/sentence-picker.tsx`는 부르는 곳 없는 옛 파일. ③ `harness:screen`이 1280에서 공통 머리줄·바닥줄 7개를 44px 미만으로 잡는다(#104의 것). ④ pr-risk가 스토리 파일의 `localStorage`(시각만)도 🔴로 본다. ⑤ `pnpm`이 PATH에 없어 임시 shim을 씀.
+- 물을 것: 없음(꾸러미 1~4 답함). 이해 확인 3문제만 남음.
+## 2027-01-02 · #120 · SC-05 로드맵 (발차 안내판 · 계절 4종)
+
+- 한 것: `app/roadmap/`(안내판 PC·휴대폰, 전철·탑승·클리어 연출), `lib/roadmap.ts`(순수 규칙), 계절 그림 29장(`public/img/roadmap/`, `scripts/roadmap/build-scenes.mjs`가 시안에서 뽑음), 계절 토큰, 스토리(가짜 서버 배선 포함). 스펙 19. 마이그레이션·API 변경 없음.
+- 상태: PR (feat/120-roadmap → dev), 🔴(기계 규칙: 스토리의 localStorage·`fetch`·eslint 예외 한 줄). 검증·리뷰 결과는 PR 본문.
+- 다음: 우영 확인(이해 확인 3문제). #130 전에는 학생에게 공개하지 않는다. #130·#135가 `roadmap-screen.tsx`의 `board` 한 곳에 이동을 잇는다(문항 코드는 주소에 넣지 않는다). #126이 `RestNote`에 [지금 지우기]를 더한다.
+- 발견: ① **`auth-gate.tsx`의 `recheck`는 그릴 때마다 새 함수**라 effect 의존값에 넣고 부르면 `/me`가 끝없이 되풀이되어 탭이 멈춘다. 로드맵은 화면에서 막았다. 뿌리는 `recheck: g.verify` 한 줄 — #119 등 같은 모양으로 쓰는 화면을 볼 것. ② 가짜 서버가 바로 답하면 이런 결함이 가려진다 — 배선 시험의 `/me`는 늦게 답하게 둔다. ③ `gcTime` 기본 5분이라 긴 대화 뒤에는 클리어 연출이 안 나온다(#130에서 정함). ④ `Toaster`가 가드 밖이라 가린 화면 위에도 알림이 뜬다 — 로드맵은 막았고, 다른 화면의 알림은 따로 볼 것. ⑤ 스토리 시험은 CI에 없다(#121 발견 ⑥과 같음). ⑥ 1280 껍데기 44px 미만 7개(#104).
+- 물을 것: 없음 — 꾸러미 1~5를 우영이 추천대로 정함(2027-01-02). 이해 확인 3문제만 남음.
 ## 2027-01-02 · #139 · AI 재료와 출력 검사 — context · guard · composeReply
 
 - 한 것: `talk/context.ts`(뺄 것을 먼저 빼고 재료 만들기), `aiGateway/sources.ts`(보내기 직전 DB의 제외 표시 확인), `guard/`(번호·말 검사, 응답 출구 하나, 고정 문구, 준비된 물음), `turnPolicy/`의 `prefilter`·`careWords`(빈 목록)·`midRecap`, `catalog/cautions.v1.ts`. 스펙 22. 마이그레이션·새 API 없음. 아직 부르는 곳은 없다(#123이 잇는다).
