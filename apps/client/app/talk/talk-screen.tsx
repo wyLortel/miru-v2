@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
 import { useAuth, usePrivateKey, usePrivateQuery } from '@/_components/auth-gate'
@@ -148,13 +148,12 @@ function Talking({ code }: { code: string }) {
     return () => clearTimeout(timer)
   }, [flash])
 
+  const pollOnce = useEffectEvent(() => void reload().then(() => setPolls((n) => n + 1)))
   useEffect(() => {
     if (!waiting) return
-    const timer = setTimeout(() => void reload().then(() => setPolls((n) => n + 1)), POLL_MS)
+    const timer = setTimeout(pollOnce, POLL_MS)
     return () => clearTimeout(timer)
-    // reload는 그릴 때마다 새 함수다. 넣으면 기다리던 시계가 그때마다 처음부터 다시 간다
-    // (code·csrfToken이 바뀌면 이 화면은 통째로 새로 만들어진다)
-  }, [waiting, polls]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [waiting, polls])
 
   // 세션이 끝났으면 가드가 로그인 안내로 보낸다. 같은 오류에는 한 번만(roadmap-screen과 같은 이유)
   const handled = useRef<Error | null>(null)
