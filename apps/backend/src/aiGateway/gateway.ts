@@ -60,6 +60,8 @@ export async function callAI<K extends CallKind>(
   const mode: string = env.AI_MODE
   const apiKey = env.OPENAI_API_KEY
   if (mode !== 'mock' && !(mode === 'openai' && apiKey)) {
+    // 세지 않으면 AI가 통째로 멈춰도 어제 호출이 0이라 아침 점검이 초록이다
+    await countError(env.DB, 'AI_NOT_CONFIGURED', now)
     return { ok: false, reason: 'provider_down' }
   }
 

@@ -376,6 +376,14 @@ describe('부르기', () => {
     expect(await readErrors24h(DB, NOW)).toEqual(expected)
   })
 
+  it('[AC-34.9] 열쇠가 없거나 AI_MODE가 openai가 아니면 AI_NOT_CONFIGURED로 센다', async () => {
+    await run('DELETE FROM daily_counts')
+    const u = await student()
+    for (const over of [{ OPENAI_API_KEY: undefined }, { AI_MODE: 'off' as never }])
+      expect(await callAI(ctx(u, over), REQ)).toEqual({ ok: false, reason: 'provider_down' })
+    expect(await readErrors24h(DB, NOW)).toEqual({ AI_NOT_CONFIGURED: 2 })
+  })
+
   it('[AC-34.9] 오류를 세다 실패해도 돌려주는 이유는 같다', async () => {
     aiSays(err(null), 401)
     const broken = ctx(await student(), { DB: brokenDb(/daily_counts/) })

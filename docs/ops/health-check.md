@@ -49,7 +49,12 @@ AI 비상 스위치가 꺼져 있는 동안은 매일 아침 `[장애] AI 비상
 | `TEXT_UNAVAILABLE` | 저장된 글을 못 열었다(503)                                            |
 | `UNKNOWN`          | 결과 코드를 정하지 않은 5xx다. 코드를 고쳐야 한다                     |
 
-**아침 묶음** — `지난 24시간: UNCAUGHT ×3, AI_TIMEOUT ×12`. 오류가 있었던 날만 온다. 앞의 것 말고도 `AI_TIMEOUT`(4초 초과) · `AI_AUTH_ERROR`(열쇠 거절) · `AI_PROVIDER_DOWN`(잔액·지출 한도) · `AI_ERROR` · `AI_SHAPE`(답 모양 틀림) · `CRON_CLEANUP` · `CRON_DAILY`가 있다.
+**알림이 오지 않는 고장** — 아래 둘은 학생이 말해 주거나 직접 봐야 안다.
+
+- Worker가 CPU·메모리·하루 요청 한도로 끊긴 것: 우리 코드가 돌지 않는다. Cloudflare → Worker → Metrics의 Errors를 본다.
+- 로그인 설정이 빠지거나 틀린 것: 5xx가 아니라 로그인 화면으로 돌아간다. 로그인 비밀값을 바꾼 뒤에는 직접 로그인해 본다.
+
+**아침 묶음** — `지난 24시간: UNCAUGHT ×3, AI_TIMEOUT ×12`. 오류가 있었던 날만 온다. 앞의 것 말고도 `AI_TIMEOUT`(4초 초과) · `AI_AUTH_ERROR`(열쇠 거절) · `AI_PROVIDER_DOWN`(잔액·지출 한도) · `AI_ERROR` · `AI_SHAPE`(답 모양 틀림) · `AI_NOT_CONFIGURED`(스위치는 켜졌는데 `AI_MODE`나 `OPENAI_API_KEY`가 빠져 모두 멈춤) · `CRON_CLEANUP` · `CRON_DAILY`가 있다.
 
 아침 묶음에 `UNCAUGHT`가 있는데 바로 알림이 안 왔으면 Worker의 `SLACK_WEBHOOK_URL`을 본다. 바로 알림 길은 매달 훈련하지 않는다.
 

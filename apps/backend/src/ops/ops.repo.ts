@@ -32,9 +32,12 @@ export const addError = (db: D1Database, code: string, now: number) =>
     .bind(dayKst(now), `${PREFIX}${hourKst(now)}_${code.toLowerCase()}`)
     .run()
 
-// 어제 같은 시각의 칸부터 지금까지. 그 칸을 통째로 넣어 최대 1시간 더 센다 — 빠뜨리는 쪽보다 낫다
+// 어제 같은 시각의 칸부터 지금까지. 아침 점검은 09:00보다 늦게 도는 날이 있어 늦어도 어제 09시 칸부터 더한다 —
+// 조금 겹쳐 세는 쪽이, 두 점검 사이의 오류를 아무 묶음에도 안 넣는 쪽보다 낫다
+const CHECK_HOUR = '09'
 export async function readErrors24h(db: D1Database, now: number) {
   const from = now - DAY_MS
+  const sameHour = hourKst(from)
   const { results } = await db
     .prepare(
       `SELECT upper(substr(name, ?1)) AS code, sum(n) AS n FROM daily_counts
@@ -42,7 +45,7 @@ export async function readErrors24h(db: D1Database, now: number) {
          AND (day_kst > ?2 OR (day_kst = ?2 AND substr(name, ?1 - 3, 2) >= ?3))
        GROUP BY code ORDER BY code`,
     )
-    .bind(NAME_AT, dayKst(from), hourKst(from))
+    .bind(NAME_AT, dayKst(from), sameHour < CHECK_HOUR ? sameHour : CHECK_HOUR)
     .all<{ code: string; n: number }>()
   return Object.fromEntries(results.map((r) => [r.code, r.n]))
 }

@@ -180,6 +180,12 @@ describe('API-26 /ops/health', () => {
     })
   })
 
+  it('[AC-34.19] 점검이 늦게 돌아도 앞 점검 뒤의 오류가 빠지지 않는다', async () => {
+    await countError(DB, 'AI_TIMEOUT', NOW + 20 * 60_000) // 어제 점검이 09:10에 돈 뒤인 09:20
+    vi.setSystemTime(NOW + DAY + 65 * 60_000) // 오늘은 10:05에 돈다
+    expect((await health()).errors_24h).toEqual({ AI_TIMEOUT: 1 })
+  })
+
   it('[I1] 코드 모양이 아닌 글은 UNKNOWN으로만 센다', async () => {
     await countError(DB, CANARY, NOW)
     expect((await health()).errors_24h).toEqual({ UNKNOWN: 1 })
@@ -260,6 +266,15 @@ describe('바로 알림', () => {
     }
     for (const at of [t, t + 1, t + 2]) expect((await hit('/t500', at, broken)).status).toBe(500)
     expect(sent()).toEqual([{ text: '[장애] UNCAUGHT (staging)' }])
+  })
+
+  it('[AC-34.21] D1이 답하지 않아도 알림은 간다', async () => {
+    const stuck = { prepare: () => ({ bind: () => ({ run: () => new Promise(() => {}) }) }) }
+    vi.setSystemTime(start())
+    const bindings = { ...env, APP_ENV: 'staging', SLACK_WEBHOOK_URL: WEBHOOK, DB: stuck }
+    const res = await bad.request('/api/v2/t500', {}, bindings, createExecutionContext())
+    expect(res.status).toBe(500)
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), 4_000)
   })
 
   it('[AC-34.22] Slack 전송이 실패해도 응답은 그대로이고 다시 알리지 않는다', async () => {
