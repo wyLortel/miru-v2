@@ -96,7 +96,9 @@ const RULES = [
     why: '배포 승인·워크플로 수동 실행·Environment와 저장소 변수 바꾸기 금지 — 우영이 직접 한다(D-070-1, docs/ops/deploy.md).',
   },
   {
-    test: (s) => /^vercel\b/.test(s) && !/^vercel\s+(whoami|--version|--help)\b/.test(s),
+    // 명령 자리의 vercel(판을 붙인 vercel@… 포함)만. 글 속의 `vercel.json`은 명령이 아니다(2027-01-02 우영 허락)
+    test: (s) =>
+      /^vercel(@\S+)?(\s|$)/.test(s) && !/^vercel(@\S+)?\s+(whoami|--version|--help)\b/.test(s),
     why: 'vercel CLI 금지 — 화면도 Actions에서만 배포한다(06 A10, 스펙 27).',
   },
   {
