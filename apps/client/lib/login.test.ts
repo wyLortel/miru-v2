@@ -29,7 +29,7 @@ describe('SC-01 상태', () => {
     })
   })
 
-  it('[AC-2.3] not_invited는 노란 띠이고 주 버튼이 다른 Google 계정으로 시작하기다', () => {
+  it('[AC-2.3] not_invited는 노란 안내이고 주 버튼이 다른 Google 계정으로 시작하기다', () => {
     expect(loginNotice('not_invited')).toEqual({
       tone: 'warn',
       title: '아직 테스트 참여자만 쓸 수 있어요.',
