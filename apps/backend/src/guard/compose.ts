@@ -1,7 +1,7 @@
 // 학생에게 나가는 교수님 말의 출구 하나(순수, BR-312). 새 응답 길도 반드시 여기를 지난다:
 // 길마다 따로 조립하면 하나가 도움 두 줄을 빠뜨려도 아무도 모른다(DC-45).
 import type { SlotKey } from '../catalog/types'
-import { isQuestionKind, type TurnKind } from '../turnPolicy/types'
+import { isQuestionKind, type SlotState, type TurnKind } from '../turnPolicy/types'
 import type { TurnVerdict } from './guard'
 import {
   ANSWER_REQUEST,
@@ -48,6 +48,15 @@ export interface ScreenReply {
   help: readonly string[]
   body: string // 화면 차례대로 이은 글. 이것을 잠가 저장한다
   counted: boolean // false면(피하기형 문구가 붙은 질문) nextCounters를 부르지 않고 수를 그대로 둔다
+}
+
+// 저장된 말에 딸린 보기. 보기는 DB에 따로 남기지 않으므로 글에서 다시 찾는다 —
+// 같은 전송이 다시 와도 처음과 같은 답을 주려면 늘 같은 계산이어야 한다(BR-502)
+export function chipsOf(body: string, slots: readonly SlotState[]): readonly string[] {
+  const choice = Object.values(CHOICES).find((c) => body.includes(c.text))
+  if (choice) return choice.chips
+  const now = body.includes(MID_RECAP_SHORT) ? slotsToAsk(slots).at(0) : undefined
+  return now ? CHOICES[now.role].chips : []
 }
 
 type Draft = Omit<ScreenReply, 'help' | 'body'> & { lines: readonly string[] }
@@ -135,8 +144,7 @@ function turnReply(input: ComposeInput, verdict: TurnVerdict): Draft {
   switch (kind) {
     case 'mid_recap': {
       if (quotes.length > 0) return only(kind, midRecapOf(quotes))
-      const now = slotsToAsk(input.slots).at(0)
-      return only(kind, MID_RECAP_SHORT, { chips: now ? CHOICES[now.role].chips : [] })
+      return only(kind, MID_RECAP_SHORT, { chips: chipsOf(MID_RECAP_SHORT, input.slots) })
     }
     case 'recap':
       return only(kind, recapOf(quotes[0]))

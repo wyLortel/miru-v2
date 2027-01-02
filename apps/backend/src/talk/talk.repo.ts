@@ -9,20 +9,38 @@ export type TalkRow = {
   kind: 'explore' | 'probe'
   version: number
   question_version: number
+  pending_reply_to: string | null
+  tip_shown: number
+  consecutive_questions: number
+  progress_signal_sent: number
+  wrapup_suggestions: number
 }
 export type MessageRow = {
   id: string
   role: 'student' | 'ai'
   turn_kind: TurnKind | null
   body_enc: string
+  position: number
+  client_send_id: string | null
+  reply_to: string | null
+  target_slot_key: SlotKey | null
+  excluded_reason: string | null
+  created_at: number
 }
-export type SlotStateRow = { slot_key: string; closed_reason: 'skipped' | 'limit' | null }
+export type SlotStateRow = {
+  slot_key: string
+  closed_reason: 'skipped' | 'limit' | null
+  asked_count: number
+  confirm_used: number
+}
 export type DraftRow = {
   id: string
   slot_key: string
   position: number
   body_enc: string
   excluded_reason: string | null
+  source_message_id: string | null
+  source_fragment_no: number | null
 }
 
 const ALIVE = `t.user_id = ?1 AND t.question_code = ?2 AND t.scene_id IS NULL
@@ -32,18 +50,23 @@ const ALIVE = `t.user_id = ?1 AND t.question_code = ?2 AND t.scene_id IS NULL
 export async function loadTalk(db: D1Database, userId: string, code: string, cutoff: number) {
   const [talks, messages, states, drafts] = (await db.batch([
     db
-      .prepare(`SELECT t.id, t.kind, t.version, t.question_version FROM talks t WHERE ${ALIVE}`)
+      .prepare(
+        `SELECT t.id, t.kind, t.version, t.question_version, t.pending_reply_to, t.tip_shown,
+                t.consecutive_questions, t.progress_signal_sent, t.wrapup_suggestions
+         FROM talks t WHERE ${ALIVE}`,
+      )
       .bind(userId, code, cutoff),
     db
       .prepare(
-        `SELECT m.id, m.role, m.turn_kind, m.body_enc
+        `SELECT m.id, m.role, m.turn_kind, m.body_enc, m.position, m.client_send_id, m.reply_to,
+                m.target_slot_key, m.excluded_reason, m.created_at
          FROM talks t JOIN talk_messages m ON m.talk_id = t.id AND m.user_id = t.user_id
          WHERE ${ALIVE} ORDER BY m.position`,
       )
       .bind(userId, code, cutoff),
     db
       .prepare(
-        `SELECT s.slot_key, s.closed_reason
+        `SELECT s.slot_key, s.closed_reason, s.asked_count, s.confirm_used
          FROM talks t JOIN talk_slot_states s ON s.talk_id = t.id AND s.user_id = t.user_id
          WHERE ${ALIVE}`,
       )
@@ -52,7 +75,8 @@ export async function loadTalk(db: D1Database, userId: string, code: string, cut
     // 담긴 순서로 준다: 한마디가 여러 칸에 담기면 시각이 같아 rowid로 가른다(position은 칸마다 따로 센다)
     db
       .prepare(
-        `SELECT id, slot_key, position, body_enc, excluded_reason FROM slot_drafts
+        `SELECT id, slot_key, position, body_enc, excluded_reason, source_message_id,
+                source_fragment_no FROM slot_drafts
          WHERE user_id = ? AND question_code = ? AND scene_id IS NULL
          ORDER BY created_at, rowid`,
       )

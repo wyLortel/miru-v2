@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mockTurn } from './mock'
 
 // AI 출력의 모양만 본다. 번호가 진짜 보낸 조각인지·말이 괜찮은지는 guard(#139)의 일이다.
 // 엄격한 구조화 출력은 모든 칸이 필수라 값이 없으면 ""·[]·null로 받는다(04_AI설계/02 4절).
@@ -18,13 +19,7 @@ const turn = z.strictObject({
 export const OUTPUTS = {
   turn: {
     schema: turn,
-    mock: {
-      ack: '',
-      question: '그때 어떤 일이 있었어요?',
-      target_slot: null,
-      slot_assignments: [],
-      caution_item: null,
-    } satisfies z.infer<typeof turn>,
+    mock: mockTurn satisfies (input: string) => z.infer<typeof turn>,
   },
 } as const
 
