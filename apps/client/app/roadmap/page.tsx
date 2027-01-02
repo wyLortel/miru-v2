@@ -1,15 +1,16 @@
 import { AppShell } from '@/_components/app-shell'
 import { AuthGate } from '@/_components/auth-gate'
-import { ComingSoon } from '@/_components/coming-soon'
+
+import { RoadmapScreen } from './roadmap-screen'
 
 export const metadata = { title: '로드맵 · MIRU' }
 
-// 빈 자리 페이지(#104, docs/spec/01-app-shell.md AC-5.1). 본문은 이 화면의 이슈에서 만든다.
+// SC-05 로드맵 — docs/spec/19-roadmap.md. 내 진행 상태가 보이는 화면이라 AuthGate 안에 둔다
 export default function Page() {
   return (
     <AuthGate>
       <AppShell>
-        <ComingSoon title="로드맵" />
+        <RoadmapScreen />
       </AppShell>
     </AuthGate>
   )
