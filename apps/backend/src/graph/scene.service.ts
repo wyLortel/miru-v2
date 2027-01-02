@@ -4,6 +4,7 @@ import { sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
 import { openText, sealText, type SealKey } from '../crypto/textCrypto'
 import { HELP_LINES } from '../guard/phrases'
+import type { CareWord } from '../turnPolicy/careWords'
 import { careOf } from '../turnPolicy/prefilter'
 import { lastDay, scenePlace, type GraphEnv } from './graph.service'
 import type { PeriodCode } from './periods.v1'
@@ -121,7 +122,7 @@ export async function editScene(
   userId: string,
   edit: SceneEdit,
   now: number,
-  careWords?: readonly string[], // 시험에서만 넣는다. 빼면 진짜 목록
+  careWords?: readonly CareWord[], // 시험에서만 넣는다. 빼면 진짜 목록
 ): Promise<
   | { version: number; help_line?: string }
   | { error: 'not_found' | 'stale' }
