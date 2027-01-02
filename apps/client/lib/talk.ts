@@ -117,6 +117,18 @@ export function quotedIn(kind: string | null, text: string): [string, string, st
   return found ? [found[1], found[2], found[3]] : null
 }
 
+// 내 말을 가릴 때 쓴다(AC-45.8). 서버는 따옴표 안에 학생 글만 내보낸다(AC-22.11) → 따옴표 안은 내 글로 본다.
+// 첫 따옴표부터 마지막 따옴표까지: 덜 가리는 것보다 더 가리는 쪽이 안전하다
+export function mineIn(kind: string | null, text: string): [string, string, string] | null {
+  const known = quotedIn(kind, text)
+  if (known) return known
+  const from = text.search(/[‘“'"「『]/) + 1
+  if (from === 0) return null
+  const end = Math.max(...['’', '”', "'", '"', '」', '』'].map((q) => text.lastIndexOf(q)))
+  const to = end > from ? end : text.length
+  return [text.slice(0, from), text.slice(from, to), text.slice(to)]
+}
+
 // 다시 읽은 대화에는 보기 칩이 없다(스펙 37 정한 것 5). 마지막 물음이 그대로면 보던 칩을 남긴다
 export function keepChips(fresh: Talk, before: Talk): Talk {
   const chips = before.messages.at(-1)?.chips
