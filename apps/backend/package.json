@@ -6,7 +6,6 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev --var APP_ENV:development",
-    "deploy:staging": "wrangler deploy --config wrangler.health.jsonc",
     "build": "wrangler deploy --dry-run --outdir .wrangler/build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",

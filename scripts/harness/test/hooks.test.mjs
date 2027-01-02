@@ -100,6 +100,16 @@ const cases = [
     bash('gh api -X PUT repos/o/r/branches/dev/protection --input p.json'),
     2,
   ],
+  // ── 배포의 문(스펙 27) ──
+  ['워크플로 수동 실행을 막는다', bash('gh workflow run revoke-sessions.yml -f target=production'), 2],
+  [
+    '배포 승인을 막는다',
+    bash('gh api repos/o/r/actions/runs/1/pending_deployments -X POST --input a.json'),
+    2,
+  ],
+  ['Environment 바꾸기를 막는다', bash('gh api -X PUT repos/o/r/environments/production'), 2],
+  ['Environment 보기는 통과', bash('gh api repos/o/r/environments'), 0],
+  ['vercel CLI 배포를 막는다', bash('pnpm dlx vercel deploy --prod'), 2],
   ['PR 보기·검사 결과는 통과', bash('gh pr view 159 && gh pr checks 159'), 0],
   ['커밋된 마이그레이션 수정을 막는다', file('apps/backend/drizzle/0000_graceful_cammi.sql'), 2],
   ['새 마이그레이션은 통과', file('apps/backend/drizzle/0099_new.sql'), 0],
