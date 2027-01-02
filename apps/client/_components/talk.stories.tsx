@@ -256,6 +256,26 @@ export const Help = meta.story({
   },
 })
 
+export const Quoted = meta.story({
+  name: '[AC-37.18] 이어 하기 첫마디와 되묻기 속의 내 글도 내 말로 표시한다',
+  args: {
+    talk: talkOf({
+      messages: [
+        ai(`지난번에는 막혔던 장면까지 이야기했어요. 마지막에 '${M2.text}'라고 했어요.`, 'resume'),
+        ai(
+          `‘${M3.text}’라고 하셨죠. 이 이야기를 조금 더 해 볼래요, 다음 이야기로 갈까요?`,
+          'recap',
+        ),
+      ],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    for (const text of [M2.text, M3.text])
+      await expect(c.getByText(text)).toHaveAttribute('data-who', 'me')
+  },
+})
+
 export const Enter = meta.story({
   name: '[AC-37.10] Enter는 보내기, Shift+Enter는 줄바꿈, 한글을 조합하는 중의 Enter는 보내지 않는다',
   play: async ({ canvasElement, args }) => {
@@ -300,8 +320,15 @@ export const Scope = meta.story({
     await expect(box).toHaveTextContent('최근 대화 12마디')
     for (const line of [...AI_TRANSFER.sent, ...AI_TRANSFER.notSent])
       await expect(box).toHaveTextContent(line)
+    // 창 밖을 눌러 포커스가 나가도 Esc로 닫히고, 닫으면 연 버튼으로 돌아온다
+    const opener = c.getByRole('button', { name: 'AI가 보는 범위' })
+    await userEvent.click(input(canvasElement))
     await userEvent.keyboard('{Escape}')
     await expect(box).not.toBeVisible()
+    await expect(opener).toHaveFocus()
+    await userEvent.click(opener)
+    await userEvent.click(within(box).getByRole('button', { name: '닫기' }))
+    await expect(opener).toHaveFocus()
   },
 })
 
@@ -438,11 +465,11 @@ function serve(code: string | null = CODE) {
     clearTalkTab()
   }
 }
-function Wired() {
-  // 앱과 같은 60초 — 0이면 무효로 만들지 않아도 늘 다시 읽어 AC-37.20을 시험하지 못한다
-  const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } }),
-  )
+// 앱과 같은 60초 — 0이면 무효로 만들지 않아도 늘 다시 읽어 AC-37.20을 시험하지 못한다
+const newClient = () => new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } })
+const lateClient = newClient()
+function Wired({ client: given }: { client?: QueryClient }) {
+  const [client] = useState(() => given ?? newClient())
   const [open, setOpen] = useState(true)
   return (
     <QueryClientProvider client={client}>
@@ -501,12 +528,16 @@ export const WiredFailed = meta.story({
     const box = await ready(canvasElement)
     await userEvent.type(box, '막혔던 이야기{Enter}')
     await c.findByText('답을 받지 못했어요.')
+    await expect(c.getByText(/두 번 남지 않아요/)).toBeVisible()
     await expect(box).toHaveValue('막혔던 이야기')
     await expect(log(canvasElement).queryByText('막혔던 이야기')).toBeNull()
     await userEvent.type(box, '{Enter}')
     await waitFor(() => expect(sends()).toHaveLength(2))
     await waitFor(() => expect(box).toHaveValue('막혔던 이야기'))
-    await userEvent.type(box, '예요{Enter}')
+    await userEvent.type(box, '예요')
+    // 고친 글은 새 말로 나간다 → 두 번 남지 않는다고 말하지 않는다
+    await expect(c.queryByText(/두 번 남지 않아요/)).toBeNull()
+    await userEvent.type(box, '{Enter}')
     await waitFor(() => expect(sends()).toHaveLength(3))
     const ids = sends().map((x) => x.body.client_send_id)
     await expect(ids[1]).toBe(ids[0])
@@ -524,7 +555,7 @@ export const WiredStale = meta.story({
     onTurn = () => fail(409, 'TALK_STALE')
     onOpen = () => json(200, { talk: talkOf({ version: 3, messages: [Q1, M1, Q2] }) })
     await userEvent.type(box, '내가 쓴 말{Enter}')
-    await c.findByText('다른 창에서 먼저 바뀌어서 최신 내용으로 다시 불러왔어요.')
+    await c.findByText('대화가 그사이 바뀌어서 최신 내용으로 다시 불러왔어요.')
     await expect(c.getByText(Q2.text)).toBeVisible()
     await expect(box).toHaveValue('내가 쓴 말')
   },
@@ -547,6 +578,64 @@ export const WiredGone = meta.story({
     await c.findByText('이어 하던 대화가 지워져서 방금 쓴 글은 보내지 않았어요.')
     await expect(c.queryByText(Q3.text)).toBeNull()
     await expect(box).toHaveValue('내가 쓴 말')
+  },
+})
+
+export const WiredDropped = meta.story({
+  name: '[AC-37.8] 답이 버려졌는데 다시 불러오기까지 실패하면 옛 대화를 보이지 않고 알린다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const box = await ready(canvasElement)
+    onTurn = () => json(200, { ...ANSWER, reply: null, placed: [] })
+    onOpen = () => new Response(null, { status: 503 })
+    await userEvent.type(box, `${M1.text}{Enter}`)
+    const retry = await c.findByRole('button', { name: '다시 불러오기' })
+    await expect(c.getByRole('alert')).toHaveTextContent('내 글은 그대로 있어요.')
+    onOpen = () => json(200, { talk: talkOf({ version: 3, messages: [Q1, M1, Q2] }) })
+    await userEvent.click(retry)
+    await ready(canvasElement)
+    await expect(log(canvasElement).getAllByText(M1.text)).toHaveLength(1)
+  },
+})
+
+export const WiredPending = meta.story({
+  name: '[AC-37.7] 앞 말의 답을 기다리는 중이면 알리고 쓴 글을 남긴다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    const box = await ready(canvasElement)
+    onTurn = () => fail(409, 'PENDING_REPLY')
+    await userEvent.type(box, '내가 쓴 말{Enter}')
+    await c.findByText('앞 말에 답하는 중이에요. 잠시 뒤 다시 보내 주세요.')
+    await expect(box).toHaveValue('내가 쓴 말')
+  },
+})
+
+export const WiredLeave = meta.story({
+  name: '[AC-37.5] 보내는 중에 다른 화면에 다녀와도 내 말과 생각 중이 보이고 보내기는 잠긴다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    let answer = () => {}
+    onTurn = () => new Promise((done) => (answer = () => done(json(200, ANSWER))))
+    await userEvent.type(await ready(canvasElement), `${M1.text}{Enter}`)
+    await waitFor(() => expect(sends()).toHaveLength(1))
+    const leave = c.getByRole('button', { name: '화면 바꾸기' })
+    await userEvent.click(leave)
+    await userEvent.click(leave)
+    const box = await ready(canvasElement)
+    await waitFor(() => expect(opens()).toHaveLength(2))
+    await expect(log(canvasElement).getByText(M1.text)).toBeVisible()
+    await userEvent.type(box, '다음 말{Enter}')
+    await expect(sends()).toHaveLength(1)
+    answer()
+    await c.findByText(Q2.text)
+    await expect(log(canvasElement).getAllByText(M1.text)).toHaveLength(1)
+    await expect(box).toHaveValue('다음 말')
   },
 })
 
@@ -663,5 +752,30 @@ export const WiredExpired = meta.story({
     )
     await expect(within(canvasElement).queryByRole('log')).toBeNull()
     await expect(sessionStorage.getItem('miru.question')).toBeNull()
+  },
+})
+
+export const WiredLate = meta.story({
+  name: '[AC-37.7] 로그아웃한 뒤 늦게 온 답은 앞 학생의 대화를 되살리지 않는다',
+  render: () => <Wired client={lateClient} />,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    let answer = () => {}
+    onTurn = () => new Promise((done) => (answer = () => done(json(200, ANSWER))))
+    await userEvent.type(await ready(canvasElement), `${M1.text}{Enter}`)
+    await waitFor(() => expect(sends()).toHaveLength(1))
+    // 로그아웃이 하는 일과 같다(가드의 resetData)
+    await userEvent.click(c.getByRole('button', { name: '화면 바꾸기' }))
+    lateClient.removeQueries({ queryKey: ['private'] })
+    clearTalkTab()
+    answer()
+    await new Promise((done) => setTimeout(done, 300))
+    const left = lateClient
+      .getQueryCache()
+      .getAll()
+      .filter((q) => q.state.data !== undefined)
+    await expect(JSON.stringify(left.map((q) => q.state.data))).not.toContain(M1.text)
+    await expect(opens()).toHaveLength(1)
   },
 })

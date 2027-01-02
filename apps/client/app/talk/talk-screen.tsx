@@ -18,6 +18,7 @@ import {
   sendTurn,
   type Opened,
   type SendFailure,
+  type Talk,
 } from '@/lib/talk'
 import { keptInput, pickedQuestion } from '@/lib/talk-tab'
 
@@ -40,11 +41,7 @@ const wrapup = () =>
   })
 
 const KEPT = '쓴 글은 입력창에 그대로 있어요.'
-const FAILED: Notice = {
-  tone: 'error',
-  title: '답을 받지 못했어요.',
-  body: `${KEPT} 그대로 다시 보내도 같은 말이 두 번 남지 않아요.`,
-}
+const FAILED: Notice = { tone: 'error', title: '답을 받지 못했어요.', body: KEPT }
 const NOTICE: Record<SendFailure, Notice> = {
   failed: FAILED,
   recheck: FAILED,
@@ -55,7 +52,7 @@ const NOTICE: Record<SendFailure, Notice> = {
   },
   stale: {
     tone: 'info',
-    title: '다른 창에서 먼저 바뀌어서 최신 내용으로 다시 불러왔어요.',
+    title: '대화가 그사이 바뀌어서 최신 내용으로 다시 불러왔어요.',
     body: `${KEPT} 확인하고 보내 주세요.`,
   },
   pending: {
@@ -70,8 +67,11 @@ const NOTICE: Record<SendFailure, Notice> = {
   },
 }
 
+// 같은 번호로 나가는 것은 글이 그대로일 때뿐이다. 고쳤거나 더 쓴 글과 합쳐졌으면 이 약속을 하지 않는다(AC-37.6)
+const AGAIN = `${KEPT} 그대로 다시 보내도 같은 말이 두 번 남지 않아요.`
+
 const FLASH_MS = 1_800
-// 답 없이 남은 말: 서버는 10초가 지나면 안내로 풀어 준다(AC-23.12) → 그만큼만 다시 읽는다
+// 답 없이 남은 말: 10초가 지나면 대화를 읽을 때 늦음 안내가 붙어 온다(AC-32.13) → 그만큼만 다시 읽는다
 const POLL_MS = 2_000
 const MAX_POLLS = 6
 
@@ -86,40 +86,57 @@ function Talking({ code }: { code: string }) {
     gcTime: Infinity,
     refetchOnWindowFocus: false,
   })
-  // 스스로 다시 읽지 않는다 — 보내는 중에 바뀌면 방금 한 말이 두 번 보일 수 있다
-  const opened = usePrivateQuery(['talk', code], () => openTalk(code, csrfToken), {
+  // 쓰던 글은 접속마다 따로다. 다른 학생의 화면에서는 이 열쇠를 만들 수 없다
+  const inputKey = `${csrfToken}/${code}`
+  useState(() => keptInput.open(inputKey))
+
+  // 들어올 때만 읽는다. 그 밖에는 이 화면이 필요할 때 reload로 읽는다
+  const readTalk = async () => {
+    const fresh = await openTalk(code, csrfToken)
+    keptInput.set(inputKey, { outdated: false })
+    return fresh
+  }
+  const opened = usePrivateQuery(['talk', code], readTalk, {
     staleTime: Infinity,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
 
-  // 쓰던 글은 접속마다 따로다. 다른 학생의 화면에서는 이 열쇠를 만들 수 없다
-  const inputKey = `${csrfToken}/${code}`
-  useState(() => keptInput.open(inputKey))
-  const { text } = useSyncExternalStore(keptInput.subscribe, () => keptInput.get(inputKey))
+  const kept = useSyncExternalStore(keptInput.subscribe, () => keptInput.get(inputKey))
+  const { text, sending, failure } = kept
 
-  const [pending, setPending] = useState<{ base: Opened; text: string } | null>(null)
-  const [notice, setNotice] = useState<Notice | null>(null)
   const [flash, setFlash] = useState<readonly string[]>([])
   const [polls, setPolls] = useState(0)
 
   const data = opened.data
-  // 답을 붙이면 data가 바뀌어 보낸 말 겹침이 저절로 사라진다
-  const sending = pending !== null && pending.base === data ? pending : null
   const waiting = data !== undefined && !sending && isWaiting(data.talk) && polls < MAX_POLLS
-  const thinking = sending !== null || waiting
+  // 판이 올랐으면 서버가 이미 저장해서 읽은 대화에 들어 있다 → 겹쳐 그리지 않는다
+  const said = sending && data && data.talk.version <= sending.version ? sending.text : null
 
+  // 못 읽었으면 false
   async function reload() {
     try {
       const { talk } = await openTalk(code, csrfToken)
-      // 그 사이 로그아웃했으면 자리가 없다. 지운 글을 되살리지 않는다
-      if (client.getQueryData(talkKey)) {
-        client.setQueryData<Opened>(talkKey, { talk, resumed: false })
-      }
+      show(talk)
+      return true
     } catch (e) {
       if (e instanceof OpenError && e.reason === 'recheck') recheck()
+      return false
     }
+  }
+
+  function show(talk: Talk) {
+    // 그 사이 로그아웃했으면 자리가 없다. 지운 글을 되살리지 않는다
+    if (!client.getQueryData(talkKey)) return
+    // 먼저 떠난 읽기가 늦게 와서 새 대화를 옛것으로 덮지 않게
+    void client.cancelQueries({ queryKey: talkKey, exact: true })
+    client.setQueryData<Opened>(talkKey, { talk, resumed: false })
+  }
+
+  // 대화가 바뀐 것을 안 뒤의 다시 읽기. 실패하면 옛 대화를 최신인 것처럼 두지 않는다
+  async function refresh() {
+    keptInput.set(inputKey, { outdated: !(await reload()) })
   }
 
   // 떠날 때 질문 리스트를 무효로 한다. 아니면 방금 한 이야기가 "미작성"으로 보인다(AC-37.20)
@@ -166,34 +183,35 @@ function Talking({ code }: { code: string }) {
   }, [error, recheck])
 
   async function send() {
-    if (!data || thinking || text.trim() === '' || text.length > MAX_TEXT) return
-    const said = text
-    const id = sendIdFor(keptInput.get(inputKey).attempt, said)
-    keptInput.set(inputKey, { text: '', attempt: { id, text: said } })
-    setPending({ base: data, text: said })
-    setNotice(null)
+    if (!data || sending || waiting || text.trim() === '' || text.length > MAX_TEXT) return
+    const { version } = data.talk
+    const id = sendIdFor(keptInput.get(inputKey).attempt, text)
+    keptInput.set(inputKey, {
+      text: '',
+      attempt: { id, text },
+      sending: { text, version },
+      failure: null,
+    })
     setPolls(0)
 
-    const { version } = data.talk
-    const result = await sendTurn({ code, csrfToken, id, version, text: said })
+    const result = await sendTurn({ code, csrfToken, id, version, text })
     if (result.kind === 'done') {
-      keptInput.set(inputKey, { attempt: null })
-      // 보내는 사이 대화를 다시 읽었으면(다른 화면에 다녀옴) 붙이지 않고 새로 읽는다
-      const next =
-        client.getQueryData(talkKey) === data ? applyTurn(data.talk, said, result.turn) : null
-      if (next) client.setQueryData<Opened>(talkKey, { talk: next, resumed: false })
-      else {
-        await reload()
-        setPending(null)
-      }
+      // 보내는 사이 다른 화면에 다녀왔으면 대화를 이미 새로 읽었을 수 있다 → 지금 것에 붙인다
+      const now = client.getQueryData<Opened>(talkKey)
+      const next = now && applyTurn(now.talk, text, result.turn)
+      if (next) show(next)
+      else if (now) await refresh()
+      keptInput.set(inputKey, { attempt: null, sending: null })
       setFlash([...new Set(result.turn.placed.map((p) => p.slot))])
     } else {
       // 글을 먼저 돌려놓는다. 그 뒤의 일이 실패해도 글은 남는다(AC-37.7)
-      keptInput.set(inputKey, { text: restoreText(said, keptInput.get(inputKey).text) })
+      keptInput.set(inputKey, {
+        text: restoreText(text, keptInput.get(inputKey).text),
+        sending: null,
+        failure: result.kind,
+      })
       if (result.kind === 'recheck') recheck()
-      if (['gone', 'stale', 'pending'].includes(result.kind)) await reload()
-      setPending(null)
-      setNotice(NOTICE[result.kind])
+      if (['gone', 'stale', 'pending'].includes(result.kind)) await refresh()
     }
     forgetQuestions.current()
   }
@@ -206,22 +224,28 @@ function Talking({ code }: { code: string }) {
   const head: Head | null =
     q && status ? { question: q, status: status === '미작성' && begun ? '작성 중' : status } : null
 
-  if (!data) {
-    if (!opened.isFetching && error) {
-      const reason = error instanceof OpenError ? error.reason : 'failed'
-      return <TalkProblem head={head} reason={reason} onRetry={() => void opened.refetch()} />
-    }
-    return <TalkLoading head={head} />
+  // 앞서 읽은 대화가 있어도 최신이 아니면 보이지 않는다 — 방금 한 말이 사라진 것처럼 보인다(큰일 2)
+  if (kept.outdated) {
+    return <TalkProblem head={head} reason="failed" onRetry={() => void refresh()} />
   }
+  if (error && !opened.isFetching) {
+    const reason = error instanceof OpenError ? error.reason : 'failed'
+    return <TalkProblem head={head} reason={reason} onRetry={() => void opened.refetch()} />
+  }
+  if (!data) return <TalkLoading head={head} />
+
+  const notice = failure && NOTICE[failure]
   const until = q?.expires_at && !questions.isFetching ? deadlineDay(q.expires_at) : null
   return (
     <TalkView
       head={head}
       talk={data.talk}
-      said={sending?.text}
-      thinking={thinking}
+      said={said}
+      thinking={sending !== null || waiting}
       resumedUntil={data.resumed ? until : undefined}
-      notice={notice}
+      notice={
+        notice === FAILED && text === kept.attempt?.text ? { ...FAILED, body: AGAIN } : notice
+      }
       flash={flash}
       text={text}
       onText={(next) => keptInput.set(inputKey, { text: next })}

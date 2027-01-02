@@ -141,7 +141,7 @@ function MoveMenu({
       <DropdownMenu.Trigger asChild>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label="다른 칸으로 옮기기"
           title="다른 칸으로 옮기기"
           className="-mt-1 gap-0.5 text-fs-13 text-fg-3 max-md:w-auto max-md:px-1"
@@ -191,7 +191,7 @@ function DropDialog({
       <AlertDialog.Trigger asChild>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label="이 문장 빼기"
           title="이 문장 빼기"
           className="-mt-1 text-fg-3"

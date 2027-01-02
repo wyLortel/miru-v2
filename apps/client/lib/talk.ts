@@ -39,11 +39,15 @@ export type Turn = {
 export const MAX_TEXT = 1_000 // 서버 routes/talk.ts와 같은 방식(UTF-16)
 
 // ---------- 순수 규칙 ----------
+// 서버는 한 턴에 판을 두 번 올린다: 내 말을 저장할 때와 답을 저장할 때(turn.repo.ts)
+const TURN_STEPS = 2
+
 // 보낸 말과 답을 지금 대화에 붙인다. null이면 대화를 다시 불러와야 한다(AC-37.8): 답이 버려졌거나,
-// 못 받은 줄 안 답이 이미 이 대화에 들어 있다(같은 번호로 다시 보냈다 — 붙이면 같은 말이 두 번 보인다)
+// 판이 꼭 한 턴만큼 오르지 않았다 — 덜 올랐으면 이미 들어 있는 답이고(붙이면 같은 말이 두 번 보인다),
+// 더 올랐으면 그 사이 다른 창에서 한 말이 빠진다
 export function applyTurn(talk: Talk, said: string, turn: Turn): Talk | null {
   const { reply, placed } = turn
-  if (!reply || turn.talk.version <= talk.version) return null
+  if (!reply || turn.talk.version !== talk.version + TURN_STEPS) return null
   const { kind, text, chips } = reply
   return {
     ...talk,
@@ -97,6 +101,17 @@ export function partsOf({ kind, text }: Message): Parts {
   if (!recap) return { text: rest, quotes: [], after: '', help }
   const quotes = recap[2].split(/(?<=’) · (?=‘)/)
   return { text: recap[1], quotes, after: recap[3], help }
+}
+
+// 교수님 말 속에 그대로 들어간 내 글을 [앞, 내 글, 뒤]로 나눈다. 가리기(#217)가 이것도 가려야 한다(AC-37.18).
+// 서버 resumeLine.ts(이어 하기 첫마디)와 phrases.ts의 recapOf(되묻기)가 만드는 모양이다
+const QUOTED: Record<string, RegExp> = {
+  resume: /^([\s\S]*?마지막에 ')([\s\S]*)('라고 했어요\.[\s\S]*)$/,
+  recap: /^([^‘]*‘)([\s\S]*)(’라고 하셨죠\.[\s\S]*)$/,
+}
+export function quotedIn(kind: string | null, text: string): [string, string, string] | null {
+  const found = kind === null ? null : QUOTED[kind]?.exec(text)
+  return found ? [found[1], found[2], found[3]] : null
 }
 
 // 답을 못 받은 말. 글이 같을 때만 번호를 다시 쓴다(AC-37.6)

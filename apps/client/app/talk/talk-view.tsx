@@ -11,7 +11,15 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { Dialog } from 'radix-ui'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 
 import { Page } from '@/_components/app-shell'
 import { HandStroke } from '@/_components/hand-marks'
@@ -27,6 +35,7 @@ import {
   filledCount,
   MAX_TEXT,
   partsOf,
+  quotedIn,
   type Message,
   type OpenReason,
   type Talk,
@@ -157,7 +166,7 @@ function TalkFrame({ head, children }: { head: Head | null; children: ReactNode 
       >
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center gap-1 justify-self-start rounded-md px-1 text-fs-14 font-medium text-fg-3 hover:text-fg"
+          className="inline-flex min-h-11 items-center gap-1 justify-self-start rounded-md px-1 text-fs-14 whitespace-nowrap max-md:px-0 font-medium text-fg-3 hover:text-fg"
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
           질문 리스트
@@ -189,6 +198,10 @@ function TalkFrame({ head, children }: { head: Head | null; children: ReactNode 
 // ---------- 휴대폰: 위 띠 + 아래 시트 ----------
 function SlotSheet(panel: Parameters<typeof SlotPanel>[0]) {
   const [open, setOpen] = useState(false)
+  const mobile = useMobile()
+  // 연 채 가로로 돌리면 시트는 CSS로 사라지고 화면만 잠긴 채 남는다 → 넓어지면 닫는다
+  if (open && !mobile) setOpen(false)
+  const sheet = useRef<HTMLDivElement>(null)
   const { slots, asking, flash, container } = panel
   const now = slots.find((s) => s.key === asking)?.label ?? '다 모였어요'
   return (
@@ -214,8 +227,15 @@ function SlotSheet(panel: Parameters<typeof SlotPanel>[0]) {
       <Dialog.Portal container={container}>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-(--scrim) md:hidden" />
         <Dialog.Content
+          ref={sheet}
+          tabIndex={-1}
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-auto rounded-t-2xl bg-background px-4 pt-5 pb-[calc(var(--sp-5)+env(safe-area-inset-bottom))] text-fg shadow-modal md:hidden"
+          // 기본은 첫 버튼인데, 화면 아래에 가려 있을 수 있다
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            sheet.current?.focus()
+          }}
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-auto rounded-t-2xl bg-background px-4 pt-5 pb-[calc(var(--sp-5)+env(safe-area-inset-bottom))] text-fg shadow-modal outline-none md:hidden"
         >
           <div
             aria-hidden="true"
@@ -238,15 +258,25 @@ function SlotSheet(panel: Parameters<typeof SlotPanel>[0]) {
 // 동의서와 같은 자료를 쓴다 — 따로 적으면 동의한 것과 화면이 달라진다(AC-37.17, 큰일 4)
 function AiScope() {
   const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
   const id = useId()
+  const close = () => {
+    setOpen(false)
+    opener.current?.focus()
+  }
+  const onEscape = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (e.key === 'Escape') close()
+  })
+  useEffect(() => {
+    if (!open) return
+    const listen = (e: globalThis.KeyboardEvent) => onEscape(e)
+    document.addEventListener('keydown', listen)
+    return () => document.removeEventListener('keydown', listen)
+  }, [open])
   return (
-    <div
-      className="ml-auto"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setOpen(false)
-      }}
-    >
+    <div className="ml-auto">
       <Button
+        ref={opener}
         variant="link"
         size="sm"
         className="min-h-11 px-1.5"
@@ -260,10 +290,13 @@ function AiScope() {
       <div
         id={id}
         role="region"
-        aria-label="AI가 보는 범위"
+        aria-labelledby={`${id}-title`}
         hidden={!open}
         className="absolute top-14 right-3 z-10 max-h-[calc(100%-var(--sp-16))] w-95 max-w-[calc(100%-var(--sp-6))] overflow-auto rounded-banner border border-line bg-background p-4 text-fs-14 shadow-modal"
       >
+        <h3 id={`${id}-title`} className="mb-2 text-fs-15 font-bold">
+          AI가 보는 범위
+        </h3>
         <dl>
           <dt className="font-bold">보내는 것</dt>
           <dd className="mt-0.5 text-fg-2">{AI_TRANSFER.sent.join('. ')}.</dd>
@@ -274,7 +307,7 @@ function AiScope() {
           대화가 길어져도 AI가 읽는 양은 늘지 않아요. 앞에서 한 말은 칸에 담겨 있어요.
         </p>
         <div className="mt-2 text-right">
-          <Button variant="link" size="sm" className="min-h-11" onClick={() => setOpen(false)}>
+          <Button variant="link" size="sm" className="min-h-11" onClick={close}>
             닫기
           </Button>
         </div>
@@ -342,7 +375,7 @@ function Messages({
       ))}
       {said !== null && <MessageRow message={{ role: 'student', kind: null, text: said }} />}
       {chips.length > 0 && (
-        <div role="group" aria-label="보기 고르기" className="-mt-1.5 ml-10 max-md:ml-0">
+        <div role="group" aria-label="보기 고르기" className="-mt-1.5 ml-10">
           <p className="mb-1.5 text-fs-13 text-fg-3">
             보기를 누르면 입력창에 들어가요. 고쳐서 보내도 돼요.
           </p>
@@ -414,6 +447,7 @@ function MessageRow({ message }: { message: Message }) {
   if (message.kind === 'delay') return <SystemLine>{message.text}</SystemLine>
 
   const { text, quotes, after, help } = partsOf(message)
+  const quoted = quotedIn(message.kind, text)
   return (
     <div data-who="ai" className="flex max-w-[88%] flex-col gap-1.5 max-md:max-w-[92%]">
       {text !== '' && (
@@ -421,7 +455,17 @@ function MessageRow({ message }: { message: Message }) {
           <Avatar />
           <div className={cn(bubble, 'rounded-tl-sm bg-(--bubble-ai)')}>
             <span className="sr-only">교수님:</span>
-            <p>{text}</p>
+            <p>
+              {quoted ? (
+                <>
+                  {quoted[0]}
+                  <span data-who="me">{quoted[1]}</span>
+                  {quoted[2]}
+                </>
+              ) : (
+                text
+              )}
+            </p>
             {quotes.length > 0 && (
               // 교수님 말풍선 안에 있어도 글은 내 말이다
               <ul
@@ -512,7 +556,8 @@ function Composer({
       <div
         className={cn(
           'flex items-end gap-2 rounded-banner border border-input-line py-1.5 pr-1.5 pl-3 focus-within:border-primary-600 focus-within:ring-3 focus-within:ring-primary-200',
-          over && 'border-danger ring-3 ring-danger-bg',
+          over &&
+            'border-danger ring-3 ring-danger-bg focus-within:border-danger focus-within:ring-danger-bg',
         )}
       >
         <label htmlFor={`${id}-text`} className="sr-only">

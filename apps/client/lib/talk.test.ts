@@ -11,6 +11,7 @@ import {
   openTalk,
   OpenError,
   partsOf,
+  quotedIn,
   restoreText,
   sendIdFor,
   sendTurn,
@@ -92,6 +93,11 @@ describe('답 붙이기', () => {
     expect(applyTurn({ ...TALK, version: TURN.talk.version }, '한 말', TURN)).toBeNull()
   })
 
+  it('[AC-37.8] 판이 한 턴보다 더 올랐으면 붙이지 않는다 — 그 사이 다른 창에서 한 말이 빠지지 않게', () => {
+    const more = { ...TURN, talk: { ...TURN.talk, version: TURN.talk.version + 2 } }
+    expect(applyTurn(TALK, '한 말', more)).toBeNull()
+  })
+
   it('[AC-37.19] 늦음 안내는 물음이 아니라서 묻던 칸이 그대로다', () => {
     const late = {
       ...TURN,
@@ -151,6 +157,32 @@ describe('교수님 말 나누기', () => {
     for (const line of [...HELP_LINES, '여기까지 들은 말을 모아 볼게요. ']) {
       expect(phrases).toContain(line)
     }
+  })
+})
+
+describe('교수님 말 속의 내 글', () => {
+  it('[AC-37.18] 이어 하기 첫마디와 되묻기에서 내 글만 떼고, 합치면 원래 글이다', () => {
+    const resume =
+      "지난번에는 막혔던 장면까지 이야기했어요. 마지막에 '그가 '안 돼'라고 했어요.'라고 했어요.\n다음 물음"
+    const recap =
+      '‘제일 ‘확실한’ 방법’라고 하셨죠. 이 이야기를 조금 더 해 볼래요, 다음 이야기로 갈까요?'
+    expect(quotedIn('resume', resume)?.[1]).toBe("그가 '안 돼'라고 했어요.")
+    expect(quotedIn('recap', recap)?.[1]).toBe('제일 ‘확실한’ 방법')
+    for (const [kind, text] of [
+      ['resume', resume],
+      ['recap', recap],
+    ]) {
+      expect(quotedIn(kind, text)!.join('')).toBe(text)
+    }
+    expect(quotedIn('resume', '지난번에는 막혔던 장면까지 이야기했어요.')).toBeNull()
+    expect(quotedIn('question', recap)).toBeNull()
+  })
+
+  it('[AC-37.18] 나누는 기준은 서버가 내는 글과 같다', () => {
+    const src = (file: string) =>
+      readFileSync(join(import.meta.dirname, '../../backend/src', file), 'utf8')
+    expect(src('talk/resumeLine.ts')).toContain("마지막에 '${last.text}'라고 했어요.")
+    expect(src('guard/phrases.ts')).toContain('${quote(text)}라고 하셨죠.')
   })
 })
 
