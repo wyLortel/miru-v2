@@ -1,6 +1,7 @@
 'use client'
 
-import { CircleAlert, Info, Lock } from 'lucide-react'
+import { CircleAlert, Lock } from 'lucide-react'
+import { useRef } from 'react'
 
 import { GoogleMark } from '@/_components/google-mark'
 import { HandUnderline } from '@/_components/hand-underline'
@@ -8,6 +9,8 @@ import { Solo } from '@/_components/solo'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { GOOGLE_LOGIN_PATH, loginNotice, startLabel } from '@/lib/login'
+
+import { NotInvitedDialog } from './not-invited-dialog'
 
 // SC-01 로그인 그리기 부품 — docs/spec/08-login-logout-screens.md, 시안 docs/design/app/sc01.html.
 // 모음·설정 화면: 갈림길 그림 + 손글씨 제목, "자기분석"에만 겹밑줄(D-068, 키트 4-1).
@@ -25,6 +28,11 @@ export function LoginView({
 }) {
   const notice = loginNotice(code)
   const label = startLabel(code)
+  // 시작 버튼은 로딩 때 링크에서 버튼으로 바뀐다 → 지금 그려진 쪽을 가리킨다
+  const startRef = useRef<HTMLElement>(null)
+  const setStart = (el: HTMLElement | null) => {
+    startRef.current = el
+  }
 
   return (
     <Solo>
@@ -49,7 +57,13 @@ export function LoginView({
         {busy ? (
           // 누른 뒤에는 링크 대신 잠긴 버튼 — 두 번 눌러 로그인 시도가 겹치지 않게(AC-2.5)
           <>
-            <Button size="lg" className="w-full" aria-disabled="true" aria-busy="true">
+            <Button
+              ref={setStart}
+              size="lg"
+              className="w-full"
+              aria-disabled="true"
+              aria-busy="true"
+            >
               <span
                 aria-hidden="true"
                 className="size-4.5 animate-spin rounded-full border-2 border-disabled-fg/40 border-t-disabled-fg"
@@ -62,7 +76,7 @@ export function LoginView({
           </>
         ) : (
           <Button asChild size="lg" className="w-full gap-2.5">
-            <a href={GOOGLE_LOGIN_PATH} onClick={onStart}>
+            <a ref={setStart} href={GOOGLE_LOGIN_PATH} onClick={onStart}>
               <GoogleMark />
               {label}
             </a>
@@ -70,18 +84,21 @@ export function LoginView({
         )}
       </div>
 
-      {notice && (
-        <Alert variant={notice.tone} className="mt-5">
-          {notice.tone === 'warn' ? (
-            <Info aria-hidden="true" />
-          ) : (
-            <CircleAlert aria-hidden="true" />
-          )}
-          <div>
-            {notice.title && <b className="block font-bold">{notice.title}</b>}
-            {notice.body}
-          </div>
+      {notice?.tone === 'error' && (
+        <Alert variant="error" className="mt-5">
+          <CircleAlert aria-hidden="true" />
+          <div>{notice.body}</div>
         </Alert>
+      )}
+      {/* 노란 안내(테스트 참여자 아님)는 띠가 아니라 창이다(스펙 30) */}
+      {notice?.tone === 'warn' && (
+        <NotInvitedDialog
+          title={notice.title}
+          body={notice.body}
+          startLabel={label}
+          onStart={onStart}
+          returnFocusTo={startRef}
+        />
       )}
 
       {/* D-015 공용 PC 안내 — 늘 보인다(AC-1.2). 경고가 아니라 안내라 role 없음 */}
