@@ -14,6 +14,7 @@ export type QuestionRow = {
   card_state: CardState
   filled: number
   total: number
+  drafts_left: number
   resting: boolean
   expires_at?: string
 }
