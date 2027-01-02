@@ -25,6 +25,7 @@ export interface StudentLine {
   no: number // 대화 안 순서. 조각 번호 12.1의 앞자리
   fragments: readonly { no: number; text: string }[] // 버튼만 눌렀으면 빈 목록
   excluded: boolean
+  skipped?: boolean // 뺀 이유가 [넘길게요]다
 }
 export interface AiLine {
   role: 'ai'
@@ -114,7 +115,9 @@ function heavyAndSkipped(lines: readonly TalkLine[], careWords?: readonly CareWo
   return lines.flatMap((heavy, at) => {
     const skippedAt = lines.findIndex((l, i) => i > at && l.role === 'ai' && l.excluded)
     if (skippedAt < 0) return []
-    if (heavy.role !== 'student' || !careOf([wholeText(heavy.fragments)], careWords)) return []
+    // 답을 기다리다 넘긴 말은 DB 표시가 이미 그 이야기까지 닿았다. 여기서 더 찾으면 다음 넘기기까지 다 빠진다
+    if (heavy.role !== 'student' || heavy.skipped) return []
+    if (!careOf([wholeText(heavy.fragments)], careWords)) return []
     let start = at
     let slot: SlotKey | null = null
     for (let i = at - 1; i >= 0; i--) {

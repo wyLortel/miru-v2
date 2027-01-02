@@ -497,7 +497,14 @@ const countersOf = (talk: TalkRow) => ({
 const lineOf = (m: MessageRow, text: string): TalkLine => {
   const excluded = m.excluded_reason !== null
   return m.role === 'student'
-    ? { role: 'student', id: m.id, no: m.position, fragments: splitFragments(text), excluded }
+    ? {
+        role: 'student',
+        id: m.id,
+        no: m.position,
+        fragments: splitFragments(text),
+        excluded,
+        skipped: m.excluded_reason === 'skipped',
+      }
     : {
         role: 'ai',
         no: m.position,

@@ -110,8 +110,8 @@ export function findFault(ack: string, question: string, heard: Heard): Fault | 
   const known = [...heard.studentTexts, heard.questionTitle]
   const unsaid = (words: readonly string[], form: (text: string) => string) =>
     words.some((w) => form(ownWords).includes(w) && !known.some((text) => form(text).includes(w)))
-  const kana = ownWords.match(KANA) ?? []
-  if (kana.some((run) => !known.some((text) => text.includes(run)))) return 'JA'
+  const kana = ownWords.normalize('NFC').match(KANA) ?? []
+  if (kana.some((run) => !known.some((text) => text.normalize('NFC').includes(run)))) return 'JA'
   if (heard.care && unsaid(HELP_WORDS, squash)) return 'N17'
   if (unsaid(TOPICS, plain)) return 'N6'
   if (unsaid(NUMBERS, squash)) return 'N25'

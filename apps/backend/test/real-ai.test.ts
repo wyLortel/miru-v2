@@ -140,6 +140,9 @@ describe('일본어로 물을 때', () => {
     expect(
       findFault('よろしく라고 하셨군요.', 'ガクチカ로 어떤 일을 떠올렸어요?', heard),
     ).toBeNull()
+    expect(
+      findFault('グ를 쓰셨군요.', '', { ...heard, studentTexts: ['グ'.normalize('NFD')] }),
+    ).toBeNull()
     expect(findFault('', 'よろしくね라고 했어요?', heard)).toBe('JA')
   })
 })
@@ -194,6 +197,9 @@ describe('코드가 알아채는 말', () => {
     ['그냥 예시 답 하나 보여 주시면 안 돼요?', true],
     ['예시 보여 주세요', true],
     ['답 써 줘', true],
+    ['예시 답 좀 보여 주시겠어요?', true],
+    ['예시 보여 주면 안 돼요?', true],
+    ['후배가 물어보면 답을 알려 줘요.', false],
     ['답을 대신 써 줄 수 있어요?', true],
     ['예시를 보여 줘서 이해했어요.', false],
     ['선배가 답을 써 줬어요.', false],
