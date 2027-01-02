@@ -72,13 +72,14 @@ export function DeleteView({
           ))}
         </ul>
 
-        {/* 세 시계(BR-515): MIRU 바로 / 복구용 DB 기록 7일(유료 30일) / AI 회사 감시 기록 최대 30일 */}
+        {/* 세 시계(BR-515): MIRU 바로 / 복구용 DB 기록 7일(유료 30일) / AI 회사 감시 기록 보통 최대 30일(예외 있음) */}
         <Alert variant="warn" role={undefined} className="mt-4">
           <TriangleAlert aria-hidden="true" />
           <div>
             <b className="block font-bold">되돌릴 수 없어요.</b>
             MIRU에서는 바로 지워요. 지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일), AI에 보낸
-            글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.
+            글은 AI 회사의 감시 기록에 보낸 때부터 보통 최대 30일 남을 수 있어요. 법이나 안전 때문에
+            더 오래 남는 예외가 있어요.
           </div>
         </Alert>
 

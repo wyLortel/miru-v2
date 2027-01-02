@@ -61,7 +61,7 @@ export const Default = meta.story({
     }
     await expect(c.getByText('되돌릴 수 없어요.')).toBeVisible()
     await expect(c.getByText(/MIRU에서는 바로 지워요\./)).toHaveTextContent(
-      'MIRU에서는 바로 지워요. 지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일), AI에 보낸 글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.',
+      'MIRU에서는 바로 지워요. 지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일), AI에 보낸 글은 AI 회사의 감시 기록에 보낸 때부터 보통 최대 30일 남을 수 있어요. 법이나 안전 때문에 더 오래 남는 예외가 있어요.',
     )
     // 약속 화면: 손글씨 제목 없음(키트 4-1)
     await expect(canvasElement.querySelector('.hw-title')).toBeNull()
