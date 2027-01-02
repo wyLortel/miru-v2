@@ -545,6 +545,11 @@ export const HideInput = meta.story({
     await userEvent.click(box)
     await expect(c.queryByText('가렸어요. 누르면 보여요')).toBeNull()
     await expect(box).toHaveValue('쓰는 중')
+    // 키보드로 돌아와도 보인다
+    box.blur()
+    await c.findByText('가렸어요. 누르면 보여요')
+    box.focus()
+    await waitFor(() => expect(getComputedStyle(box).filter).toBe('none'))
   },
 })
 
@@ -1148,6 +1153,30 @@ export const WiredHideFailed = meta.story({
     await expect(c.getByText('가렸어요. 누르면 보여요')).toBeVisible()
     await userEvent.click(box)
     await expect(c.queryByText('가렸어요. 누르면 보여요')).toBeNull()
+  },
+})
+
+export const WiredHideJoined = meta.story({
+  name: '[AC-45.10] 기다리며 쓰던 글에 실패한 글이 합쳐지면 가리고, 이어 쓰면 보인다',
+  render: wired,
+  beforeEach: () => serve(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement)
+    let fall = () => {}
+    onTurn = () => new Promise((done) => (fall = () => done(new Response(null, { status: 500 }))))
+    const box = await ready(canvasElement)
+    await hide(canvasElement, /^내 말/)
+    await userEvent.type(box, '앞 글{Enter}')
+    await waitFor(() => expect(sends()).toHaveLength(1))
+    await userEvent.type(box, '뒤 글')
+    await expect(getComputedStyle(box).filter).toBe('none')
+    fall()
+    await c.findByText('답을 받지 못했어요.')
+    await expect(box).toHaveValue('앞 글\n뒤 글')
+    await expect(getComputedStyle(box).filter).toMatch(/blur/)
+    await userEvent.keyboard('!')
+    await expect(getComputedStyle(box).filter).toBe('none')
+    await expect(box.value).toHaveLength('앞 글\n뒤 글!'.length)
   },
 })
 
