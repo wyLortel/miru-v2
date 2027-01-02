@@ -1,4 +1,4 @@
-// 저장 묶음(스펙 41, DC-10). 대화를 지우는 네 곳(I2, D-044) 중 하나다.
+// 저장 묶음(스펙 41, DC-10). 대화를 지워도 되는 때(I2) 가운데 '저장'이다.
 // D1은 0줄 UPDATE를 오류로 보지 않아 뒤 문장이 그대로 실행된다 → 조건은 첫 문장만 보고 저장 표시를 찍는다.
 // 뒤 문장은 모두 그 표시를 요구하므로, 첫 문장이 0줄이면 삭제까지 모두 0줄이다(DC-37).
 import type { SlotKey } from '../catalog/types'
@@ -13,6 +13,7 @@ export type WrapupSave = {
   code: string
   seenTalkVersion: number
   seenAnswerVersion: number | null // 화면이 볼 때 답변이 없었으면 null
+  shownDraftIds: readonly string[] // 화면이 보여 준 초안 전부
   // 초안을 새 답변 문장의 자리로 다시 잠근 것(BR-513). 칸·판은 SQL이 초안에서 가져온다(I8)
   sentences: readonly { id: string; draftId: string; body: Body }[]
   rewrites: readonly { id: string; slotKey: SlotKey; body: Body }[] // 학생이 고쳐 쓴 관찰(D-046)
@@ -35,19 +36,25 @@ export async function finishWrapup(db: D1Database, w: WrapupSave): Promise<numbe
 
   const results = await db.batch<{ version: number }>([
     step(
-      // 고른 번호는 JSON 하나로 묶는다 — 매개변수 100개 한도(D1)에 문장 수가 걸리지 않게
+      // NOT EXISTS: 아래에서 초안을 모두 지우므로, 학생이 못 본 초안이 하나라도 있으면 멈춘다.
+      // 대화 판만으로는 모자라다 — 판을 올리지 않는 쓰기와, 새로 연 대화에서 우연히 같은 판이 있다(스펙 41).
+      // 번호 목록은 JSON 하나로 묶는다 — 매개변수 100개 한도(D1)에 문장 수가 걸리지 않게
       `UPDATE talks SET batch_token = ?3
        WHERE id = ?1 AND user_id = ?2 AND question_code = ?4 AND version = ?5
          AND coalesce(last_student_message_at, created_at) >= ?6
          AND (SELECT count(*) FROM slot_drafts
               WHERE user_id = ?2 AND question_code = ?4 AND scene_id IS NULL
                 AND id IN (SELECT value FROM json_each(?7))) = ?8
+         AND NOT EXISTS (SELECT 1 FROM slot_drafts
+                         WHERE user_id = ?2 AND question_code = ?4 AND scene_id IS NULL
+                           AND id NOT IN (SELECT value FROM json_each(?10)))
          AND (SELECT version FROM answers WHERE user_id = ?2 AND question_code = ?4) IS ?9`,
       w.seenTalkVersion,
       w.cutoff,
       JSON.stringify(w.sentences.map((s) => s.draftId)),
       w.sentences.length,
       w.seenAnswerVersion,
+      JSON.stringify(w.shownDraftIds),
     ),
     step(
       `INSERT INTO answers (id, user_id, question_code, version, created_at)

@@ -2,17 +2,18 @@
 // 학생 글은 합성만(D-048-4).
 import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { catalog } from '../src/catalog/catalog'
+import { buildCatalog, catalog } from '../src/catalog/catalog'
+import { questionsV1 } from '../src/catalog/questions.v1'
 import { cutoffFor, expiresAt } from '../src/cleanup/expiry'
 import { sealKeyFor } from '../src/crypto/canary'
 import { loadKeyring } from '../src/crypto/keyring'
 import { openText, sealText } from '../src/crypto/textCrypto'
 import app from '../src/index'
 import { finishWrapup } from '../src/wrapup/finishBatch'
-import { saveWrapup } from '../src/wrapup/wrapup.service'
+import { getWrapup, saveWrapup } from '../src/wrapup/wrapup.service'
 import { putCanary, scene, sceneDraft } from './graph-rows'
 import { createStudent, loginAs, writeHeaders, type Device } from './helpers'
-import { DB, answer, count, draft, message, run, sentence, talk, uuid } from './rows'
+import { DB, aiReply, answer, count, draft, message, run, sentence, talk, uuid } from './rows'
 
 const DAY = 86_400_000
 const QUESTIONS = catalog.listQuestions()
@@ -21,6 +22,21 @@ const Q2 = QUESTIONS.find((q) => q.type === 'single_experience' && q.code !== Q.
 const FUTURE = QUESTIONS.find((q) => q.type === 'future_hope')!
 const [S1, S2, S3, S4] = Q.slots.map((s) => s.key)
 const PATH = '/api/v2/question/wrapup'
+// 합성 v2: 칸 이름을 바꾸고 순서를 뒤집고 마지막 칸(S4)을 없앤 판
+const TWO = buildCatalog([
+  questionsV1,
+  {
+    ...questionsV1,
+    version: 2,
+    baseSlots: {
+      ...questionsV1.baseSlots,
+      single_experience: questionsV1.baseSlots.single_experience
+        .slice(0, 3)
+        .map((slot) => ({ ...slot, label: `새 ${slot.label}` }))
+        .reverse(),
+    },
+  },
+])
 const TABLES = [
   'talks',
   'talk_messages',
@@ -47,6 +63,7 @@ type SaveBody = {
   talk_version: number
   answer_version: number | null
   selected_draft_ids: string[]
+  shown_draft_ids: string[]
   observation_rewrites?: { text: string; slot_key: string }[]
 }
 
@@ -174,6 +191,7 @@ async function ready() {
     talk_version: 3,
     answer_version: null,
     selected_draft_ids: [a, c],
+    shown_draft_ids: [a, b, c],
     ...over,
   })
   return { d, u: d.userId, talkId, said, a, b, c, body }
@@ -195,7 +213,15 @@ function between(work: () => Promise<unknown>): Env {
   })
   return { ...env, DB: db }
 }
-const save = (e: Env, userId: string, body: SaveBody) =>
+const save = (
+  e: Env,
+  userId: string,
+  body: SaveBody,
+  {
+    rewrites = [],
+    cat = catalog,
+  }: { rewrites?: { text: string; slotKey: string }[]; cat?: typeof catalog } = {},
+) =>
   saveWrapup(
     e,
     userId,
@@ -204,9 +230,11 @@ const save = (e: Env, userId: string, body: SaveBody) =>
       talkVersion: body.talk_version,
       answerVersion: body.answer_version,
       draftIds: body.selected_draft_ids,
-      rewrites: [],
+      shownDraftIds: body.shown_draft_ids,
+      rewrites,
     },
     Date.now(),
+    cat,
   )
 
 beforeEach(putCanary)
@@ -260,6 +288,35 @@ describe('GET /api/v2/question/wrapup', () => {
     expect((await wrapupOf(d)).answer_version).toBeNull()
   })
 
+  it('[AC-41.6] 정리 확인을 열어도 DB는 그대로다', async () => {
+    const { d, u } = await ready()
+    const before = await dump(u)
+    expect((await get(d)).status).toBe(200)
+    expect(await dump(u)).toBe(before)
+  })
+
+  it('[AC-41.2] 문항 판이 올라가도 칸은 대화가 시작한 판의 순서와 이름이다', async () => {
+    const { u, body } = await ready()
+    const view = await getWrapup(env, u, Q.code, Date.now(), TWO)
+    expect(view!.slots.map((s) => [s.key, s.label])).toEqual(Q.slots.map((s) => [s.key, s.label]))
+    // 새 판에서 없어진 칸에도 고쳐 쓴 글을 넣을 수 있다
+    const rewrites = [{ text: '마지막 칸의 줄', slotKey: S4 }]
+    expect(await save(env, u, body(), { rewrites, cat: TWO })).toMatchObject({ savedSentences: 3 })
+  })
+
+  it('[AC-41.3] 사라진 칸은 그 글의 판의 칸 이름으로 맨 뒤에 보인다', async () => {
+    const d = await newStudent()
+    await restingTalk(d.userId, { question_version: 2 })
+    const kept = await realDraft(d.userId, '옛 판의 마지막 칸 글', { slot_key: S4 })
+    const view = await getWrapup(env, d.userId, Q.code, Date.now(), TWO)
+    expect(view!.slots.map((s) => s.key)).toEqual([S3, S2, S1, S4])
+    expect(view!.slots[3]).toMatchObject({
+      label: Q.slots[3].label,
+      guide: '',
+      drafts: [{ id: kept, text: '옛 판의 마지막 칸 글' }],
+    })
+  })
+
   it('[AC-41.2] 미래형 문항에는 과거를 말하는 안내가 붙지 않는다', async () => {
     const d = await newStudent()
     await restingTalk(d.userId, { question_code: FUTURE.code })
@@ -268,7 +325,7 @@ describe('GET /api/v2/question/wrapup', () => {
     expect(slots.map((s) => s.guide)).toEqual(['', '', '', ''])
   })
 
-  it('[AC-41.3] 지금 판에 없는 칸의 글도 맨 뒤에 보인다', async () => {
+  it('[AC-41.3] 어느 판에도 없는 칸의 글도 빠뜨리지 않는다', async () => {
     const d = await newStudent()
     await restingTalk(d.userId)
     const lost = await realDraft(d.userId, '사라진 칸의 글', { slot_key: 'old_slot' })
@@ -278,6 +335,7 @@ describe('GET /api/v2/question/wrapup', () => {
     expect(slots).toHaveLength(5)
     expect(slots[4]).toMatchObject({
       key: 'old_slot',
+      label: '예전 칸',
       guide: '',
       existing: [{ id: old, text: '사라진 칸의 문장' }],
       drafts: [{ id: lost, text: '사라진 칸의 글', new: true }],
@@ -331,7 +389,12 @@ describe('GET /api/v2/question/wrapup', () => {
     const id = await realDraft(d.userId, '남아야 하는 말')
     const before = await dump(d.userId)
     expect((await get(d)).status).toBe(404)
-    const res = await post(d, { talk_version: 3, answer_version: null, selected_draft_ids: [id] })
+    const res = await post(d, {
+      talk_version: 3,
+      answer_version: null,
+      selected_draft_ids: [id],
+      shown_draft_ids: [id],
+    })
     expect(res.status).toBe(404)
     expect(await dump(d.userId)).toBe(before)
   })
@@ -339,9 +402,8 @@ describe('GET /api/v2/question/wrapup', () => {
   it('[AC-41.18] 로그인이 없으면 401이고, 저장은 위조 방지 값이 없으면 403이다', async () => {
     const { d, u, body } = await ready()
     const before = await dump(u)
-    expect((await app.request(PATH, { headers: { 'x-question-code': Q.code } }, env)).status).toBe(
-      401,
-    )
+    const anonymous = await app.request(PATH, { headers: { 'x-question-code': Q.code } }, env)
+    expect(await errorOf(anonymous)).toMatchObject({ status: 401, code: 'UNAUTHORIZED' })
     const bare = (headers: Record<string, string>) =>
       app.request(
         `${PATH}/save`,
@@ -359,7 +421,7 @@ describe('GET /api/v2/question/wrapup', () => {
     expect(await dump(u)).toBe(before)
   })
 
-  it('[I1] 못 푸는 초안이 있으면 일부만 보이지 않고 503이다', async () => {
+  it('[AC-41.20] 못 푸는 글이 있으면 일부만 보이지 않고 503이다', async () => {
     const { d, b } = await ready()
     await run(`UPDATE slot_drafts SET body_enc = ? WHERE id = ?`, 'v1:' + 'A'.repeat(60), b)
     expect(await errorOf(await get(d))).toMatchObject({ status: 503, code: 'TEXT_UNAVAILABLE' })
@@ -437,10 +499,12 @@ describe('POST /api/v2/question/wrapup/save — 저장', () => {
   })
 
   it('[AC-41.4] 넘긴 초안과 남긴 removed 초안도 고르면 저장된다', async () => {
-    const { d, u, body } = await ready()
+    const { d, u, a, b, c, body } = await ready()
     const skipped = await realDraft(u, '넘긴 말', { slot_key: S3, excluded_reason: 'skipped' })
     const kept = await realDraft(u, '남긴 말', { slot_key: S4, excluded_reason: 'removed' })
-    expect((await post(d, body({ selected_draft_ids: [skipped, kept] }))).status).toBe(200)
+    const shown_draft_ids = [a, b, c, skipped, kept]
+    const res = await post(d, body({ selected_draft_ids: [skipped, kept], shown_draft_ids }))
+    expect(res.status).toBe(200)
     expect((await savedOf(u)).map((s) => s.text).sort()).toEqual(['남긴 말', '넘긴 말'])
   })
 
@@ -456,7 +520,12 @@ describe('POST /api/v2/question/wrapup/save — 저장', () => {
     await restingTalk(d.userId)
     const ids: string[] = []
     for (let i = 0; i < 120; i++) ids.push(await realDraft(d.userId, `합성 ${i}`, { position: i }))
-    const res = await post(d, { talk_version: 3, answer_version: null, selected_draft_ids: ids })
+    const res = await post(d, {
+      talk_version: 3,
+      answer_version: null,
+      selected_draft_ids: ids,
+      shown_draft_ids: ids,
+    })
     expect(await res.json()).toEqual({ answer_version: 1, saved_sentences: 120 })
     expect((await savedOf(d.userId)).map((s) => s.text)).toEqual(ids.map((_, i) => `합성 ${i}`))
   })
@@ -507,12 +576,18 @@ describe('POST /api/v2/question/wrapup/save — 저장', () => {
     const OBSERVATION = '혹시 끝까지 확인하는 편인 건 아닐까요?'
     const before = await dump(u)
     // 관찰 글을 받는 칸이 없다: 끼워 보내면 통째로 거절한다
-    for (const extra of [
-      { observations: [{ no: 1, text: OBSERVATION }] },
-      { observation_candidate_id: uuid() },
-      { observation_rewrites: [{ text: '내 말', slot_key: S1, observation: OBSERVATION }] },
-    ])
-      expect((await post(d, { ...body(), ...extra })).status).toBe(422)
+    for (const [field, extra] of [
+      ['observations', { observations: [{ no: 1, text: OBSERVATION }] }],
+      ['observation_candidate_id', { observation_candidate_id: uuid() }],
+      [
+        'observation_rewrites.0.observation',
+        { observation_rewrites: [{ text: '내 말', slot_key: S1, observation: OBSERVATION }] },
+      ],
+    ] as const)
+      expect(await errorOf(await post(d, { ...body(), ...extra }))).toMatchObject({
+        status: 422,
+        fields: [{ field, rule: 'unrecognized_keys' }],
+      })
     expect(await dump(u)).toBe(before)
 
     const mineOnly = '확인하고 나서야 마음이 놓였어요.'
@@ -547,13 +622,11 @@ describe('POST /api/v2/question/wrapup/save — 막기', () => {
     const { d, u, body } = await ready()
     const before = await dump(u)
     const one = { text: '한 줄', slot_key: S1 }
-    for (const observation_rewrites of [
-      [{ ...one, text: '' }],
-      [{ ...one, text: ' \n ' }],
-      [{ ...one, text: '가'.repeat(1001) }],
-      [one, one, one, one],
-    ])
-      expect((await post(d, body({ observation_rewrites }))).status).toBe(422)
+    const wrong = async (b: unknown, field: string) =>
+      expect(await errorOf(await post(d, b))).toMatchObject({ status: 422, fields: [{ field }] })
+    for (const text of ['', ' \n ', '가'.repeat(1001)])
+      await wrong(body({ observation_rewrites: [{ ...one, text }] }), 'observation_rewrites.0.text')
+    await wrong(body({ observation_rewrites: [one, one, one, one] }), 'observation_rewrites')
     expect(
       await errorOf(
         await post(d, body({ observation_rewrites: [one, { ...one, slot_key: 'no_slot' }] })),
@@ -562,13 +635,12 @@ describe('POST /api/v2/question/wrapup/save — 막기', () => {
       status: 422,
       fields: [{ field: 'observation_rewrites.1.slot_key', rule: 'unknown_slot' }],
     })
-    for (const bad of [
-      { ...body(), user_id: u },
-      { ...body(), talk_version: -1 },
-      { ...body(), answer_version: undefined },
-      { ...body(), selected_draft_ids: ['not-a-uuid'] },
-    ])
-      expect((await post(d, bad)).status).toBe(422)
+    await wrong({ ...body(), user_id: u }, 'user_id')
+    await wrong({ ...body(), talk_version: -1 }, 'talk_version')
+    await wrong({ ...body(), answer_version: undefined }, 'answer_version')
+    await wrong({ ...body(), selected_draft_ids: ['not-a-uuid'] }, 'selected_draft_ids.0')
+    // 화면이 보여 준 목록을 빠뜨리면 조용히 지우지 않고 거절한다
+    await wrong({ ...body(), shown_draft_ids: undefined }, 'shown_draft_ids')
     expect(await dump(u)).toBe(before)
   })
 
@@ -605,6 +677,56 @@ describe('POST /api/v2/question/wrapup/save — 막기', () => {
     expect(await code(body())).toEqual([409, 'ANSWER_STALE'])
     expect(await code(body({ answer_version: 1 }))).toEqual([409, 'ANSWER_STALE'])
     expect(await dump(u)).toBe(withAnswer)
+  })
+
+  it('[I2] 화면이 보여 주지 않은 초안이 하나라도 있으면 409이고 그 초안이 남는다', async () => {
+    const { d, u, a, b, c, body } = await ready()
+    // 대화 판을 올리지 않고 담긴 글 — 판 번호로는 알 수 없다
+    const unseen = await realDraft(u, '못 본 글', { slot_key: S3 })
+    const before = await dump(u)
+    expect(await errorOf(await post(d, body()))).toMatchObject({ status: 409, code: 'TALK_STALE' })
+    expect(await dump(u)).toBe(before)
+    // 보고 나서는 고르지 않아도 저장된다
+    expect((await post(d, body({ shown_draft_ids: [a, b, c, unseen] }))).status).toBe(200)
+  })
+
+  it('[I2] 저장하는 사이 못 본 초안이 담겨도 409이고 그 초안이 남는다', async () => {
+    const { u, body } = await ready()
+    const late = between(() => realDraft(u, '방금 담긴 글', { slot_key: S3 }))
+    expect(await save(late, u, body())).toEqual({ error: 'talk_stale' })
+    expect(await mine('slot_drafts', u)).toBe(4)
+    expect(await mine('talks', u)).toBe(1)
+  })
+
+  it('[I2] 교수님 답을 기다리는 10초 동안은 저장이 409이고 방금 한 말이 남는다', async () => {
+    const { d, u, talkId, said, body } = await ready()
+    const waitSince = async (at: number) => {
+      await run(`UPDATE talk_messages SET created_at = ? WHERE id = ?`, at, said)
+      await run(`UPDATE talks SET pending_reply_to = ? WHERE id = ?`, said, talkId)
+    }
+    await waitSince(Date.now() - 5_000)
+    const before = await dump(u)
+    expect(await errorOf(await post(d, body()))).toMatchObject({
+      status: 409,
+      code: 'PENDING_REPLY',
+    })
+    expect(await dump(u)).toBe(before)
+    // 죽은 기다림이 저장을 잠그지 않는다
+    await waitSince(Date.now() - 10_000)
+    expect((await post(d, body())).status).toBe(200)
+  })
+
+  it('[I2] 다시 보낸 말은 다시 보낸 때부터 10초를 센다', async () => {
+    const { d, u, talkId, said, body } = await ready()
+    await run(`UPDATE talk_messages SET created_at = ? WHERE id = ?`, Date.now() - 60_000, said)
+    await run(`UPDATE talks SET pending_reply_to = ? WHERE id = ?`, said, talkId)
+    const notice = await aiReply(talkId, u, said)
+    const noticeAt = (at: number) =>
+      run(`UPDATE talk_messages SET turn_kind = 'delay', created_at = ? WHERE id = ?`, at, notice)
+    await noticeAt(Date.now() - 5_000)
+    expect(await errorOf(await post(d, body()))).toMatchObject({ code: 'PENDING_REPLY' })
+    await noticeAt(Date.now() - 10_000)
+    expect((await post(d, body())).status).toBe(200)
   })
 
   it('[AC-41.16] 초안을 못 풀거나 잠글 수 없으면 503이고 아무 줄도 바뀌지 않는다', async () => {
@@ -652,9 +774,9 @@ describe('저장 묶음 (DC-10·DC-37)', () => {
     ['답변이 없을 때', null],
     ['답변이 있을 때', 0],
   ])('[AC-41.12] 첫 UPDATE가 0줄이면 같은 batch의 삭제도 0줄이다 — %s', async (_, seen) => {
-    const { u, talkId, a, c } = await ready()
+    const { u, talkId, a, b, c } = await ready()
     if (seen !== null) for (const q of [Q, Q2]) await answer(u, q.code)
-    await realDraft(u, '다른 문항의 말', { question_code: Q2.code })
+    const elsewhere = await realDraft(u, '다른 문항의 말', { question_code: Q2.code })
     const other = await ready()
     // 앞선 묶음이 남긴 표시가 있어도 이번 표시가 아니면 지나가지 못한다
     await run(`UPDATE talks SET batch_token = ? WHERE id = ?`, uuid(), talkId)
@@ -678,6 +800,7 @@ describe('저장 묶음 (DC-10·DC-37)', () => {
       code: Q.code,
       seenTalkVersion: 3,
       seenAnswerVersion: seen,
+      shownDraftIds: [a, b, c],
       sentences,
       rewrites: [{ id: uuid(), slotKey: S1, body: sentences[0].body }],
       now,
@@ -689,11 +812,12 @@ describe('저장 묶음 (DC-10·DC-37)', () => {
       { talkId: other.talkId },
       { userId: other.u },
       { code: Q2.code },
-      { code: Q2.code, sentences: [] }, // 초안 번호가 없어도 다른 문항의 글을 지우지 못한다
+      { code: Q2.code, sentences: [], shownDraftIds: [elsewhere] }, // 초안 번호가 없어도 다른 문항의 글을 지우지 못한다
       { seenTalkVersion: 2 },
       { seenAnswerVersion: seen === null ? 0 : null },
       { seenAnswerVersion: 1 },
       { cutoff: now + DAY },
+      { shownDraftIds: [a, c] },
       { sentences: [...sentences, { ...sentences[0], id: uuid(), draftId: other.a }] },
     ]) {
       expect(await finishWrapup(DB, { ...good, ...wrong })).toBeNull()

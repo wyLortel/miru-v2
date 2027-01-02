@@ -5,6 +5,7 @@ import { cutoffFor } from '../cleanup/expiry'
 import { sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
 import { openText, sealText } from '../crypto/textCrypto'
+import { GIVE_UP_MS } from '../talk/notice'
 import { finishWrapup } from './finishBatch'
 import { loadWrapup, type TextRow, type WrapupRows } from './wrapup.repo'
 
@@ -115,9 +116,10 @@ export type SaveRequest = {
   talkVersion: number
   answerVersion: number | null
   draftIds: readonly string[]
+  shownDraftIds: readonly string[] // 정리 화면이 보여 준 초안 전부
   rewrites: readonly { text: string; slotKey: string }[]
 }
-export type SaveProblem = 'not_found' | 'talk_stale' | 'answer_stale'
+export type SaveProblem = 'not_found' | 'talk_stale' | 'pending_reply' | 'answer_stale'
 export type SaveResult =
   | { answerVersion: number; savedSentences: number }
   | { error: SaveProblem }
@@ -125,11 +127,17 @@ export type SaveResult =
 
 // 왜 저장할 수 없나. 막는 것은 저장 묶음의 첫 문장이고, 여기는 이유를 알린다.
 // 대화 판을 번호보다 먼저 본다: 다른 창이 초안을 빼면 번호도 사라진다(스펙 41 정한 것 2)
-function problemOf(rows: WrapupRows, r: SaveRequest): SaveProblem | null {
+function problemOf(rows: WrapupRows, r: SaveRequest, now: number): SaveProblem | null {
   if (!rows.talk) return 'not_found'
   if (rows.talk.version !== r.talkVersion) return 'talk_stale'
+  // 방금 한 말이 칸에 담기기 전이다. 10초가 지난 기다림은 죽은 것이라 저장을 잠그지 않는다(DC-30).
+  // 기다림이 생기거나 풀리면 대화 판이 오르므로, 이 뒤에 바뀐 것은 첫 문장의 판 조건이 막는다
+  const since = rows.talk.waiting_since
+  if (since !== null && now - since < GIVE_UP_MS) return 'pending_reply'
   const mine = new Set(rows.drafts.map((d) => d.id))
   if (!r.draftIds.every((id) => mine.has(id))) return 'not_found'
+  const shown = new Set(r.shownDraftIds)
+  if (rows.drafts.some((d) => !shown.has(d.id))) return 'talk_stale'
   return rows.answerVersion === r.answerVersion ? null : 'answer_stale'
 }
 
@@ -145,7 +153,7 @@ export async function saveWrapup(
   const key = await sealKeyFor(env, env.DB) // 잠글 수 없으면 아무것도 시작하지 않는다(BR-517)
   const cutoff = cutoffFor(now)
   const rows = await loadWrapup(env.DB, userId, code, cutoff)
-  const problem = problemOf(rows, request)
+  const problem = problemOf(rows, request, now)
   if (problem) return { error: problem }
   const talk = rows.talk!
   const slotKeys = cat.getQuestion(code, talk.question_version)?.slots.map((s) => s.key) ?? []
@@ -187,6 +195,7 @@ export async function saveWrapup(
     code,
     seenTalkVersion: request.talkVersion,
     seenAnswerVersion: request.answerVersion,
+    shownDraftIds: request.shownDraftIds,
     sentences,
     rewrites,
     now,
@@ -196,5 +205,5 @@ export async function saveWrapup(
     return { answerVersion, savedSentences: sentences.length + rewrites.length }
   // 읽은 뒤 다른 창이 먼저 바꿨다. 다시 읽어 이유만 고른다
   const after = await loadWrapup(env.DB, userId, code, cutoff)
-  return { error: problemOf(after, request) ?? 'talk_stale' }
+  return { error: problemOf(after, request, now) ?? 'talk_stale' }
 }

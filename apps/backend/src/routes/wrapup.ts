@@ -27,6 +27,7 @@ const saveBody = z
     talk_version: version,
     answer_version: version.nullable(),
     selected_draft_ids: z.array(z.uuid()),
+    shown_draft_ids: z.array(z.uuid()), // 못 본 초안을 지우지 않으려고 받는다(AC-41.19)
     observation_rewrites: z
       .array(z.object({ text: z.string().max(1_000).regex(/\S/), slot_key: z.string() }).strict())
       .max(3)
@@ -55,6 +56,7 @@ wrapup.post(
         talkVersion: input.talk_version,
         answerVersion: input.answer_version,
         draftIds,
+        shownDraftIds: input.shown_draft_ids,
         rewrites: rewrites.map((r) => ({ text: r.text, slotKey: r.slot_key })),
       },
       c.get('now'),
@@ -69,6 +71,8 @@ wrapup.post(
         return notFound(c)
       case 'talk_stale':
         return errorResponse(c, 'TALK_STALE')
+      case 'pending_reply':
+        return errorResponse(c, 'PENDING_REPLY')
       case 'answer_stale':
         return errorResponse(c, 'ANSWER_STALE')
       case 'unknown_slot':

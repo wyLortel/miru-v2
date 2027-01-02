@@ -3,7 +3,7 @@
 import { LIMITED, STOPPED } from '../guard/phrases'
 import type { MessageRow, TalkRow } from './talk.repo'
 
-const GIVE_UP_MS = 10_000 // 이보다 오래 답이 없으면 그 시도는 죽은 것으로 본다(DC-30)
+export const GIVE_UP_MS = 10_000 // 이보다 오래 답이 없으면 그 시도는 죽은 것으로 본다(DC-30)
 
 export const isNotice = (m: MessageRow | undefined) => m?.turn_kind === 'delay'
 
