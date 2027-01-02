@@ -14,7 +14,7 @@ export function NotInvitedDialog({
   body,
   startLabel,
   onStart,
-  returnFocusTo: _returnFocusTo,
+  returnFocusTo,
 }: {
   title: string
   body: string
@@ -32,6 +32,7 @@ export function NotInvitedDialog({
         <AlertDialog.Content
           onCloseAutoFocus={(e) => {
             e.preventDefault()
+            returnFocusTo.current?.focus()
           }}
           className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100vh-var(--sp-8))] w-[calc(100%-var(--sp-8))] max-w-110 -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl bg-background p-6 text-fg shadow-modal"
         >
