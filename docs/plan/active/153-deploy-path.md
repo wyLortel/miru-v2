@@ -38,4 +38,5 @@
 - 2027-01-02 처음 빨간불: 워크플로 시험은 `ENOENT deploy-prod.yml`, 설정 시험은 wrangler `No environment found … "production"`으로 실패했다. 운영 칸을 더한 뒤 `vercel.json`을 고치기 전에는 `host 조건이 … 아닌 rewrite가 있다`·`git.deploymentEnabled를 끈다`로 막혔다. 순수 함수 시험(줄 수 비교·환경 규칙·확인값·배포 뒤 확인)은 함수와 같이 써서 구현 전 빨간불을 보지 못했다 → 대신 구현을 일부러 깨서 봤다.
 - 2027-01-02 넣어 본 결함 6개를 모두 시험이 잡았다: 운영 `AI_MODE=mock`, 줄 수 비교 반대로, host 조건 빼기, 승인자 검사 빼기, main 최신 검사 빼기, 세션 끊기 WHERE 빼기.
 - 2027-01-02 `live-check`를 로컬 `wrangler dev --env staging`의 진짜 서버에 돌려 401·로그아웃 헤더·`Sec-Fetch-Site` 판별이 맞는 것을 봤다. Vercel을 지나는 것은 시험 환경에서만 볼 수 있다.
-- 2027-01-02 리뷰 [1] 시험 토큰이 같은 계정의 운영에 닿는다 → 운영 계정을 나누고, `workers.dev` 이름이 같으면 막는다(우영 확인 대기).
+- 2027-01-02 리뷰 [1] 시험 토큰이 같은 계정의 운영에 닿는다 → 운영 계정을 나누고, `workers.dev` 이름이 같으면 막는다.
+- 2027-01-02 우영 결정(PR #203 꾸러미 1~5, 모두 추천대로): 운영은 새 Cloudflare 계정(같은 계정이면 멈추는 검사 유지) / 실제 AI 전까지 운영 `AI_MODE=off` / Vercel 프로젝트 둘 / 우리 로그 한 줄은 Cloudflare에 남김 / 스펙 27 공개.

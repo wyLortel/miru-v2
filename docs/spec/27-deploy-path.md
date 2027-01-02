@@ -46,12 +46,14 @@
 
 ## 정한 것
 
-1. **운영 AI = `off`** (추천, 우영 확인 대기). 코드 변경 없이 호출 0번이 된다. 버린 대안: `settings.ai_calls_enabled=0`만 믿기 — 손으로 켜는 스위치라 mock인 채 켤 수 있다. 서버 코드에서 production+mock 거절 — 배포가 한 길뿐이라 검사 하나로 충분하다.
-2. **Vercel은 프로젝트 둘 + `vercel.json` 하나(host 조건)** (추천, 우영 확인 대기). 지금 프로젝트(`miru-client`)를 시험으로 그대로 쓰고 운영 프로젝트를 새로 만든다. 잘못 이어져도 Worker의 `ALLOWED_ORIGINS`·Google 되돌아올 주소가 달라 로그인이 안 된다. 버린 대안: 빌드 때 `vercel.json` 만들기 — 환경 변수 하나를 빠뜨리면 운영 글이 시험 D1로 간다.
+1. **운영 AI = `off`** (2027-01-02 우영). 코드 변경 없이 호출 0번이 된다. 버린 대안: `settings.ai_calls_enabled=0`만 믿기 — 손으로 켜는 스위치라 mock인 채 켤 수 있다. 서버 코드에서 production+mock 거절 — 배포가 한 길뿐이라 검사 하나로 충분하다.
+2. **Vercel은 프로젝트 둘 + `vercel.json` 하나(host 조건)** (2027-01-02 우영). 지금 프로젝트(`miru-client`)를 시험으로 그대로 쓰고 운영 프로젝트를 새로 만든다. 잘못 이어져도 Worker의 `ALLOWED_ORIGINS`·Google 되돌아올 주소가 달라 로그인이 안 된다. 버린 대안: 빌드 때 `vercel.json` 만들기 — 환경 변수 하나를 빠뜨리면 운영 글이 시험 D1로 간다.
 3. Vercel의 자동 배포는 끄고(`git.deploymentEnabled: false`) 워크플로 마지막에 Deploy Hook을 부른다(06 A10). Vercel 문서는 이 설정이 Hook까지 막는지 적지 않았다 → AC-27.13이 시험 환경에서 먼저 드러낸다.
 4. 비밀값(학생 글 열쇠·Google·테스터 목록)은 GitHub에 두지 않는다. 우영이 Cloudflare 대시보드에서 Worker에 직접 넣는다. GitHub에는 배포 힘(Cloudflare 토큰)만 있다.
-5. **운영은 시험과 다른 Cloudflare 계정** (추천, 우영 확인 대기). 시험 배포에는 승인이 없다. 같은 계정이면 시험 토큰으로 운영 Worker·D1을 바꿀 수 있어 운영 승인이 뜻을 잃는다(토큰을 Worker·D1 하나로 좁히는 길은 Cloudflare 문서에서 찾지 못했다). 버린 대안: 시험에도 승인자 두기 — dev에 합칠 때마다 승인해야 한다.
+5. **운영은 시험과 다른 Cloudflare 계정** (2027-01-02 우영). 시험 배포에는 승인이 없다. 같은 계정이면 시험 토큰으로 운영 Worker·D1을 바꿀 수 있어 운영 승인이 뜻을 잃는다(토큰을 Worker·D1 하나로 좁히는 길은 Cloudflare 문서에서 찾지 못했다). 버린 대안: 시험에도 승인자 두기 — dev에 합칠 때마다 승인해야 한다.
 6. 전체 되돌리기(Time Travel)는 쓰지 않는다(이슈 #153). 되돌리는 순서는 [docs/ops/deploy.md](../ops/deploy.md).
+7. (2027-01-02 우영) 우리가 쓰는 로그 한 줄(요청 번호·기능·결과·걸린 시간)은 Cloudflare에 남긴다. 자동 호출 기록은 끈다(AC-27.7).
+8. (2027-01-02 우영) 이 스펙에 옮긴 원본 절은 공개해도 된다.
 
 ## 정하지 않은 것
 

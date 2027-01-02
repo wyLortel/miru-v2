@@ -2,27 +2,41 @@
 
 근거: 스펙 [27](../spec/27-deploy-path.md), D-070-1, DC-22, 이슈 #153. 누가: **우영**. AI는 이 절차를 대신하지 않는다(훅이 막는다).
 
-## 1. 준비 — 시험부터, 그다음 운영
+## 1. 준비 — 계정 → 시험 → 운영
 
-시험 환경이 한 번 성공한 뒤에 운영을 같은 순서로 한다.
+번호 순서대로 한다. 시험 배포가 한 번 성공한 뒤에 운영(1-3)을 시작한다. 여기에는 비밀값의 **이름만** 적는다. 값·토큰·Hook 주소를 저장소·이슈·PR·채팅에 붙이지 않는다.
 
-| 순서 | 어디서                  | 시험(`staging`)                                                                                                                                                    | 운영(`production`)                                                            |
-| ---- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| ①    | Cloudflare D1           | `miru-staging` (있음)                                                                                                                                              | **새 Cloudflare 계정**에 `miru-prod`를 만들고 번호를 적어 둔다                                         |
-| ②    | Cloudflare Workers      | `miru-backend-staging`이 없으면 대시보드에서 빈 Worker로 만든다                                                                                                    | `miru-backend-production`을 빈 Worker로 만든다                                |
-| ③    | 그 Worker의 Secrets     | 아래 비밀값을 넣는다. 배포 도구는 없는 Worker에 비밀값을 나중에 넣을 수 없어 ②가 먼저다                                                                            | 시험과 **다른 값**으로 넣는다                                                 |
-| ④    | Vercel                  | 지금 프로젝트(`miru-client.vercel.app`)를 저장소에 잇는다. Root Directory `apps/client`, Production Branch `dev`                                                   | 새 프로젝트를 만든다. Root Directory `apps/client`, Production Branch `main`  |
-| ⑤    | Vercel → Git            | Deploy Hook을 만든다(브랜치 `dev`)                                                                                                                                 | Deploy Hook을 만든다(브랜치 `main`)                                           |
-| ⑥    | Google 콘솔             | 되돌아올 주소 `https://<화면 주소>/api/v2/auth/google/callback`                                                                                                    | 운영용 클라이언트를 따로 만든다                                               |
-| ⑦    | GitHub → Environments   | `staging`: Deployment branches → Selected → `dev` 하나                                                                                                             | `production`: `main` 하나 + Required reviewers에 우영 + 관리자 우회 허용 끄기. Prevent self-review는 **켜지 않는다**(혼자라 아무도 승인할 수 없다) |
-| ⑧    | 그 Environment의 Secret | `CLOUDFLARE_API_TOKEN` · `CLOUDFLARE_ACCOUNT_ID` · `VERCEL_DEPLOY_HOOK_URL`                                                                                        | 같은 이름, 운영 계정의 토큰·계정 번호와 운영 Hook                                                    |
-| ⑨    | 저장소 PR               | `vercel.json`의 `miru-backend-staging.workers.invalid`를 진짜 Worker 주소로                                                                                        | `wrangler.jsonc`의 `SET-ME`·`miru-production.invalid`와 `vercel.json`의 운영 줄 |
-| ⑩    | GitHub → Variables      | 저장소 변수 `DEPLOY_STG` = `on`                                                                                                                                    | 없음(main에 합치면 늘 돈다)                                                   |
+### 1-1. 새 Cloudflare 계정 (운영용, 2027-01-02 우영 결정)
 
-- **Worker 비밀값**: `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `SIGNUP_COOKIE_SECRET` · `TESTER_EMAIL_SHA256` · `TEXT_KEY_V1`. 시험은 `MIRU_DEMO_SECRET`도(설정이 요구한다). 글 열쇠는 사본 두 곳을 먼저 대조한다(D-073-4).
-- **Cloudflare 토큰**: 그 계정 하나에 Workers Scripts 편집 + D1 편집만. 이 권한을 Worker·D1 하나로 좁히는 길은 문서에서 찾지 못했다 → 시험과 운영이 같은 계정이면 승인 없는 시험 토큰으로 운영을 바꿀 수 있다. 그래서 운영은 새 계정에 만들고, 배포 검사가 같은 계정이면 멈춘다(스펙 27 정한 것 5). 검사는 토큰의 범위까지는 못 본다 → 토큰을 만들 때 Account Resources에서 **그 계정 하나만** 고른다(All accounts 금지).
-- ⑩을 켠 뒤에는 ⑨를 합칠 때 건너뛴 `deploy-stg` 실행을 Actions에서 "Re-run all jobs"로 다시 돌린다.
-- 토큰·Hook 주소·열쇠를 저장소·이슈·PR·채팅에 붙이지 않는다.
+1. 운영용 Cloudflare 계정을 **새로** 만들고 2단계 인증을 켠다. 지금 계정(`miru-staging`이 있는 곳)은 시험용으로 그대로 쓴다.
+2. 새 계정의 `workers.dev` 이름을 정한다. 배포 검사는 이 이름이 시험과 같으면 같은 계정으로 보고 운영을 멈춘다.
+
+왜 나누나: 시험 배포에는 승인이 없다. 같은 계정이면 시험 토큰으로 운영 Worker·D1을 바꿀 수 있다(스펙 27 정한 것 5).
+
+### 1-2. 시험 (`staging`)
+
+1. **Cloudflare(시험 계정)**: Worker `miru-backend-staging`이 없으면 대시보드에서 빈 Worker로 만든다. 배포 도구는 없는 Worker에 비밀값을 넣을 수 없어 이것이 먼저다. D1 `miru-staging`은 이미 있다.
+2. **그 Worker의 Secrets**: `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `SIGNUP_COOKIE_SECRET` · `TESTER_EMAIL_SHA256` · `TEXT_KEY_V1` · `MIRU_DEMO_SECRET`. 글 열쇠는 사본 두 곳을 먼저 대조한다(D-073-4). 테스터 목록 만드는 법은 [remove-tester](remove-tester.md) 1번.
+3. **Cloudflare API 토큰**: 권한은 Workers Scripts 편집 + D1 편집만. Account Resources는 **시험 계정 하나만** 고른다(All accounts 금지 — 배포 검사는 토큰의 범위까지 못 본다).
+4. **Google 콘솔**: 되돌아올 주소 `https://miru-client.vercel.app/api/v2/auth/google/callback`.
+5. **Vercel**: 지금 프로젝트(`miru-client`)를 저장소에 잇는다. Root Directory `apps/client`, Production Branch `dev`, 시스템 환경 변수 노출 켬. Deploy Hook을 만든다(브랜치 `dev`).
+6. **GitHub → Settings → Environments → `staging`**: Deployment branches는 Selected → `dev` 하나. 비밀값 `CLOUDFLARE_API_TOKEN` · `CLOUDFLARE_ACCOUNT_ID` · `VERCEL_DEPLOY_HOOK_URL`.
+7. **GitHub → Variables**: 저장소 변수 `DEPLOY_STG` = `on`.
+8. **dev로 PR**: `apps/client/vercel.json`의 `miru-backend-staging.workers.invalid`를 진짜 Worker 주소로 바꾼다. 합치면 첫 시험 배포가 돈다.
+9. 첫 배포는 열쇠 확인값에서 한 번 멈춘다. 2절을 하고 다시 돌려 끝까지 초록인지 본다.
+
+### 1-3. 운영 (`production`)
+
+시작하기 전에: 시험 배포 성공, #151 합쳐짐(아니면 배포 검사가 멈춘다).
+
+1. **Cloudflare(새 계정)**: D1 `miru-prod`를 만들고 번호를 적어 둔다. Worker `miru-backend-production`을 빈 Worker로 만든다.
+2. **Vercel**: 운영용 프로젝트를 **새로** 만든다. Root Directory `apps/client`, Production Branch `main`, 시스템 환경 변수 노출 켬. Deploy Hook을 만든다(브랜치 `main`). 화면 주소를 적어 둔다.
+3. **Google 콘솔**: 운영용 클라이언트를 따로 만든다. 되돌아올 주소는 `https://<운영 화면 주소>/api/v2/auth/google/callback`.
+4. **Worker의 Secrets**: `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `SIGNUP_COOKIE_SECRET` · `TESTER_EMAIL_SHA256` · `TEXT_KEY_V1`. 시험과 **다른 값**이다(테스터 목록은 같아도 된다). 글 열쇠는 사본 두 곳을 먼저 대조한다.
+5. **Cloudflare API 토큰**: 새 계정에서 따로 만든다. 권한은 시험과 같고 **새 계정 하나만** 고른다.
+6. **GitHub → Settings → Environments → `production`**: Deployment branches는 `main` 하나, Required reviewers에 우영, 관리자 우회 허용은 끈다. Prevent self-review는 **켜지 않는다**(혼자라 아무도 승인할 수 없다). 비밀값 `CLOUDFLARE_API_TOKEN` · `CLOUDFLARE_ACCOUNT_ID` · `VERCEL_DEPLOY_HOOK_URL`.
+7. **dev로 PR**: `apps/backend/wrangler.jsonc`의 `SET-ME`(D1 번호)와 `miru-production.invalid`(화면 주소), `apps/client/vercel.json`의 운영 줄(화면 주소·Worker 주소)을 진짜 값으로 바꾼다. `AI_MODE`는 `off` 그대로 둔다.
+8. dev → main PR을 합치고 승인한다(3절). 첫 배포는 시험처럼 열쇠 확인값에서 한 번 멈춘다(2절).
 
 ## 2. 열쇠 확인값 줄 (환경마다 한 번)
 
