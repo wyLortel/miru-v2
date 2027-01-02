@@ -1630,6 +1630,11 @@
   border-radius: 8px;
   font-weight: 600;
 }
+/* [지금 지우기]는 [이어 하기]보다 약하게 */
+.rm-more button + button {
+  margin-left: 0;
+  border-color: transparent;
+}
 
 /* 움직임 줄이기(AC-19.13): 날리는 것은 아예 그리지 않는다. 나머지는 globals.css가 시간을 0으로 만든다 */
 @media (prefers-reduced-motion: reduce) {

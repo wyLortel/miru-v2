@@ -512,6 +512,28 @@ describe('빼기', () => {
     expect((JSON.parse(sentInput()) as { phase: string }).phase).toBe('process')
   })
 
+  it('[AC-40.21] 넘긴 칸의 초안을 옮긴 뒤 이어 열어도 넘긴 칸을 다시 묻지 않는다', async () => {
+    const { d, t, d1, d3 } = await resting()
+    await remove(d, [d3])
+    // 둘째 칸을 넘겼다
+    await run(
+      `UPDATE slot_drafts SET excluded_reason = 'skipped' WHERE user_id = ? AND id <> ?`,
+      d.userId,
+      d1,
+    )
+    const skipped = await DB.prepare(
+      `SELECT id FROM slot_drafts WHERE user_id = ? AND excluded_reason = 'skipped'`,
+    )
+      .bind(d.userId)
+      .first<string>('id')
+    await move(d, skipped!, S3.key)
+    await run('DELETE FROM talks WHERE id = ?', t)
+    const res = await post(d, TALK, { start: 'resume' })
+    const { messages } = ((await res.json()) as { talk: View }).talk
+    expect(messages.at(-1)!.text).toBe(S4.prepared[0])
+    expect(messages.map((m) => m.text).join()).not.toContain(PART2)
+  })
+
   it('[AC-40.13] 넘긴 칸의 옆 조각은 skipped로 남는다', async () => {
     const { d, d1, d2 } = await resting()
     await run(`UPDATE slot_drafts SET excluded_reason = 'skipped' WHERE id = ?`, d2)

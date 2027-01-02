@@ -8,6 +8,8 @@ import { useAuth, usePrivateQuery } from '@/_components/auth-gate'
 import { destinationOf, type QuestionList, type QuestionRow } from '@/lib/roadmap'
 import { pickQuestion } from '@/lib/talk-tab'
 
+import { useEraseTalk } from '../use-erase-talk'
+
 import { RoadmapView } from './roadmap-view'
 
 class SignedOut extends Error {}
@@ -25,6 +27,7 @@ export function RoadmapScreen() {
   // gcTime: 대화를 오래 하고 돌아와도 앞 상태와 비교해 클리어 연출이 나오게 로그아웃까지 들고 있는다(AC-37.20)
   const query = usePrivateQuery(['questions'], fetchQuestions, { gcTime: Infinity })
   const { data, error, refetch } = query
+  const erase = useEraseTalk()
 
   // 받아 둔 목록이 있어도 들어올 때마다 다시 읽는다 — 방금 저장·작성 완료한 카드가 1분 동안 옛 상태로 보이지 않게
   useEffect(() => {
@@ -62,6 +65,7 @@ export function RoadmapScreen() {
       }
       onRetry={() => void refetch()}
       onBoard={board}
+      onErase={(code) => void erase(code)}
     />
   )
 }

@@ -89,9 +89,9 @@ export type TurnResult =
 type Nudges = Pick<TurnView, 'wrapup_suggested' | 'progress_signal'>
 const NO_NUDGES: Nudges = { wrapup_suggested: false, progress_signal: null }
 
-type Loaded = Awaited<ReturnType<typeof loadTalk>> & { talk: TalkRow; q: Question }
+export type Loaded = Awaited<ReturnType<typeof loadTalk>> & { talk: TalkRow; q: Question }
 
-const slotsOf = ({ q, states, drafts }: Loaded): SlotState[] =>
+export const slotsOf = ({ q, states, drafts }: Loaded): SlotState[] =>
   q.slots.map(({ key, role }) => {
     const row = states.find((s) => s.slot_key === key)
     return {

@@ -42,6 +42,7 @@ export type OpenResult =
 type OpenDraft = {
   id: string
   slotKey: string
+  firstSlotKey: string | null // 학생이 옮겼으면 처음 담긴 칸
   position: number
   text: string
   excludedReason: string | null
@@ -53,6 +54,7 @@ const openDrafts = (ring: Keyring, userId: string, rows: readonly DraftRow[]) =>
     rows.map(async (d): Promise<OpenDraft> => ({
       id: d.id,
       slotKey: d.slot_key,
+      firstSlotKey: d.first_slot_key,
       position: d.position,
       text: await openText(
         ring,
@@ -139,11 +141,13 @@ export async function getTalk(
 // 이어 하기의 첫 물음(스펙 20 정한 것 2): 말이 없는 첫 칸, 모두 찼으면 마지막 칸.
 // 학생이 넘긴 칸은 피한다 — 새 대화라고 다시 물으면 약속을 어긴다(BR-402)
 function resumeSlot(q: Question, drafts: readonly OpenDraft[]) {
-  const has = (key: string, skipped: boolean) =>
-    drafts.some((d) => d.slotKey === key && (d.excludedReason === 'skipped') === skipped)
-  const notSkipped = q.slots.filter((s) => !has(s.key, true))
+  const skipped = drafts.filter((d) => d.excludedReason === 'skipped')
+  // 넘긴 문장을 다른 칸으로 옮겼어도 넘긴 칸은 처음 담긴 칸이다(스펙 40)
+  const avoid = new Set(skipped.flatMap((d) => [d.slotKey, d.firstSlotKey]))
+  const hasText = (key: string) => drafts.some((d) => d.slotKey === key && !skipped.includes(d))
+  const notSkipped = q.slots.filter((s) => !avoid.has(s.key))
   const pool = notSkipped.length > 0 ? notSkipped : q.slots
-  return pool.find((s) => !has(s.key, false)) ?? pool[pool.length - 1]
+  return pool.find((s) => !hasText(s.key)) ?? pool[pool.length - 1]
 }
 
 // 새 대화의 첫 말들: [이어 하기 첫마디], 첫 물음

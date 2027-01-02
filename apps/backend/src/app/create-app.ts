@@ -11,6 +11,7 @@ import { graph } from '../routes/graph'
 import { ops } from '../routes/ops'
 import { questions } from '../routes/questions'
 import { talk } from '../routes/talk'
+import { wrapup } from '../routes/wrapup'
 import { notFound } from '../shared/errors'
 import { accessLog } from './access-log'
 import type { AppEnv } from './app-env'
@@ -50,6 +51,7 @@ export function createApp(register?: (api: Hono<AppEnv>) => void) {
   api.route('/', questions) // API-07 /questions · API-08 /question
   api.route('/', talk) // API-09·10 /question/talk
   api.route('/', drafts) // API-16·17 /question/drafts/*
+  api.route('/', wrapup) // API-18·20 /question/wrapup
   api.route('/', graph) // API-27 /graph · API-28 /graph/scenes · API-29~31 /graph/scene
   api.route('/ops', ops)
   register?.(api)
