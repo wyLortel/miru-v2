@@ -21,6 +21,7 @@ export type TalkStart = 'fresh' | 'resume'
 
 export type TalkView = {
   kind: 'explore' | 'probe'
+  asking: SlotKey | null // 교수님이 마지막으로 물은 칸. 칸 패널의 "지금 묻는 중"(스펙 37 AC-37.19)
   version: number
   messages: { role: 'student' | 'ai'; kind: TurnKind | null; text: string }[]
   slots: {
@@ -111,6 +112,10 @@ export async function getTalk(
   const again = late ? late.mine.excluded_reason === null && late.mine : retryableOf(messages)
   return {
     kind: talk.kind,
+    // 늦음 안내는 답 자리를 채울 뿐 물음이 아니다(D-075)
+    asking:
+      messages.filter((m) => m.role === 'ai' && m.turn_kind !== 'delay').at(-1)?.target_slot_key ??
+      null,
     version: talk.version,
     // 넘기거나 뺀 말도 그대로 보인다 — 그 표시는 AI 재료에서 빼는 표시다(BR-604·605)
     messages: [

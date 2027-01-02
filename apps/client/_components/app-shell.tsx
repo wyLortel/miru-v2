@@ -185,13 +185,15 @@ function MobileMenu({ active, onLogout }: { active: string | null; onLogout: () 
 }
 
 // AC-2.1·2.2
-export function AppFooter({ flush = false }: { flush?: boolean }) {
+export function AppFooter({ flush = false, focus = false }: { flush?: boolean; focus?: boolean }) {
   return (
     <footer
       className={cn(
         'border-t border-line bg-background px-4 pt-6 pb-8 text-center text-fs-13 text-fg-3 max-md:pb-[calc(var(--sp-8)+env(safe-area-inset-bottom))]',
         // flush: 마지막 칠판 띠에 바로 붙는다(SC-15, 시안 .lp-body .app-ft)
         !flush && 'mt-10 max-md:mt-8',
+        // focus: 대화 화면은 휴대폰에서 입력창이 맨 아래에 온다(SC-06, 시안 body.is-talk .app-ft)
+        focus && 'max-md:hidden',
       )}
     >
       <nav
@@ -239,9 +241,11 @@ export function Page({
 export function AppShellView({
   children,
   onLogout,
+  focus,
 }: {
   children: ReactNode
   onLogout: () => void
+  focus?: boolean
 }) {
   return (
     <>
@@ -249,15 +253,19 @@ export function AppShellView({
       <main id="main" className="flex-[1_0_auto]">
         {children}
       </main>
-      <AppFooter />
+      <AppFooter focus={focus} />
     </>
   )
 }
 
 // 로그인한 화면의 껍데기. AuthGate 안에서 쓴다([로그아웃] = 가리기 먼저 로그아웃, 공용 PC).
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, focus }: { children: ReactNode; focus?: boolean }) {
   const { logout } = useAuth()
-  return <AppShellView onLogout={logout}>{children}</AppShellView>
+  return (
+    <AppShellView onLogout={logout} focus={focus}>
+      {children}
+    </AppShellView>
+  )
 }
 
 // 로그인 전 화면의 껍데기(로그인·약관·안내)

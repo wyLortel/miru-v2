@@ -18,6 +18,7 @@ const PATH = '/api/v2/question/talk'
 
 type Talk = {
   kind: string
+  asking: string | null
   version: number
   messages: { role: string; kind: string | null; text: string }[]
   slots: {
@@ -96,6 +97,7 @@ describe('POST /api/v2/question/talk — 새로 열기', () => {
     expect(await res.json()).toEqual({
       talk: {
         kind: 'explore',
+        asking: Q1.slots[0].key,
         version: 0,
         messages: [{ role: 'ai', kind: 'prepared', text: Q1.first }],
         slots: Q1.slots.map((s, i) => ({
@@ -253,6 +255,38 @@ describe('쉬는 대화 다시 열기', () => {
     ])
     expect(view.slots.find((s) => s.key === k2)!.closed).toBe('skipped')
     expect(await snapshot(d.userId)).toBe(before)
+  })
+
+  it('[AC-37.19] asking은 교수님이 마지막으로 물은 칸이고 늦음 안내는 건너뛴다', async () => {
+    const d = await newStudent()
+    const t = await talkAt(d.userId, Q1.code, Date.now())
+    const ai = { role: 'ai', ai_kind: 'notice', client_send_id: null }
+    const [, k2, k3] = Q1.slots.map((s) => s.key)
+    await realMessage(t, d.userId, '앞 물음', {
+      ...ai,
+      position: 0,
+      turn_kind: 'question',
+      target_slot_key: k3,
+    })
+    await realMessage(t, d.userId, '물음', {
+      ...ai,
+      position: 1,
+      turn_kind: 'question',
+      target_slot_key: k2,
+    })
+    const mine = await realMessage(t, d.userId, '대답', { position: 2 })
+    await realMessage(t, d.userId, '답이 늦어요.', {
+      ...ai,
+      position: 3,
+      turn_kind: 'delay',
+      ai_kind: 'reply',
+      reply_to: mine,
+    })
+    expect((await talkOf(await get(d, Q1.code))).asking).toBe(k2)
+
+    // 물음이 없는 말(중간 정리)이 마지막이면 묻는 칸이 없다
+    await realMessage(t, d.userId, '모아 볼게요', { ...ai, position: 4, turn_kind: 'mid_recap' })
+    expect((await talkOf(await get(d, Q1.code))).asking).toBeNull()
   })
 
   it('[AC-20.3] 새 판이 나와도 쉬는 대화의 칸 이름과 순서는 시작한 판 그대로다', async () => {
