@@ -11,7 +11,7 @@ import { careOf } from '../turnPolicy/prefilter'
 import type { SlotState, TurnKind } from '../turnPolicy/types'
 import { failedPath, lateOf, noticeBefore, retryableOf } from './notice'
 import { resumeLine } from './resumeLine'
-import { insertTalk, loadTalk, type DraftRow } from './talk.repo'
+import { fillsSlot, insertTalk, loadTalk, type DraftRow } from './talk.repo'
 
 // 교수님 지침 파일이 아직 없다. 생기면(#140) 그 파일의 판 번호로 바꾼다(스펙 20 정한 것 5)
 export const PROMPT_VERSION = 1
@@ -195,7 +195,7 @@ export async function openTalk(
   const slots: SlotState[] = q.slots.map((s) => ({
     key: s.key,
     role: s.role,
-    filled: drafts.some((d) => d.slotKey === s.key && d.excludedReason === null),
+    filled: draftRows.some((d) => d.slot_key === s.key && fillsSlot(d)),
     askedCount: 0,
     closedReason: null,
     confirmUsed: false,

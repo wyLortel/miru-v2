@@ -43,8 +43,12 @@ export type DraftRow = {
   excluded_reason: string | null
   source_message_id: string | null
   source_fragment_no: number | null
+  first_slot_key: string | null // 학생이 옮겼으면 처음 담긴 칸
   created_at: number
 }
+
+// 칸을 채운 글인가. 'removed'는 학생이 남긴 옆 조각이다 — AI에게만 안 보낸다(스펙 40). 뺀 글은 줄이 없다
+export const fillsSlot = (d: Pick<DraftRow, 'excluded_reason'>) => d.excluded_reason !== 'skipped'
 
 const ALIVE = `t.user_id = ?1 AND t.question_code = ?2 AND t.scene_id IS NULL
   AND coalesce(t.last_student_message_at, t.created_at) >= ?3`
@@ -80,7 +84,7 @@ export async function loadTalk(db: D1Database, userId: string, code: string, cut
     db
       .prepare(
         `SELECT id, slot_key, position, body_enc, excluded_reason, source_message_id,
-                source_fragment_no, created_at FROM slot_drafts
+                source_fragment_no, first_slot_key, created_at FROM slot_drafts
          WHERE user_id = ? AND question_code = ? AND scene_id IS NULL
          ORDER BY created_at, rowid`,
       )
