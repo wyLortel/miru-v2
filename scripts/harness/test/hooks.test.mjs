@@ -2,6 +2,7 @@
 // 훅이 막아야 할 것은 막고, 평소 명령은 통과시키는지 본다.
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -105,6 +106,26 @@ const cases = [
   ['설계 원본 수정을 막는다', file('.design/PRODUCT.md'), 2],
   ['.env.local 수정을 막는다', file('apps/client/.env.local'), 2],
   ['.env.example은 통과', file('apps/client/.env.example'), 0],
+  // 한 파일에 쌓으면 열린 PR끼리 늘 충돌한다 → PR 하나 = 새 파일 하나(docs/progress/README.md)
+  ['옛 인계 기록 docs/progress.md 편집을 막는다', file('docs/progress.md'), 2],
+  ['새 인계 기록 파일은 통과', file('docs/progress/2027-01-02-999.md'), 0],
+  [
+    '세션 시작 훅은 docs/progress/의 가장 늦은 인계를 보여 준다',
+    (() => {
+      const r = spawnSync('node', [join(root, '.claude/hooks/session-start.mjs')], {
+        input: JSON.stringify({ cwd: root }),
+        encoding: 'utf8',
+      })
+      const latest = readdirSync(join(root, 'docs/progress'))
+        .filter((f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f))
+        .sort()
+        .at(-1)
+      return r.status === 0 && r.stdout.includes(`마지막 인계 기록(docs/progress/${latest})`)
+        ? 0
+        : 1
+    })(),
+    0,
+  ],
 ]
 
 let fail = 0
