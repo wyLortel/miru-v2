@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const TIMEOUT_MS = 10_000
 
+const CODE = /^[A-Z][A-Z0-9_]{0,39}$/ // 서버 logging/log.ts의 결과 코드 모양
 const isCount = (v) => Number.isInteger(v) && v >= 0
 
 // 칸을 하나씩 확인한다. 서버가 실수로 글을 넣어도 숫자가 아니면 Slack까지 가지 못한다(BR-514)
@@ -16,7 +17,10 @@ const hasShape = (h) =>
   typeof h.canary_ok === 'boolean' &&
   isCount(h.ai_auth_errors_24h) &&
   (h.ai_enabled === 0 || h.ai_enabled === 1) &&
-  ['calls', 'fail', 'fallback'].every((key) => isCount(h.ai_yesterday?.[key]))
+  ['calls', 'fail', 'fallback'].every((key) => isCount(h.ai_yesterday?.[key])) &&
+  h.errors_24h !== null &&
+  typeof h.errors_24h === 'object' &&
+  Object.entries(h.errors_24h).every(([code, n]) => CODE.test(code) && isCount(n))
 
 function healthUrl(base) {
   const url = URL.parse('/api/v2/ops/health', base)
@@ -67,6 +71,12 @@ export function problemsOf(h) {
     .map((line) => `[장애] ${line}`)
 }
 
+// 아침 묶음. 오류가 있었다는 것만으로는 점검 실패가 아니다 — 큰 오류는 서버가 이미 바로 알렸다
+export function errorSummary({ errors_24h: errors }) {
+  const parts = Object.entries(errors).map(([code, n]) => `${code} ×${n}`)
+  return parts.length ? [`지난 24시간: ${parts.join(', ')}`] : []
+}
+
 // 다시 보내지 않는다. 실패하면 실행이 빨개져 GitHub 메일이 뒷그물이 된다(IF-08).
 // 오류 글에는 Webhook 주소가 들어 있을 수 있어 버린다
 async function sendSlack(webhook, text) {
@@ -94,13 +104,11 @@ async function main(mode, env) {
 
   const { code, health } = await callHealth(env.OPS_HEALTH_URL, env.OPS_HEALTH_TOKEN)
   const problems = health ? problemsOf(health) : [`[장애] 운영 점검 실패 · ${code}`]
-  if (problems.length === 0) {
-    console.log('점검 통과')
-    return true
-  }
-  console.log('점검 실패 — 내용은 Slack에')
-  await notify(problems.join('\n'))
-  return false
+  const lines = [...problems, ...(health ? errorSummary(health) : [])]
+  const passed = problems.length === 0
+  console.log(passed ? '점검 통과' : '점검 실패 — 내용은 Slack에')
+  const sent = lines.length === 0 || (await notify(lines.join('\n')))
+  return passed && sent
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)

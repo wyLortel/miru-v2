@@ -283,6 +283,28 @@ describe('B-02 호출 수 보관', () => {
     expect(await days('ai_usage_total')).toEqual(['2026-12-01', '2026-12-31', '2027-01-01'])
   })
 
+  it('[AC-34.18] 오류 수도 지난달 것까지 남기고 다른 하루 수는 건드리지 않는다', async () => {
+    await run(`DELETE FROM daily_counts`)
+    for (const day of ['2026-11-30', '2026-12-01'])
+      for (const name of ['err_h09_uncaught', 'btn_skip'])
+        await run(`INSERT INTO daily_counts (day_kst, name, n) VALUES (?, ?, 1)`, day, name)
+    await daily(Date.UTC(2026, 11, 31, 18))
+    expect(await count('daily_counts', `name = 'btn_skip'`)).toBe(2)
+    expect(await count('daily_counts', `name = 'err_h09_uncaught'`)).toBe(1)
+  })
+
+  it('[AC-34.9] 실패한 예약 작업은 작업 이름으로 센다', async () => {
+    await run(`DELETE FROM daily_counts`)
+    await run(`CREATE TRIGGER fail_daily BEFORE UPDATE ON ops_heartbeat WHEN NEW.job = 'daily'
+               BEGIN SELECT RAISE(ABORT, 'synthetic'); END`)
+    try {
+      await daily(END)
+    } finally {
+      await run(`DROP TRIGGER fail_daily`)
+    }
+    expect(await count('daily_counts', `name GLOB 'err_h*_cron_daily' AND n = 1`)).toBe(1)
+  })
+
   it('[AC-34.18] 전체 수는 지난달이 끝날 때까지 남는다', async () => {
     await run(`DELETE FROM ai_usage_total`)
     await run(`INSERT INTO ai_usage_total (day_kst, count) VALUES ('2026-12-01', 1)`)

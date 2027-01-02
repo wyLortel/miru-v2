@@ -1,6 +1,6 @@
 import { ConsentNeededError, consentState } from '../consent/consent'
 import { reserveAiCall, type LimitHit } from '../limits/usage'
-import { recordAuthError } from '../ops/ops.repo'
+import { countError } from '../ops/report-error'
 import { aiCallsEnabled } from '../settings/settings'
 import { callOpenAi, type OpenAiFailure } from './openai'
 import { OUTPUTS, type CallKind, type OutputOf } from './schemas'
@@ -83,16 +83,17 @@ export async function callAI<K extends CallKind>(
     mode === 'mock'
       ? ({ ok: true, text: JSON.stringify(mock(req.input)) } as const)
       : await callOpenAi(apiKey!, req)
-  if (!reply.ok) {
-    // 아침 점검이 열쇠 고장을 알게(스펙 34). 적다 실패해도 학생이 받는 안내는 같아야 한다
-    if (reply.reason === 'auth_error') await recordAuthError(env.DB, now).catch(() => {})
-    return reply
+  // 아침 묶음에 고정 이유만 센다(스펙 34). countError는 던지지 않아 학생이 받는 안내는 그대로다
+  const failed = async (reason: OpenAiFailure) => {
+    await countError(env.DB, `AI_${reason.toUpperCase()}`, now)
+    return { ok: false, reason } as const
   }
+  if (!reply.ok) return failed(reply.reason)
 
   try {
     return { ok: true, output: schema.parse(JSON.parse(reply.text)) as OutputOf<K> }
   } catch {
     // JSON.parse 오류 메시지에는 AI가 쓴 글이 들어 있다 → 버리고 이유만
-    return { ok: false, reason: 'shape' }
+    return failed('shape')
   }
 }

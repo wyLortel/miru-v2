@@ -18,6 +18,7 @@ const GOOD = {
   ai_auth_errors_24h: 0,
   ai_enabled: 1,
   ai_yesterday: { calls: 42, fail: 2, fallback: 1 },
+  errors_24h: {},
 }
 
 async function listen(t, handler) {
@@ -149,10 +150,25 @@ test('[AC-34.12] 정해 둔 칸이 아닌 값과 숫자가 아닌 값은 Slack�
     { ai_yesterday: { calls: 42, fail: SECRET, fallback: 0 } },
     { ai_yesterday: { calls: 42, fail: 1, fallback: 0.5 } },
     { ai_yesterday: null },
+    { errors_24h: null },
+    { errors_24h: { [SECRET]: 1 } },
+    { errors_24h: { q_1f2e: 1 } },
+    { errors_24h: { UNCAUGHT: SECRET } },
   ]) {
     const r = await run(t, 'check', { health: json({ ...GOOD, ...over }) })
     assert.deepEqual(r.slack, ['[장애] 운영 점검 실패 · BAD_SHAPE'], JSON.stringify(over))
   }
+})
+
+test('[AC-34.19] 지난 24시간의 오류를 코드 ×건수로 함께 보내고, 오류만으로는 실패가 아니다', async (t) => {
+  const errors_24h = { AI_TIMEOUT: 12, UNCAUGHT: 3 }
+  const line = '지난 24시간: AI_TIMEOUT ×12, UNCAUGHT ×3'
+  const ok = await run(t, 'check', { health: json({ ...GOOD, errors_24h }) })
+  assert.deepEqual([ok.code, ok.slack], [0, [line]])
+  const bad = await run(t, 'check', { health: json({ ...GOOD, errors_24h, ai_enabled: 0 }) })
+  assert.deepEqual([bad.code, bad.slack], [1, [`[장애] AI 비상 스위치 꺼짐\n${line}`]])
+  const lost = await run(t, 'check', { health: json({ ...GOOD, errors_24h }), slackStatus: 500 })
+  assert.equal(lost.code, 1, '묶음을 못 보냈으면 메일이라도 가야 한다')
 })
 
 test('[AC-34.13] Slack 전송이 실패해도 실행은 실패로 끝나고 다시 보내지 않는다', async (t) => {

@@ -1,5 +1,6 @@
 // 예약 작업 두 개의 일(스펙 24). 시각은 부르는 쪽이 하나로 넘긴다(BR-522).
 import { sessionLimits } from '../auth/session'
+import { deleteErrorsBefore } from '../ops/ops.repo'
 import { dayKst } from '../shared/clock'
 import {
   beat,
@@ -39,6 +40,7 @@ export async function cleanupDaily(env: Env, now: number) {
     deleteEndedSessions(env.DB, now - KEEP_ENDED_SESSIONS_MS, idleMs),
     deleteUsageBefore(env.DB, thisMonth),
     deleteTotalsBefore(env.DB, lastMonth),
+    deleteErrorsBefore(env.DB, lastMonth),
     beat(env.DB, 'daily', now, null),
   ])
 }

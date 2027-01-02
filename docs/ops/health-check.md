@@ -2,19 +2,24 @@
 
 근거: 스펙 [34](../spec/34-ops-health.md), D-048-2, IF-08, 우영 결정 2027-01-02(#152). 누가: **우영**. AI는 비밀값과 Environment를 바꾸지 않는다(훅이 막는다).
 
-## 1. 준비 (한 번)
+## 1. 준비
 
 값을 저장소·이슈·PR·채팅에 붙이지 않는다. 여기에는 이름만 적는다.
 
-1. **토큰**: 비밀번호 관리자에서 긴 무작위 글자를 만든다. 운영 Worker의 Secrets에 `OPS_HEALTH_TOKEN`으로 넣는다(Cloudflare 대시보드). 없으면 점검 창구는 늘 401이다.
-2. **Slack**: 알림 채널의 Incoming Webhook을 만든다. 주소를 아는 사람은 누구나 그 채널에 글을 쓸 수 있다.
-3. **GitHub → Settings → Environments → `ops`**: Deployment branches는 Selected → `main` 하나. 승인자는 두지 않는다(매일 아침 승인을 기다리게 된다).
-   - 비밀값: `OPS_HEALTH_TOKEN`(1번과 같은 값) · `SLACK_WEBHOOK_URL`
-   - 변수: `OPS_HEALTH_URL` = 운영 Worker 주소(`https://….workers.dev`). Vercel 화면 주소가 아니다.
-4. **시험**: Actions → `ops-check` → Run workflow에서 `drill`을 고른다. Slack에 `[훈련] 알림 시스템 정상 작동`이 오는지 본다. 다음에 `check`를 고른다.
-5. **GitHub 실패 메일**: 예약 실행의 메일은 cron 줄을 마지막으로 고친 사람에게만 간다. 내 계정의 Notifications → Actions에서 실패 메일이 켜져 있는지 본다.
+| 이름                | 어디에                                     | 무엇에 쓰나                                                           |
+| ------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| `OPS_HEALTH_TOKEN`  | Worker의 Secrets(시험·운영 따로)           | 점검 창구의 열쇠. 없으면 늘 401                                       |
+| `OPS_HEALTH_TOKEN`  | GitHub 비밀값. 점검할 Worker와 **같은 값** | 아침 점검이 창구에 보낸다                                             |
+| `SLACK_WEBHOOK_URL` | Worker의 Secrets(시험·운영 따로)           | 바로 알림. 없으면 보내지 않는다                                       |
+| `SLACK_WEBHOOK_URL` | GitHub 비밀값                              | 아침 점검과 훈련                                                      |
+| `OPS_HEALTH_URL`    | GitHub **변수**(비밀 아님)                 | 점검할 Worker 주소 `https://….workers.dev`. Vercel 화면 주소가 아니다 |
 
-준비 전에 워크플로가 main에 들어가면 매일 실패 메일이 온다. 테스터에게 열기 전까지는 Actions → `ops-check` → Disable workflow로 꺼 두고, 여는 날 켠다.
+1. GitHub의 세 가지는 Settings → Environments → **`ops`**에 둔다. Deployment branches는 Selected → `main` 하나다. 저장소 전체 비밀값에 두어도 돌지만, 그러면 다른 브랜치에 올린 워크플로도 읽을 수 있다. 승인자는 두지 않는다(매일 아침 승인을 기다리게 된다).
+2. 운영 Worker를 만들면 Worker의 두 비밀값을 그쪽에도 넣고, GitHub의 `OPS_HEALTH_URL`·`OPS_HEALTH_TOKEN`을 운영 것으로 바꾼다.
+3. **시험**: 워크플로가 **main에 들어간 뒤** Actions → `ops-check` → Run workflow에서 `drill`을 고른다(기본 브랜치에 없으면 이 버튼이 안 보이고 예약도 안 돈다). Slack에 `[훈련] 알림 시스템 정상 작동`이 오는지 본다. 다음에 `check`를 고른다.
+4. **GitHub 실패 메일**: 예약 실행의 메일은 cron 줄을 마지막으로 고친 사람에게만 간다. 내 계정의 Notifications → Actions에서 실패 메일이 켜져 있는지 본다.
+
+AI 비상 스위치가 꺼져 있는 동안은 매일 아침 `[장애] AI 비상 스위치 꺼짐`이 온다. 테스터에게 열기 전까지는 Actions → `ops-check` → Disable workflow로 꺼 두고, 여는 날 켠다.
 
 ## 2. 알림 읽는 법
 
@@ -35,6 +40,19 @@
 | `[장애] 운영 점검 실패 · BAD_SHAPE`      | 답의 모양이 다르다. 서버와 점검 파일의 판이 다르다 | 마지막 배포가 끝까지 됐는지                                        |
 | `[장애] 운영 점검 실패 · NOT_CONFIGURED` | 주소나 토큰이 비었거나 `https`가 아니다            | 1절 3번                                                            |
 
+**바로 알림** — `[장애] <결과 코드> (<환경>)`은 서버가 오류(5xx)를 낸 순간 온다. 같은 코드는 10분에 한 번만 온다. 몇 번 났는지는 다음 날 아침 묶음에 있다.
+
+| 결과 코드          | 뜻                                                                    |
+| ------------------ | --------------------------------------------------------------------- |
+| `UNCAUGHT`         | 예상 못 한 오류(500). Worker Logs에서 같은 시각의 `error_name`을 본다 |
+| `KEY_UNAVAILABLE`  | 글 열쇠를 못 얻어 저장을 멈췄다(503)                                  |
+| `TEXT_UNAVAILABLE` | 저장된 글을 못 열었다(503)                                            |
+| `UNKNOWN`          | 결과 코드를 정하지 않은 5xx다. 코드를 고쳐야 한다                     |
+
+**아침 묶음** — `지난 24시간: UNCAUGHT ×3, AI_TIMEOUT ×12`. 오류가 있었던 날만 온다. 앞의 것 말고도 `AI_TIMEOUT`(4초 초과) · `AI_AUTH_ERROR`(열쇠 거절) · `AI_PROVIDER_DOWN`(잔액·지출 한도) · `AI_ERROR` · `AI_SHAPE`(답 모양 틀림) · `CRON_CLEANUP` · `CRON_DAILY`가 있다.
+
+아침 묶음에 `UNCAUGHT`가 있는데 바로 알림이 안 왔으면 Worker의 `SLACK_WEBHOOK_URL`을 본다. 바로 알림 길은 매달 훈련하지 않는다.
+
 GitHub 실패 메일은 왔는데 Slack이 조용하면 Webhook이 고장 난 것이다. Webhook을 다시 만들고 Secret만 바꾼 뒤, `check`를 손으로 한 번 더 돌리면 내용이 Slack에 온다. 실행 로그에는 내용을 쓰지 않는다(공개 저장소라 누구나 본다).
 
 ## 3. 매달 1일 — 훈련이 안 오면
@@ -54,6 +72,7 @@ GitHub 실패 메일은 왔는데 Slack이 조용하면 Webhook이 고장 난 �
 | 요청 번호(무작위)              | Worker 로그 한 줄(`logging/log.ts`)             |
 | 기능(경로 틀)과 결과·오류 코드 | 같은 줄                                         |
 | 처리 시간                      | 같은 줄                                         |
+| 오류 코드별 건수               | D1 `daily_counts`(지난달까지)                   |
 | AI 호출·실패 수                | D1 `ai_usage_total`(학생 번호 없음, 지난달까지) |
 | Cron 마지막 성공 시각          | D1 `ops_heartbeat`                              |
 

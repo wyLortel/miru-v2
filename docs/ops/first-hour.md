@@ -36,8 +36,8 @@ UPDATE login_sessions SET revoked_at = max(unixepoch() * 1000, created_at) WHERE
 
 1. GitHub·Cloudflare·Vercel·Google·OpenAI·Slack: 비밀번호를 바꾸고, 다른 기기의 로그인을 모두 끊고, 2단계 인증을 확인한다.
 2. Cloudflare API 토큰: 옛것을 지우고 새로 만든다. GitHub Environment의 `CLOUDFLARE_API_TOKEN`을 바꾼다.
-3. Worker의 Secrets: `OPENAI_API_KEY` · `GOOGLE_CLIENT_SECRET` · `SIGNUP_COOKIE_SECRET` · `OPS_HEALTH_TOKEN`. 마지막 것은 GitHub Environment `ops`에도 같은 값을 넣는다.
-4. Vercel Deploy Hook과 Slack Webhook을 다시 만든다.
+3. Worker의 Secrets: `OPENAI_API_KEY` · `GOOGLE_CLIENT_SECRET` · `SIGNUP_COOKIE_SECRET` · `OPS_HEALTH_TOKEN`. 마지막 것은 GitHub의 `ops`에도 같은 값을 넣는다.
+4. Vercel Deploy Hook과 Slack Webhook을 다시 만든다. Webhook은 Worker와 GitHub 두 곳의 `SLACK_WEBHOOK_URL`을 바꾼다.
 
 **`TEXT_KEY_V1`은 여기서 바꾸지 않는다.** 이 열쇠를 바꾸면 이미 잠근 학생 글을 아무도 열지 못한다. 샌 것이 의심되면 5번까지 마친 뒤 열쇠 교체(B-04)를 따로 계획한다.
 

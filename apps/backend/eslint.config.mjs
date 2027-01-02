@@ -61,7 +61,7 @@ export default defineConfig(
             '고치는 법: logging/log.ts의 log()를 쓴다 — 허락된 키(요청 번호·경로·상태·시간)만 받는다.',
         },
       ],
-      // 밖으로 나가는 길은 aiGateway·auth뿐 (I7)
+      // 밖으로 나가는 길은 aiGateway·auth와 알림 한 파일뿐 (I7)
       'no-restricted-globals': [
         'error',
         {
@@ -75,7 +75,8 @@ export default defineConfig(
   },
   {
     // 예외: 외부로 나가는 것이 일인 곳
-    files: ['src/aiGateway/**/*.ts', 'src/auth/**/*.ts'],
+    // ops/slack.ts: 고정 코드와 환경 이름만 보내는 알림(스펙 34, 2027-01-02 우영 결정). 폴더가 아니라 이 파일 하나만
+    files: ['src/aiGateway/**/*.ts', 'src/auth/**/*.ts', 'src/ops/slack.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {

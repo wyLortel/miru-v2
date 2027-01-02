@@ -6,6 +6,7 @@ import { OUTPUTS, type CallKind } from '../src/aiGateway/schemas'
 import { createApp } from '../src/app/create-app'
 import { CONSENT_VERSION } from '../src/consent/consent'
 import { LIMITS } from '../src/limits/usage'
+import { readErrors24h } from '../src/ops/ops.repo'
 import { dayKst } from '../src/shared/clock'
 import { CANARY } from './helpers'
 import { count, DB, run, uuid } from './rows'
@@ -359,32 +360,25 @@ describe('부르기', () => {
     },
   )
 
-  it('[AC-34.9] 열쇠 거절만 시각과 수를 남기고, 하루 넘게 쉬면 다시 1부터 센다', async () => {
-    const auth = () =>
-      DB.prepare(
-        `SELECT last_at, last_count FROM ops_heartbeat WHERE job = 'ai_auth_error'`,
-      ).first()
-    await run(`UPDATE ops_heartbeat SET last_at = NULL, last_count = NULL`)
+  it('[AC-34.9] 실패는 이유마다 고정 코드로 세고 성공은 세지 않는다', async () => {
+    await run('DELETE FROM daily_counts')
     const u = await student()
-    aiSays(err(null), 403)
     await callAI(ctx(u), REQ)
-    expect(await auth()).toEqual({ last_at: null, last_count: null })
-
-    const DAY = 86_400_000
-    aiSays(err(null), 401)
-    for (const [at, n] of [
-      [NOW, 1],
-      [NOW + DAY - 1, 2],
-      [NOW + 2 * DAY - 1, 1],
-    ]) {
-      await callAI(ctx(u, {}, at), REQ)
-      expect(await auth()).toEqual({ last_at: at, last_count: n })
+    for (const [, body, status] of cases) {
+      aiSays(body, status)
+      await callAI(ctx(u), REQ)
     }
+    const expected: Record<string, number> = {}
+    for (const [, , , reason] of cases) {
+      const code = `AI_${reason.toUpperCase()}`
+      expected[code] = (expected[code] ?? 0) + 1
+    }
+    expect(await readErrors24h(DB, NOW)).toEqual(expected)
   })
 
-  it('[AC-34.9] 열쇠 거절을 적다 실패해도 돌려주는 이유는 같다', async () => {
+  it('[AC-34.9] 오류를 세다 실패해도 돌려주는 이유는 같다', async () => {
     aiSays(err(null), 401)
-    const broken = ctx(await student(), { DB: brokenDb(/ops_heartbeat/) })
+    const broken = ctx(await student(), { DB: brokenDb(/daily_counts/) })
     expect(await callAI(broken, REQ)).toEqual({ ok: false, reason: 'auth_error' })
   })
 

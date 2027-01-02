@@ -3,7 +3,7 @@ import { cutoffFor } from '../cleanup/expiry'
 import { KeyError, sealKeyFor } from '../crypto/canary'
 import { aiCallsEnabled } from '../settings/settings'
 import { dayKst } from '../shared/clock'
-import { readAiTotal, readBeat } from './ops.repo'
+import { readAiTotal, readCleanupAt, readErrors24h } from './ops.repo'
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -22,23 +22,22 @@ async function canaryOk(env: Env) {
 // API-26. 숫자만 모은다. 좋고 나쁨은 점검 쪽(scripts/ops/health-check.mjs)이 정한다
 export async function opsHealth(env: Env, now: number) {
   const db = env.DB
-  const [cleanup, expired, canary, auth, enabled, ai] = await Promise.all([
-    readBeat(db, 'cleanup'),
+  const [cleanupAt, expired, canary, errors, enabled, ai] = await Promise.all([
+    readCleanupAt(db),
     // 청소는 매시라 1시간까지는 밀린 것이 아니다
     countExpiredTalks(db, cutoffFor(now - HOUR_MS)),
     canaryOk(env),
-    readBeat(db, 'ai_auth_error'),
+    readErrors24h(db, now),
     aiCallsEnabled(db),
     readAiTotal(db, dayKst(now - DAY_MS)),
   ])
-  const authRecent = auth?.last_at != null && auth.last_at > now - DAY_MS
   return {
-    cleanup_age_min:
-      cleanup?.last_at == null ? null : Math.max(0, Math.floor((now - cleanup.last_at) / 60_000)),
+    cleanup_age_min: cleanupAt == null ? null : Math.max(0, Math.floor((now - cleanupAt) / 60_000)),
     expired_talks: expired,
     canary_ok: canary,
-    ai_auth_errors_24h: authRecent ? (auth.last_count ?? 1) : 0,
+    ai_auth_errors_24h: errors.AI_AUTH_ERROR ?? 0,
     ai_enabled: enabled ? 1 : 0,
     ai_yesterday: ai ?? { calls: 0, fail: 0, fallback: 0 },
+    errors_24h: errors,
   }
 }
