@@ -180,6 +180,30 @@ export const Keyboard = meta.story({
   },
 })
 
+// 그림이 늦게 시작되는 때를 늘 만든다: 바쁜 컴퓨터에서 색 덮기가 몇 초씩 시작되지 않아 [AC-19.16]이 가끔 깨졌다(#222)
+export const StalledWipe = meta.story({
+  name: '[AC-19.16] 색 덮기 그림이 시작되지 않아도 타면 다음으로 넘어간다',
+  play: async ({ canvasElement, args }) => {
+    const real = Element.prototype.animate
+    const wipes: Animation[] = []
+    const animate = spyOn(Element.prototype, 'animate').mockImplementation(function (
+      this: Element,
+      ...how
+    ) {
+      const animation = real.apply(this, how)
+      if (this.classList.contains('rm-wipe')) {
+        animation.pause()
+        wipes.push(animation)
+      }
+      return animation
+    })
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /이어서 하기/ }))
+    await waitFor(() => expect(args.onBoard).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    await expect(wipes.map((w) => w.playState)).toEqual(['paused'])
+    animate.mockRestore()
+  },
+})
+
 export const Mobile = meta.story({
   name: '[AC-19.12] 휴대폰은 고른 카드만 펼친 세로 목록이고, 줄을 누르면 고르기만 하고 아래 버튼으로 탄다',
   beforeEach: matchMediaFor('max-width: 767.98px'),
