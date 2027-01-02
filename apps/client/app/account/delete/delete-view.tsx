@@ -10,7 +10,7 @@ import { canWithdraw, WITHDRAW_WORD } from '@/lib/account'
 import { ACCOUNT_HREF } from '@/lib/nav'
 
 // SC-14 탈퇴 확인 그리기 부품 — docs/spec/12-account-screens.md, 시안 docs/design/app/sc14.html.
-// 약속 화면: 손그림 없음(키트 4-1). 빨강은 [탈퇴하고 모두 지우기] 하나뿐(09 화면 규칙 3). 문구는 시안 그대로(AC-12.7).
+// 약속 화면: 손그림 없음(키트 4-1). 빨강은 [탈퇴하고 모두 지우기] 하나뿐(09 화면 규칙 3). 문구는 시안 그대로, 감시 기록의 예외만 다르다(AC-12.7, 스펙 12 "정한 것" 5).
 
 // 지우는 것(시안 sc14). 서버는 학생 번호가 있는 모든 표를 지운다(스펙 10 AC-10.1)
 const ERASED = [
@@ -72,13 +72,14 @@ export function DeleteView({
           ))}
         </ul>
 
-        {/* 세 시계(BR-515): MIRU 바로 / 복구용 DB 기록 7일(유료 30일) / AI 회사 감시 기록 최대 30일 */}
+        {/* 세 시계(BR-515): MIRU 바로 / 복구용 DB 기록 7일(유료 30일) / AI 회사 감시 기록 보통 최대 30일(예외 있음) */}
         <Alert variant="warn" role={undefined} className="mt-4">
           <TriangleAlert aria-hidden="true" />
           <div>
             <b className="block font-bold">되돌릴 수 없어요.</b>
             MIRU에서는 바로 지워요. 지운 글도 복구용 DB 기록에 7일(유료 요금제면 30일), AI에 보낸
-            글은 AI 회사의 감시 기록에 보낸 때부터 최대 30일 남을 수 있어요.
+            글은 AI 회사의 감시 기록에 보낸 때부터 보통 최대 30일 남을 수 있어요. 법이나 안전 때문에
+            더 오래 남는 예외가 있어요.
           </div>
         </Alert>
 

@@ -14,10 +14,14 @@ const ROOT = join(import.meta.dirname, '../../..')
 const render = (mode: 'signup' | 'renew' | 'view') =>
   renderToStaticMarkup(createElement(ConsentView, { mode }))
 
+const privacyDraft = () => readFileSync(join(ROOT, 'docs/ops/privacy-notice.draft.md'), 'utf8')
+
 // 처리방침 초안의 "교수님(AI)에게 가는 글" 표 — [항목, 내용] 줄만(머리·구분선은 뺀다)
 function privacyRows() {
-  const md = readFileSync(join(ROOT, 'docs/ops/privacy-notice.draft.md'), 'utf8')
-  const section = md.split('#### 교수님(AI)에게 가는 글\n')[1]?.split(/\n#{1,4} /)[0] ?? ''
+  const section =
+    privacyDraft()
+      .split('#### 교수님(AI)에게 가는 글\n')[1]
+      ?.split(/\n#{1,4} /)[0] ?? ''
   return section
     .split('\n')
     .filter((l) => l.startsWith('|'))
@@ -45,7 +49,6 @@ const SHARED = [
   '본문에 직접 쓴 이름은 다 찾아 빼지 못해요.',
   '힘든 이야기가 나오면 도움받을 곳을 알려 드려요.',
   '그만 쓰고 싶으면 내 계정에서 탈퇴하면 돼요. 내 글이 모두 지워져요. 이미 AI로 보낸 글은 되돌릴 수 없어요.',
-  '보내는 곳이나 보내는 것이 바뀌면 다음에 들어올 때 다시 물어봐요.',
 ]
 const PUBLISHED = [
   {
@@ -54,22 +57,25 @@ const PUBLISHED = [
       ...SHARED,
       '이 문항의 최근 대화 20마디',
       'AI 회사에 저장하지 말라고 요청해요. 그래도 남용 감시 기록에 최대 30일 남을 수 있어요.',
+      '보내는 곳이나 보내는 것이 바뀌면 다음에 들어올 때 다시 물어봐요.',
     ],
   },
   {
     version: '2027-01-02',
     lines: [
       ...SHARED,
+      '내 답변에서 면접 때 조심할 곳도 찾아봐요.',
       '이 문항의 최근 대화 12마디',
       'AI 검토 때는 이 문항의 내 답변',
       'AI 회사에 저장하지 말라고 요청해요. 그래도 남용 감시 기록에 보통 최대 30일 남을 수 있어요. 법이나 안전 때문에 더 오래 남는 예외가 있어요.',
+      '보내는 곳이나 보내는 것, 보관 기간이 바뀌면 다음에 들어올 때 다시 물어봐요.',
     ],
   },
 ]
 
 const shownLines = () => [
   `${AI_TRANSFER.receiver}, ${AI_TRANSFER.country}`,
-  AI_TRANSFER.purpose,
+  ...AI_TRANSFER.purpose,
   ...[...render('signup').matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]),
 ]
 
@@ -86,13 +92,16 @@ describe('글이 가는 곳 (BR-614)', () => {
     const html = render('signup')
     const shown = [
       `${AI_TRANSFER.receiver}, ${AI_TRANSFER.country}`,
-      AI_TRANSFER.purpose,
+      AI_TRANSFER.purpose.join(' '),
       ...AI_TRANSFER.sent,
       ...AI_TRANSFER.notSent,
       AI_TRANSFER.retention,
       AI_TRANSFER.withdrawal,
+      AI_TRANSFER.askAgain,
     ]
     for (const line of shown) expect(html).toContain(line)
+    // 다시 묻는 조건은 표 밖(7절)에 있다 — 두 곳의 조건이 다르면 학생이 다른 약속을 읽는다
+    expect(privacyDraft()).toContain(`\n${AI_TRANSFER.askAgain}\n`)
   })
 
   it('[AC-1.9] 보내는 것에 AI 검토가 있고 최근 대화 수는 서버가 자르는 수와 같다', () => {
@@ -124,8 +133,12 @@ describe('글이 가는 곳 (BR-614)', () => {
   })
 
   it('[AC-1.7] 새 판 모양만 바뀐 줄에 바뀜 표시를 붙인다', () => {
-    const marked = [...render('renew').matchAll(/<li><span[^>]*>바뀜<\/span> ([^<]+)<\/li>/g)]
-    expect(marked.map((m) => m[1])).toEqual([...CHANGED_LINES])
+    const marked = [...render('renew').matchAll(/<span[^>]*>바뀜<\/span> ([^<]+)</g)].map(
+      (m) => m[1],
+    )
+    // 목적은 문단 안의 글이라 시안의 다음 문장이 이어진다
+    const [purpose, ...lines] = CHANGED_LINES
+    expect(marked).toEqual([`${purpose} 그래서 MIRU를 쓰려면 AI 이용에 동의해야 해요.`, ...lines])
     expect(render('signup')).not.toContain('바뀜')
     expect(render('view')).not.toContain('바뀜')
   })

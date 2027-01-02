@@ -11,7 +11,7 @@ import { KeyError, sealKeyFor } from '../crypto/canary'
 import { loadKeyring, type Keyring } from '../crypto/keyring'
 import { openText, sealText, TextOpenError, type SealKey } from '../crypto/textCrypto'
 import { chipsOf, composeReply, type Say, type ScreenReply } from '../guard/compose'
-import { checkTurnOutput } from '../guard/guard'
+import { checkTurnOutput, type Assignment } from '../guard/guard'
 import { STOPPED } from '../guard/phrases'
 import { dayKst } from '../shared/clock'
 import { nextCounters } from '../turnPolicy/counters'
@@ -20,9 +20,23 @@ import { careOf } from '../turnPolicy/prefilter'
 import { progressSignal } from '../turnPolicy/progressSignal'
 import { isQuestionKind, type SlotState, type TurnKind } from '../turnPolicy/types'
 import { wrapupSuggestion } from '../turnPolicy/wrapupSuggest'
-import { buildTurnInput, type DraftLine, type Mode, type TalkLine } from './context'
+import {
+  buildTurnInput,
+  type DraftLine,
+  type Mode,
+  type SentFragment,
+  type TalkLine,
+} from './context'
+import { splitFragments } from './fragments'
 import { loadTalk, type DraftRow, type MessageRow, type TalkRow } from './talk.repo'
-import { consentVersionOf, finishTurn, startTurn, type HelpButton, type Reply } from './turn.repo'
+import {
+  consentVersionOf,
+  finishTurn,
+  startTurn,
+  type HelpButton,
+  type NewDraft,
+  type Reply,
+} from './turn.repo'
 
 const GIVE_UP_MS = 10_000 // 이보다 오래 답이 없으면 그 요청은 죽은 것으로 본다(DC-30)
 const INSTRUCTIONS = '' // 교수님 지침은 #140. 그 전에는 mock만 쓴다
@@ -42,6 +56,7 @@ export type TurnView = {
     target_slot: SlotKey | null
     chips: readonly string[]
   } | null // 말은 저장됐고 답만 버려졌다(기다리는 사이 넘김)
+  placed: { id: string; slot: SlotKey; text: string }[] // 이 답과 함께 칸에 담긴 학생 원문
   ai_status: 'ok' | 'delay' | 'stopped'
   wrapup_suggested: boolean
   progress_signal: SlotKey | null
@@ -115,6 +130,34 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     })
   }
 
+  // 칸에 들어갈 글은 여기서만 잠근다. 받는 것은 보낸 학생 조각과 배정(번호)뿐이라
+  // AI가 쓴 글이 칸으로 가는 길이 없다(I8, DC-13). 차례는 AI가 적은 차례가 아니라 학생이 말한 차례다
+  const sealDrafts = (
+    key: SealKey,
+    fragments: readonly SentFragment[],
+    assignments: readonly Assignment[],
+  ): Promise<NewDraft[]> =>
+    Promise.all(
+      fragments.flatMap(({ messageId, no, text }) => {
+        const to = assignments.find((a) => a.messageId === messageId && a.fragmentNo === no)
+        if (!to) return []
+        const id = crypto.randomUUID()
+        const place = {
+          owner: userId,
+          table: 'slot_drafts',
+          rowId: id,
+          column: 'body_enc',
+        } as const
+        return sealText(key, place, text).then((body) => ({
+          id,
+          slot: to.slot,
+          messageId,
+          fragmentNo: no,
+          body,
+        }))
+      }),
+    )
+
   // 답 대신 안내로 자리를 채운다. 횟수는 그대로 둔다(AC-16.10)
   const saveNotice = (
     key: SealKey,
@@ -170,7 +213,10 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     reply: MessageRow | undefined,
     nudges: Nudges,
   ): Promise<TurnView> {
-    const text = reply ? await openRow(await loadKeyring(env), 'talk_messages', reply) : ''
+    const ring = await loadKeyring(env)
+    const text = reply ? await openRow(ring, 'talk_messages', reply) : ''
+    // 답과 초안은 한 묶음이라 만든 시각이 같다. 앞 말에서 온 조각도 있어 출처로는 고를 수 없다
+    const placed = state.drafts.filter((d) => d.created_at === reply?.created_at)
     const slots = slotsOf(state)
     const stopped = text.startsWith(STOPPED)
     return {
@@ -182,6 +228,13 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
             chips: chipsOf(text, slots),
           }
         : null,
+      placed: await Promise.all(
+        placed.map(async (d) => ({
+          id: d.id,
+          slot: d.slot_key as SlotKey,
+          text: await openRow(ring, 'slot_drafts', d),
+        })),
+      ),
       ai_status: reply?.turn_kind !== 'delay' ? 'ok' : stopped ? 'stopped' : 'delay',
       ...nudges,
       talk: {
@@ -224,7 +277,7 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
           role: 'student',
           id: mine.id,
           no: (messages.at(-1)?.position ?? -1) + 1,
-          fragments: fragmentsOf(mine.text),
+          fragments: splitFragments(mine.text),
           excluded: false,
         },
       ],
@@ -260,8 +313,7 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
     if (after?.talk.pending_reply_to !== mine.id) return NO_NUDGES // 늦은 답이다
     const nowSlots = slotsOf(after)
     const verdict = checkTurnOutput({
-      // 칸 배정은 #124가 저장한다. 저장하지 않을 배정으로 칸이 찬 것처럼 판단하지 않게 뺀다
-      output: ai.ok ? { ...ai.output, slot_assignments: [] } : null,
+      output: ai.ok ? ai.output : null,
       sent,
       slots: nowSlots,
       aliveNow,
@@ -298,6 +350,7 @@ function turnWork(env: GatewayEnv, userId: string, q0: Question, now: number, ca
       closedSlots: verdict.slots
         .filter((s, i) => s.closedReason === 'limit' && nowSlots[i].closedReason === null)
         .map((s) => s.key),
+      drafts: await sealDrafts(key, sent.fragments, verdict.assignments),
       // care 턴은 세지 않는다 — 세면 그 수에서 위험한 말이 있었음이 드러난다(DC-45)
       fallbackDay: verdict.rejected !== null && !sent.care ? dayKst(now) : null,
     })
@@ -339,16 +392,14 @@ const countersOf = (talk: TalkRow) => ({
   askedSlot: null,
   confirmedSlot: null,
   closedSlots: [],
+  drafts: [],
   fallbackDay: null,
 })
-
-// 문장 나누기는 #124. 그때까지 한마디가 한 조각이고, 버튼만 누른 말은 조각이 없다
-const fragmentsOf = (text: string) => (text === '' ? [] : [{ no: 1, text }])
 
 const lineOf = (m: MessageRow, text: string): TalkLine => {
   const excluded = m.excluded_reason !== null
   return m.role === 'student'
-    ? { role: 'student', id: m.id, no: m.position, fragments: fragmentsOf(text), excluded }
+    ? { role: 'student', id: m.id, no: m.position, fragments: splitFragments(text), excluded }
     : {
         role: 'ai',
         no: m.position,

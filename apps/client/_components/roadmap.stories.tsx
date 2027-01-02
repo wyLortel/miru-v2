@@ -240,6 +240,9 @@ function Changing({
 const FLIP = 'rotateX(-90deg)'
 const flips = (calls: readonly unknown[][]) =>
   calls.filter(([frames]) => JSON.stringify(frames).includes(FLIP)).length
+// 뒤집기의 뒤 절반까지 본다. 앞 절반만 보고 끝내면 120ms 뒤의 뒤 절반이 다음 스토리의 감시에 잡힌다(#208)
+const flipEnds = (calls: readonly unknown[][]) =>
+  calls.filter(([frames]) => JSON.stringify(frames).includes('rotateX(90deg)')).length
 
 export const ClearedMoment = meta.story({
   name: '[AC-19.14] 클리어로 바뀐 것을 본 때 글자판이 뒤집히고 알린다',
@@ -251,6 +254,7 @@ export const ClearedMoment = meta.story({
     await userEvent.click(c.getByRole('button', { name: '새 자료' }))
     await within(document.body).findByText(/‘왜 일본’ 클리어!/)
     await expect(flips(animate.mock.calls)).toBe(1)
+    await waitFor(() => expect(flipEnds(animate.mock.calls)).toBe(1))
     animate.mockRestore()
   },
 })
@@ -280,6 +284,7 @@ export const CoveredMoment = meta.story({
     await userEvent.click(c.getByRole('button', { name: '확인 끝' }))
     await within(document.body).findByText(/‘왜 일본’ 클리어!/)
     await expect(flips(animate.mock.calls)).toBe(1)
+    await waitFor(() => expect(flipEnds(animate.mock.calls)).toBe(1))
     animate.mockRestore()
   },
 })

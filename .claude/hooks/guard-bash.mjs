@@ -81,6 +81,27 @@ const RULES = [
   },
   { test: (s) => /^gh\s+secret\b/.test(s), why: 'gh secret 금지(06 A11).' },
   {
+    // 배포의 문은 우영의 승인이다. AI가 우영의 gh 로그인으로 승인하거나 문을 바꾸면 문이 없는 것과 같다(스펙 27 AC-27.1)
+    test: (raw) => {
+      const s = raw.replace(/^gh(\s+(-R|--repo)[=\s]\S+)+/, 'gh')
+      return (
+      /^gh\s+workflow\s+(run|enable|disable)\b/.test(s) ||
+      /^gh\s+variable\s+(set|delete)\b/.test(s) ||
+      (/^gh\s+api\b/.test(s) &&
+        (/\/(pending_deployments|dispatches|deployment_protection_rule)\b|(approveDeployments|(create|update|delete)Environment)\b/.test(s) ||
+          (/\/(environments|actions\/(variables|secrets))\b/.test(s) &&
+            /\s(-X|-f|-F|--(method|field|raw-field|input)\b)/.test(s))))
+      )
+    },
+    why: '배포 승인·워크플로 수동 실행·Environment와 저장소 변수 바꾸기 금지 — 우영이 직접 한다(D-070-1, docs/ops/deploy.md).',
+  },
+  {
+    // 명령 자리의 vercel(판을 붙인 vercel@… 포함)만. 글 속의 `vercel.json`은 명령이 아니다(2027-01-02 우영 허락)
+    test: (s) =>
+      /^vercel(@\S+)?(\s|$)/.test(s) && !/^vercel(@\S+)?\s+(whoami|--version|--help)\b/.test(s),
+    why: 'vercel CLI 금지 — 화면도 Actions에서만 배포한다(06 A10, 스펙 27).',
+  },
+  {
     test: (s) => /^gh\s+repo\s+(delete|edit\b.*--visibility)/.test(s),
     why: '저장소 삭제·공개 범위 변경은 우영이 직접 한다.',
   },

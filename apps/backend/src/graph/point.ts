@@ -5,10 +5,13 @@ import { isPeriodCode, type PeriodCode } from './periods.v1'
 export type Level = 1 | 2 | 3 | 4 | 5
 export type Point = { period: PeriodCode; height: Level | null }
 
-// null은 "아직 모르겠어요"다. 낮음으로 바꾸면 학생이 고르지 않은 감정이 그래프에 생긴다(BR-320).
+// null은 "아직 모르겠어요"다. 낮음으로 바꾸면 학생이 고르지 않은 감정이 그래프에 생긴다(BR-320)
+export const isLevel = (v: unknown): v is Level | null =>
+  v === null || v === 1 || v === 2 || v === 3 || v === 4 || v === 5
+
 // 오류 메시지에 받은 값을 넣지 않는다(I1)
 export function toLevel(v: unknown): Level | null {
-  if (v === null || v === 1 || v === 2 || v === 3 || v === 4 || v === 5) return v
+  if (isLevel(v)) return v
   throw new RangeError('level out of range')
 }
 
