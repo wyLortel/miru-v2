@@ -771,6 +771,31 @@ describe('지난 대화를 보고 만드는 답', () => {
   })
 })
 
+// 글을 풀지 않고 볼 수 있는 것
+const plain = async (d: Device) => {
+  const t = await DB.prepare(
+    `SELECT version, tip_shown, consecutive_questions, progress_signal_sent, wrapup_suggestions,
+            pending_reply_to FROM talks WHERE user_id = ?`,
+  )
+    .bind(d.userId)
+    .all()
+  const m = (await messages(d)).map((x) => [x.role, x.turn_kind, x.shape, x.target_slot_key])
+  const s = await DB.prepare(
+    `SELECT slot_key, asked_count, closed_reason, confirm_used FROM talk_slot_states
+     WHERE user_id = ? ORDER BY slot_key`,
+  )
+    .bind(d.userId)
+    .all()
+  const drafts = await DB.prepare(
+    `SELECT slot_key, position, source_fragment_no, excluded_reason FROM slot_drafts
+     WHERE user_id = ? ORDER BY created_at, rowid`,
+  )
+    .bind(d.userId)
+    .all()
+  const fallback = await DB.prepare('SELECT sum(fallback_count) AS n FROM ai_usage_total').first()
+  return [t.results, m, s.results, drafts.results, fallback]
+}
+
 describe('답 만들기', () => {
   it('[AC-23.14] AI가 어떻게 실패해도 200이고 학생 말은 남고 답 자리가 채워진다', async () => {
     const reply = (make: () => Response) => () => fetchMock.mockImplementation(async () => make())
@@ -854,25 +879,6 @@ describe('답 만들기', () => {
   })
 
   it('[AC-23.13] 위험한 낱말이 든 말의 답에는 도움 두 줄이 있고 DB 평문은 보통 턴과 같다', async () => {
-    const plain = async (d: Device) => {
-      const t = await DB.prepare(
-        `SELECT version, tip_shown, consecutive_questions, progress_signal_sent, wrapup_suggestions,
-                pending_reply_to FROM talks WHERE user_id = ?`,
-      )
-        .bind(d.userId)
-        .all()
-      const m = (await messages(d)).map((x) => [x.role, x.turn_kind, x.shape, x.target_slot_key])
-      const s = await DB.prepare(
-        `SELECT slot_key, asked_count, closed_reason, confirm_used FROM talk_slot_states
-         WHERE user_id = ? ORDER BY slot_key`,
-      )
-        .bind(d.userId)
-        .all()
-      const fallback = await DB.prepare(
-        'SELECT sum(fallback_count) AS n FROM ai_usage_total',
-      ).first()
-      return [t.results, m, s.results, fallback]
-    }
     const normal = await talker()
     await send(normal)
     const heavy = await talker()
@@ -1048,6 +1054,32 @@ describe('칸에 담기', () => {
     aiSays({ slot_assignments: [put('1.1', S1.key), put('1.2', S2.key)] })
     await send(d, body({ text: '가짜낱말 생각이 나요. 그래서 쉬었어요.' }))
     expect(await drafts(d)).toEqual([[S2.key, '그래서 쉬었어요.']])
+  })
+
+  it('[AC-22.15] 위험한 낱말이 든 말로 두 번째 칸이 차도 DB 평문은 보통 턴과 같고 글만 care 문장이다', async () => {
+    const turnWith = async (first: string) => {
+      const d = await talker()
+      await realDraft(d, '전에 담긴 말')
+      aiSays({ slot_assignments: [put('1.2', S2.key)] })
+      const turn = await turnOf(await send(d, body({ text: `${first} 그래서 쉬었어요.` })))
+      // 다음 턴에 중간 정리가 또 나오지 않는다
+      aiSays()
+      const next = await turnOf(await send(d, body({ text: '네, 그랬어요.', talk_version: 2 })))
+      return { d, turn, next }
+    }
+    const normal = await turnWith('보통 생각이 나요.')
+    const heavy = await turnWith('가짜낱말 생각이 나요.')
+    expect(normal.turn.reply.kind).toBe('mid_recap')
+    expect(normal.turn.reply.text).toContain('‘전에 담긴 말’')
+    expect(heavy.turn.reply).toEqual({
+      kind: 'mid_recap',
+      text: [THANKS, CARE_LINE, ...HELP_LINES].join('\n'),
+      target_slot: null,
+      chips: [],
+    })
+    expect(heavy.turn.placed.map((p) => p.text)).toEqual(['그래서 쉬었어요.'])
+    expect(heavy.next.reply.kind).not.toBe('mid_recap')
+    expect(await plain(heavy.d)).toEqual(await plain(normal.d))
   })
 
   it('[AC-31.11] 응답의 placed는 담긴 초안이고 같은 번호로 다시 물어도, 대화를 다시 열어도 같다', async () => {

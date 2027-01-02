@@ -127,10 +127,8 @@ export function checkTurnOutput(check: TurnCheck): TurnVerdict {
   const caution = sent.cautions.find((c) => c.id === output?.caution_item) ?? null
 
   const avoidTurn = settled.by === 'ai' && caution?.type === 'avoid' && passed!.ack !== ''
-  const rest =
-    !sent.care &&
-    !avoidTurn &&
-    midRecapDue(check.midRecapSent, sent.questionRun, check.slots, slots)
+  // care 턴도 중간 정리로 남긴다 — 빼면 DB의 turn_kind에서 그 턴이 구별된다(DC-45). 나가는 글은 compose가 care 문장으로 바꾼다
+  const rest = !avoidTurn && midRecapDue(check.midRecapSent, sent.questionRun, check.slots, slots)
 
   const textIn = (key: SlotKey) =>
     drafts.find((d) => d.slot === key)?.text ?? assigned.find((a) => a.slot === key)?.text
