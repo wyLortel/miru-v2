@@ -80,7 +80,7 @@ export async function callAI<K extends CallKind>(
   const { schema, mock } = OUTPUTS[req.kind]
   const reply =
     mode === 'mock'
-      ? ({ ok: true, text: JSON.stringify(mock) } as const)
+      ? ({ ok: true, text: JSON.stringify(mock(req.input)) } as const)
       : await callOpenAi(apiKey!, req)
   if (!reply.ok) return reply
 

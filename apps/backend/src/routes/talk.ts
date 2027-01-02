@@ -4,6 +4,7 @@ import { validateJson } from '../app/validate'
 import { requireCsrf, requireSession, type AuthEnv } from '../auth/require-session'
 import { errorResponse, notFound } from '../shared/errors'
 import { getTalk, openTalk } from '../talk/talk.service'
+import { sendTurn } from '../talk/turn'
 import { QUESTION_CODE_HEADER } from './questions'
 
 export const talk = new Hono<AuthEnv>()
@@ -41,3 +42,55 @@ talk.get('/question/talk', requireSession, async (c) => {
   )
   return found ? c.json({ talk: found }) : notFound(c)
 })
+
+const RETRY_AFTER_MS = 1_000
+const MAX_TEXT = 1_000 // 입력창 maxlength와 같은 방식(UTF-16)으로 센다
+
+// [다시 보내기](retry)는 #128이 더한다
+const turnBody = z
+  .object({
+    // DB CHECK와 같은 꼴(소문자). 평문 칸이라 아무 글이나 들어가면 안 된다(스펙 03 AC-2.11)
+    client_send_id: z
+      .string()
+      .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    talk_version: z.number().int().min(0),
+    text: z.string().max(MAX_TEXT).regex(/\S/).optional(),
+    help: z.enum(['cant_remember', 'ask_differently']).optional(),
+  })
+  .strict()
+  .refine((b) => (b.text === undefined) !== (b.help === undefined))
+
+// API-11
+talk.post(
+  '/question/talk/turns',
+  requireSession,
+  requireCsrf,
+  validateJson(turnBody),
+  async (c) => {
+    const { client_send_id: clientSendId, talk_version: seenVersion, text, help } = c.get('input')
+    const result = await sendTurn(
+      c.env,
+      c.get('userId'),
+      c.req.header(QUESTION_CODE_HEADER),
+      { clientSendId, seenVersion, ...(help ? { help } : { text: text! }) },
+      c.get('now'),
+    )
+    if ('error' in result) {
+      switch (result.error) {
+        case 'not_found':
+          return notFound(c)
+        case 'talk_stale':
+          return errorResponse(c, 'TALK_STALE')
+        case 'pending_reply':
+          return errorResponse(c, 'PENDING_REPLY')
+      }
+    }
+    if (result.status === 'thinking') {
+      c.set('result', 'THINKING') // 202가 얼마나 나오는지 기록으로 센다(DC-30)
+      return c.json({ status: 'thinking', retry_after_ms: RETRY_AFTER_MS }, 202)
+    }
+    const { ai_status: status } = result.turn
+    if (status !== 'ok') c.set('result', status === 'delay' ? 'AI_DELAY' : 'AI_STOPPED')
+    return c.json(result.turn)
+  },
+)

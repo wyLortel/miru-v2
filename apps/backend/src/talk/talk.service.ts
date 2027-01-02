@@ -11,7 +11,7 @@ import { resumeLine } from './resumeLine'
 import { insertTalk, loadTalk, type DraftRow } from './talk.repo'
 
 // 교수님 지침 파일이 아직 없다. 생기면(#140) 그 파일의 판 번호로 바꾼다(스펙 20 정한 것 5)
-const PROMPT_VERSION = 1
+export const PROMPT_VERSION = 1
 
 type TalkEnv = Pick<Env, 'DB' | 'TEXT_KEY_V1'>
 export type TalkStart = 'fresh' | 'resume'

@@ -18,6 +18,9 @@ const STANDARD_NAMES = new Set([
   'AggregateError',
 ])
 
+export const safeErrorName = (err: unknown) =>
+  err instanceof Error && STANDARD_NAMES.has(err.name) ? err.name : 'Other'
+
 export function safeErrors(err: Error, c: Context) {
   // 잠글 열쇠를 못 얻음: 학생 글 쓰기를 멈춘다(BR-517). 서비스가 잡지 않아도 여기서 503.
   if (err instanceof KeyError) {
@@ -33,7 +36,7 @@ export function safeErrors(err: Error, c: Context) {
     c.set('result', 'CONSENT_NEEDED')
     return errorResponse(c, 'CONSENT_NEEDED')
   }
-  c.set('errorName', STANDARD_NAMES.has(err.name) ? err.name : 'Other')
+  c.set('errorName', safeErrorName(err))
   c.set('result', 'UNCAUGHT')
   return errorResponse(c, 'INTERNAL')
 }

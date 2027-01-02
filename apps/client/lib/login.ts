@@ -1,8 +1,10 @@
 // SC-01 로그인 상태 — docs/spec/08-login-logout-screens.md
-// 서버(apps/backend/src/auth/google.ts)가 /login?error=코드로 보낸 코드를 시안의 띠로 바꾼다.
+// 서버(apps/backend/src/auth/google.ts)가 /login?error=코드로 보낸 코드를 시안의 띠로 바꾼다(not_invited만 창, 스펙 30).
 // React와 떼어 두어 "어느 코드에 어느 띠"를 브라우저 없이 시험한다.
 
-export type LoginNotice = { tone: 'error' | 'warn'; title?: string; body: string }
+// error = 빨간 띠, warn = 노란 안내 창(스펙 30). title은 창의 제목이라 warn에만 있다
+export type LoginNotice =
+  { tone: 'error'; body: string } | { tone: 'warn'; title: string; body: string }
 
 // 09 SC-01 취소·실패. 모르는 코드도 이것(스펙 08 "정한 것" 4 — 코드별 문구를 따로 두지 않는다)
 const FAILED: LoginNotice = { tone: 'error', body: '로그인하지 못했어요. 다시 시도해 주세요.' }
@@ -14,7 +16,7 @@ const NOTICES = new Map<string, LoginNotice>([
     'google_not_configured',
     { tone: 'error', body: '지금은 Google 로그인이 안 돼요. 잠시 뒤 다시 와 주세요.' },
   ],
-  // D-048 허용 목록에 없는 계정 — 09 SC-01 문구 그대로, 노란 띠(잘못이 아니라 안내)
+  // D-048 허용 목록에 없는 계정 — 09 SC-01 문구 그대로, 노란 안내 창(잘못이 아니라 안내)
   [
     'not_invited',
     {
