@@ -423,6 +423,21 @@ describe('다시 보내기', () => {
     expect(await drafts(d)).toEqual(saved)
   })
 
+  it('[AC-32.7] 다시 보내지 않고 새 말을 보내면 늦은 말의 조각도 그 턴에 한 번만 담긴다', async () => {
+    const d = await talker()
+    aiFails()
+    const failed = await turnOf(send(d, uuid(), 0, '목록이 비어 있었어요.'))
+    fetchMock.mockImplementation(async () => aiReply(QUESTION, [{ part: '1.1', slot: S1.key }]))
+    const next = await turnOf(send(d, uuid(), failed.talk.version, '그다음 이야기예요.'))
+    expect(next.placed.map(({ slot, text }) => [slot, text])).toEqual([
+      [S1.key, '목록이 비어 있었어요.'],
+    ])
+    // AI가 같은 조각을 또 골라도 더 담기지 않는다
+    const again = await turnOf(send(d, uuid(), next.talk.version, '또 이야기예요.'))
+    expect(again.placed).toEqual([])
+    expect(await count('slot_drafts', 'user_id = ?', d.userId)).toBe(1)
+  })
+
   it('[AC-32.6] 도움 버튼만 누른 말도 그 버튼 그대로 다시 보낸다', async () => {
     const d = await talker()
     const id = uuid()
