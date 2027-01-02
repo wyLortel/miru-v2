@@ -50,7 +50,8 @@ export type AnswerChange = {
 }
 
 // 고치기·빼기 묶음. 바꿨으면 새 판과 완료인지, 조건이 맞지 않아 아무것도 안 바뀌었으면 null.
-// D1은 0줄 UPDATE를 오류로 보지 않는다 → 조건은 첫 문장만 보고 저장 표시를 찍고, 뒤 문장은 모두 그 표시를 요구한다(DC-37)
+// D1은 0줄 UPDATE를 오류로 보지 않는다 → 조건은 첫 문장만 보고 저장 표시를 찍고, 뒤 문장은 모두 그 표시를 요구한다(DC-37).
+// 조각 번호 뒷정리만 예외다 — 글을 바꾸지 않고 늘 돈다(DC-34)
 export async function changeSentences(
   db: D1Database,
   { userId, code }: Owner,
@@ -115,7 +116,8 @@ export const answerVersion = (db: D1Database, { userId, code }: Owner) =>
     .first<number>('version')
 
 // 완료를 켜고 끈 뒤의 상태. 답변이 없으면 null.
-// 문장이 있는지는 켜는 SQL이 본다 — 먼저 읽고 켜면 그 사이 마지막 문장이 빠질 수 있다(I9)
+// 문장이 있는지는 켜는 SQL이 본다 — 먼저 읽고 켜면 그 사이 마지막 문장이 빠질 수 있다(I9).
+// 이미 완료면 처음 시각을 둔다: 새로 적으면 완료 뒤 고쳤다는 사실이 지워진다(스펙 44 정한 것 9)
 export async function writeCompletion(
   db: D1Database,
   { userId, code }: Owner,

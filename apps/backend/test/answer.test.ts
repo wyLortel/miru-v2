@@ -440,19 +440,19 @@ describe('PATCH /api/v2/question/answer', () => {
     const { d, u, a, body } = await ready()
     const before = await dump(u)
     const editTo = (text: string) => body({ edits: [{ sentence_id: a, text }] })
-    for (const [change, field] of [
-      [editTo(''), 'edits.0.text'],
-      [editTo(' \n　'), 'edits.0.text'],
-      [editTo('가'.repeat(1_001)), 'edits.0.text'],
-      [body({ removes: ['not-a-uuid'] }), 'removes.0'],
-      [body({ removes: Array.from({ length: 101 }, uuid) }), 'removes'],
-      [{ ...editTo('고침'), user_id: u }, 'user_id'],
-      [{ ...editTo('고침'), observation_edits: [] }, 'observation_edits'],
-      [{ ...editTo('고침'), answer_version: null }, 'answer_version'],
+    for (const [change, field, rule] of [
+      [editTo(''), 'edits.0.text', 'invalid_format'],
+      [editTo(' \n　'), 'edits.0.text', 'invalid_format'],
+      [editTo('가'.repeat(1_001)), 'edits.0.text', 'too_big'],
+      [body({ removes: ['not-a-uuid'] }), 'removes.0', 'invalid_format'],
+      [body({ removes: Array.from({ length: 101 }, uuid) }), 'removes', 'too_big'],
+      [{ ...editTo('고침'), user_id: u }, 'user_id', 'unrecognized_keys'],
+      [{ ...editTo('고침'), observation_edits: [] }, 'observation_edits', 'unrecognized_keys'],
+      [{ ...editTo('고침'), answer_version: null }, 'answer_version', 'invalid_type'],
     ] as const)
       expect(await errorOf(await patch(d, change))).toMatchObject({
         status: 422,
-        fields: [{ field }],
+        fields: [{ field, rule }],
       })
     expect(await dump(u)).toBe(before)
     expect((await patch(d, editTo('가'.repeat(1_000)))).status).toBe(200)
@@ -519,6 +519,15 @@ describe('PUT /api/v2/question/answer/completion', () => {
     expect(await dump(u)).toBe(before)
     for (let i = 0; i < 2; i++)
       expect(await (await put(d, false)).json()).toEqual({ completed: false, card_state: '저장됨' })
+  })
+
+  it('[AC-44.21] 완료 뒤 고친 답변에 옛 창이 완료를 다시 눌러도 고쳐 씀 표시는 남는다', async () => {
+    const { d, a, body } = await ready()
+    await patch(d, body({ edits: [{ sentence_id: a, text: '고침' }] }))
+    expect(await (await put(d, true)).json()).toEqual({
+      completed: true,
+      card_state: '클리어·고쳐 씀',
+    })
   })
 
   it('[I9] 문장이 0개면 작성 완료를 켤 수 없다', async () => {
