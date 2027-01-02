@@ -13,6 +13,11 @@
   "dev": {
     "port": 8787,
   },
+  //예약 작업(UTC): 매시 5분 청소(B-01) · 03:00 KST 하루 정리(B-02). src/cleanup/crons.ts와 같아야 함
+  //env.staging에도 그대로 이어짐. 로컬 dev에서는 스스로 돌지 않음
+  "triggers": {
+    "crons": ["5 * * * *", "0 18 * * *"],
+  },
   "d1_databases": [
     {
       "binding": "DB",
