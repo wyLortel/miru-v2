@@ -137,9 +137,19 @@ export const NotInvitedStart = meta.story({
     const dialog = await findNotice()
     const start = within(dialog).getByRole('link', { name: '다른 Google 계정으로 시작하기' })
     // 시험 화면이 Google 주소로 떠나지 않게 이동만 막는다
-    window.addEventListener('click', (e) => e.preventDefault(), { once: true })
+    // (그 앞에서 우리 코드가 이동을 막지 않았는지도 본다 — 막으면 로딩만 돌고 Google로 못 간다)
+    let blockedByUs = true
+    window.addEventListener(
+      'click',
+      (e) => {
+        blockedByUs = e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
     await userEvent.click(start)
     await expect(args.onStart).toHaveBeenCalledTimes(1)
+    await expect(blockedByUs).toBe(false)
     await expectNoDialog()
     const btn = within(canvasElement).getByRole('button', { name: '다른 Google 계정으로 시작하기' })
     await expect(btn).toHaveAttribute('aria-busy', 'true')

@@ -42,7 +42,7 @@ export function NotInvitedDialog({
           >
             <Info className="size-6" />
           </div>
-          <AlertDialog.Title className="mb-2 text-fs-20 leading-(--lh-tight) font-bold">
+          <AlertDialog.Title className="mb-2 text-fs-20 text-balance leading-(--lh-tight) font-bold">
             {title}
           </AlertDialog.Title>
           <AlertDialog.Description className="text-fs-15 text-fg-3">{body}</AlertDialog.Description>
