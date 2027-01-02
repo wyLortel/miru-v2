@@ -52,7 +52,7 @@ type Actions = {
   onErase?: (code: string) => void
 }
 
-const road = (q: QuestionItem) =>
+export const road = (q: Pick<QuestionItem, 'road_order'>) =>
   q.road_order === null ? '' : String.fromCharCode(0x2460 + q.road_order - 1)
 const titleOf = (q: QuestionItem) => `${road(q)} ${q.title}`.trim()
 
@@ -472,9 +472,9 @@ function CourseMark({ className }: { className?: string }) {
   )
 }
 
-const tag =
+export const tag =
   'inline-flex h-6 items-center rounded-full px-2.25 text-fs-13 leading-none font-semibold whitespace-nowrap'
-const STATUS_TAG: Record<Status, string> = {
+export const STATUS_TAG: Record<Status, string> = {
   미작성: 'bg-(--tag-none-bg) text-(--tag-none-fg)',
   '작성 중': 'bg-(--tag-talk-bg) text-(--tag-talk-fg)',
   '작성 완료': 'bg-(--tag-clear-bg) text-(--tag-clear-fg)',
