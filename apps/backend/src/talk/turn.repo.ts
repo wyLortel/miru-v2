@@ -63,6 +63,49 @@ export async function startTurn(db: D1Database, s: StudentSay): Promise<boolean>
   return marked.meta.changes === 1
 }
 
+// [다시 보내기]의 시작 묶음(스펙 32). 저장된 학생 말에 답 기다림을 다시 찍는다 — 새 학생 말은 없다.
+// version이 맞는 한 번만 통과하므로 두 탭이 함께 눌러도 AI는 한 번이다(I5)
+export async function startRetry(
+  db: D1Database,
+  r: {
+    id: string // 답을 다시 받을 학생 말
+    talkId: string
+    userId: string
+    seenVersion: number
+    now: number
+    cutoff: number
+  },
+): Promise<boolean> {
+  const token = crypto.randomUUID()
+  const [marked] = await db.batch([
+    db
+      .prepare(
+        // 안내 줄이 대화의 마지막 말일 때만: 이야기가 이미 이어졌으면 지난 말의 답이 끼어들 자리가 없다
+        `UPDATE talks SET pending_reply_to = ?1, version = version + 1, batch_token = ?2
+         WHERE id = ?3 AND user_id = ?4 AND pending_reply_to IS NULL AND version = ?5
+           AND ${IS_ALIVE} ?6
+           AND EXISTS (SELECT 1 FROM users WHERE id = ?4 AND ai_consent_version = ?7)
+           AND EXISTS (SELECT 1 FROM talk_messages
+                       WHERE talk_id = ?3 AND id = ?1 AND role = 'student'
+                         AND excluded_reason IS NULL)
+           AND EXISTS (SELECT 1 FROM talk_messages
+                       WHERE talk_id = ?3 AND reply_to = ?1 AND turn_kind = 'delay'
+                         AND position = (SELECT max(position) FROM talk_messages
+                                         WHERE talk_id = ?3))`,
+      )
+      .bind(r.id, token, r.talkId, r.userId, r.seenVersion, r.cutoff, CONSENT_VERSION),
+    // 이 시도를 시작한 때. 10초를 여기서부터 센다
+    db
+      .prepare(
+        `UPDATE talk_messages SET created_at = ?1
+         WHERE talk_id = ?2 AND user_id = ?3 AND reply_to = ?4 AND turn_kind = 'delay'
+           AND EXISTS (SELECT 1 FROM talks WHERE id = ?2 AND batch_token = ?5)`,
+      )
+      .bind(r.now, r.talkId, r.userId, r.id, token),
+  ])
+  return marked.meta.changes === 1
+}
+
 // 칸에 담을 조각 하나. 누구의 어느 말인지는 SQL이 다시 확인한다
 export type NewDraft = {
   id: string
@@ -77,6 +120,7 @@ export type Reply = {
   talkId: string
   userId: string
   replyTo: string // 답하는 학생 말
+  noticeAt: number | null // 이 시도가 시작할 때 답 자리에 있던 안내 줄의 시각. 없었으면 null
   kind: TurnKind
   targetSlot: SlotKey | null
   body: Body
@@ -89,12 +133,14 @@ export type Reply = {
   closedSlots: readonly SlotKey[] // 이번에 'limit'으로 닫는 칸
   drafts: readonly NewDraft[] // 말한 순서대로
   fallbackDay: string | null // 검사에서 버려진 답이면 그날(KST)
+  failDay: string | null // AI 호출이 실패한 시도면 그날(KST)
   now: number
   cutoff: number
 }
 
 // 답 묶음: 표시가 그 학생 말 그대로일 때만 답과 횟수를 함께 쓴다.
-// 그만하기·넘기기·만료·먼저 쓴 늦음 안내 뒤에 온 답은 첫 문장이 0줄이고 나머지도 0줄이 된다
+// 그만하기·넘기기·만료·먼저 쓴 늦음 안내 뒤에 온 답은 첫 문장이 0줄이고 나머지도 0줄이 된다.
+// noticeAt은 시도를 가른다: 다시 보낸 뒤에는 표시가 또 같은 학생 말이라, 앞 시도의 늦은 결과도 표시만으로는 통과한다
 export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
   const token = crypto.randomUUID()
   const wrote = 'EXISTS (SELECT 1 FROM talks WHERE id = ?1 AND user_id = ?2 AND batch_token = ?3)'
@@ -105,6 +151,12 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
          WHERE talk_id = ?1 AND user_id = ?2 AND slot_key = ?4 AND ${and} AND ${wrote}`,
       )
       .bind(r.talkId, r.userId, token, key)
+  const count = (column: 'fallback_count' | 'fail_count', day: string) =>
+    db
+      .prepare(
+        `UPDATE ai_usage_total SET ${column} = ${column} + 1 WHERE day_kst = ?4 AND ${wrote}`,
+      )
+      .bind(r.talkId, r.userId, token, day)
   const [marked] = await db.batch([
     db
       .prepare(
@@ -112,7 +164,8 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
          SET pending_reply_to = NULL, version = version + 1, batch_token = ?3,
              consecutive_questions = ?4, tip_shown = ?5, progress_signal_sent = ?6,
              wrapup_suggestions = ?7
-         WHERE id = ?1 AND user_id = ?2 AND pending_reply_to = ?8 AND ${IS_ALIVE} ?9`,
+         WHERE id = ?1 AND user_id = ?2 AND pending_reply_to = ?8 AND ${IS_ALIVE} ?9
+           AND (SELECT created_at FROM talk_messages WHERE talk_id = ?1 AND reply_to = ?8) IS ?10`,
       )
       .bind(
         r.talkId,
@@ -124,7 +177,15 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
         r.wrapupSuggestions,
         r.replyTo,
         r.cutoff,
+        r.noticeAt,
       ),
+    // 답 자리는 하나다(UK reply_to). 코드가 쓴 안내 줄만 비우고 학생 글은 건드리지 않는다(I2)
+    db
+      .prepare(
+        `DELETE FROM talk_messages
+         WHERE talk_id = ?1 AND user_id = ?2 AND reply_to = ?4 AND turn_kind = 'delay' AND ${wrote}`,
+      )
+      .bind(r.talkId, r.userId, token, r.replyTo),
     db
       .prepare(
         `INSERT INTO talk_messages (id, talk_id, user_id, position, role, ai_kind, reply_to,
@@ -158,16 +219,8 @@ export async function finishTurn(db: D1Database, r: Reply): Promise<boolean> {
     ...(r.askedSlot ? [slot('asked_count = asked_count + 1', r.askedSlot, 'asked_count < 3')] : []),
     ...(r.confirmedSlot ? [slot('confirm_used = 1', r.confirmedSlot, 'confirm_used = 0')] : []),
     ...r.closedSlots.map((key) => slot(`closed_reason = 'limit'`, key, 'closed_reason IS NULL')),
-    ...(r.fallbackDay
-      ? [
-          db
-            .prepare(
-              `UPDATE ai_usage_total SET fallback_count = fallback_count + 1
-               WHERE day_kst = ?4 AND ${wrote}`,
-            )
-            .bind(r.talkId, r.userId, token, r.fallbackDay),
-        ]
-      : []),
+    ...(r.fallbackDay ? [count('fallback_count', r.fallbackDay)] : []),
+    ...(r.failDay ? [count('fail_count', r.failDay)] : []),
   ])
   return marked.meta.changes === 1
 }

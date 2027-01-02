@@ -14,6 +14,7 @@ export type TalkRow = {
   consecutive_questions: number
   progress_signal_sent: number
   wrapup_suggestions: number
+  last_at: number // 7일을 세는 기준: 마지막으로 직접 입력한 때, 없으면 만든 때
 }
 export type MessageRow = {
   id: string
@@ -25,6 +26,7 @@ export type MessageRow = {
   reply_to: string | null
   target_slot_key: SlotKey | null
   excluded_reason: string | null
+  stuck_button: 'cant_remember' | 'ask_differently' | null
   created_at: number
 }
 export type SlotStateRow = {
@@ -53,14 +55,15 @@ export async function loadTalk(db: D1Database, userId: string, code: string, cut
     db
       .prepare(
         `SELECT t.id, t.kind, t.version, t.question_version, t.pending_reply_to, t.tip_shown,
-                t.consecutive_questions, t.progress_signal_sent, t.wrapup_suggestions
+                t.consecutive_questions, t.progress_signal_sent, t.wrapup_suggestions,
+                coalesce(t.last_student_message_at, t.created_at) AS last_at
          FROM talks t WHERE ${ALIVE}`,
       )
       .bind(userId, code, cutoff),
     db
       .prepare(
         `SELECT m.id, m.role, m.turn_kind, m.body_enc, m.position, m.client_send_id, m.reply_to,
-                m.target_slot_key, m.excluded_reason, m.created_at
+                m.target_slot_key, m.excluded_reason, m.stuck_button, m.created_at
          FROM talks t JOIN talk_messages m ON m.talk_id = t.id AND m.user_id = t.user_id
          WHERE ${ALIVE} ORDER BY m.position`,
       )

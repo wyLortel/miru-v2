@@ -1,6 +1,6 @@
 // 학생에게 나가는 교수님 말의 출구 하나(순수, BR-312). 새 응답 길도 반드시 여기를 지난다:
 // 길마다 따로 조립하면 하나가 도움 두 줄을 빠뜨려도 아무도 모른다(DC-45).
-import type { SlotKey } from '../catalog/types'
+import type { Question, SlotKey } from '../catalog/types'
 import { isQuestionKind, type SlotState, type TurnKind } from '../turnPolicy/types'
 import type { TurnVerdict } from './guard'
 import {
@@ -10,6 +10,7 @@ import {
   DELAY,
   HELP_LINES,
   INVITE,
+  limitedUntil,
   MID_RECAP_SHORT,
   midRecapOf,
   REASSURE,
@@ -26,6 +27,9 @@ export type Say =
   | { path: 'prepared' } // 넘기기 뒤 준비된 물음
   | { path: 'delay' } // 늦음 안내
   | { path: 'stopped' } // 멈춤 안내
+  | { path: 'limit'; until: string; keptTo: string } // 한도 안내. 풀리는 날과 말이 남는 날 'YYYY-MM-DD'
+
+export type Notice = Extract<Say, { path: 'delay' | 'stopped' | 'limit' }>
 
 export interface ComposeInput extends PreparedFrom {
   say: Say
@@ -166,12 +170,26 @@ const plainReply = (input: ComposeInput): Draft =>
 
 function assemble(input: ComposeInput): Draft {
   const { say } = input
-  // 늦음·멈춤은 교수님 말이 아니라 안내다. DB에서는 둘 다 답 자리를 채우는 delay 한 줄이다(D-075)
+  // 늦음·멈춤·한도는 교수님 말이 아니라 안내다. DB에서는 모두 답 자리를 채우는 delay 한 줄이다(D-075)
   if (say.path === 'delay') return only('delay', DELAY)
   if (say.path === 'stopped') return only('delay', STOPPED)
+  if (say.path === 'limit') return only('delay', limitedUntil(say.until, say.keptTo))
   if (input.care || input.helpNeeded) return calmReply(input)
   return plainReply(input)
 }
+
+// 안내는 문항도 칸도 보지 않는다
+export const composeNotice = (say: Notice, question: Question, helpNeeded: boolean) =>
+  composeReply({
+    say,
+    question,
+    slots: [],
+    sentTexts: [],
+    care: helpNeeded,
+    helpNeeded,
+    answerRequest: false,
+    reassure: false,
+  })
 
 export function composeReply(input: ComposeInput): ScreenReply {
   const { lines, ...reply } = assemble(input)

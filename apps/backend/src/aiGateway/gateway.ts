@@ -1,13 +1,16 @@
 import { ConsentNeededError, consentState } from '../consent/consent'
-import { reserveAiCall, type LimitHit } from '../limits/usage'
+import type { LimitHit } from '../limits/reopen'
+import { reserveAiCall } from '../limits/usage'
 import { countError } from '../ops/report-error'
 import { aiCallsEnabled } from '../settings/settings'
+import { mockFailure } from './mock'
 import { callOpenAi, type OpenAiFailure } from './openai'
 import { OUTPUTS, type CallKind, type OutputOf } from './schemas'
 import { assertEligible, type TextSource } from './sources'
 
 // 열쇠는 배포 필수 비밀값이 아니라서 없을 수 있다(스펙 17 정한 것 6)
-export type GatewayEnv = Env & { OPENAI_API_KEY?: string }
+// AI_MOCK_FAIL은 개발·시험에서 mock을 일부러 실패시킨다(스펙 32 AC-32.15)
+export type GatewayEnv = Env & { OPENAI_API_KEY?: string; AI_MOCK_FAIL?: string }
 export type GatewayCtx = { env: GatewayEnv; userId: string; now: number }
 export type GatewayReq<K extends CallKind = CallKind> = {
   kind: K
@@ -83,7 +86,7 @@ export async function callAI<K extends CallKind>(
   const { schema, mock } = OUTPUTS[req.kind]
   const reply =
     mode === 'mock'
-      ? ({ ok: true, text: JSON.stringify(mock(req.input)) } as const)
+      ? (mockFailure(env) ?? ({ ok: true, text: JSON.stringify(mock(req.input)) } as const))
       : await callOpenAi(apiKey!, req)
   // 아침 묶음에 고정 이유만 센다(스펙 34). countError는 던지지 않아 학생이 받는 안내는 그대로다
   const failed = async (reason: OpenAiFailure) => {
