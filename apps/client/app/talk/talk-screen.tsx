@@ -9,7 +9,9 @@ import { useAuth, usePrivateKey, usePrivateQuery } from '@/_components/auth-gate
 import { deadlineDay, fetchQuestionList, statusOf } from '@/lib/question-list'
 import {
   applyTurn,
+  editSlots,
   isWaiting,
+  keepChips,
   MAX_TEXT,
   openTalk,
   OpenError,
@@ -18,6 +20,7 @@ import {
   sendTurn,
   type Opened,
   type SendFailure,
+  type SlotEdit,
   type Talk,
 } from '@/lib/talk'
 import { keptInput, pickedQuestion } from '@/lib/talk-tab'
@@ -39,6 +42,8 @@ const wrapup = () =>
   toast('정리 확인 화면은 준비하고 있어요. 칸에 담긴 말은 그대로 있어요.', {
     position: 'top-center',
   })
+
+const say = (text: string) => toast(text, { position: 'top-center' })
 
 const KEPT = '쓴 글은 입력창에 그대로 있어요.'
 const FAILED: Notice = { tone: 'error', title: '답을 받지 못했어요.', body: KEPT }
@@ -115,8 +120,17 @@ function Talking({ code }: { code: string }) {
   // 판이 올랐으면 서버가 이미 저장해서 읽은 대화에 들어 있다 → 겹쳐 그리지 않는다
   const said = sending && data && data.talk.version <= sending.version ? sending.text : null
 
+  // 다시 읽기는 한 번에 하나씩: 먼저 떠난 읽기가 늦게 와서 뺀 문장이나 방금 온 답을 되돌리지 않게.
+  // 판 숫자로는 가를 수 없다 — 대화가 새로 열리면 판이 작아진다
+  const reading = useRef<Promise<unknown>>(Promise.resolve())
+  const reload = () => {
+    const mine = reading.current.then(readAgain)
+    reading.current = mine
+    return mine
+  }
+
   // 못 읽었으면 false
-  async function reload() {
+  async function readAgain() {
     try {
       const { talk } = await openTalk(code, csrfToken)
       show(talk)
@@ -132,12 +146,18 @@ function Talking({ code }: { code: string }) {
     if (!client.getQueryData(talkKey)) return
     // 먼저 떠난 읽기가 늦게 와서 새 대화를 옛것으로 덮지 않게
     void client.cancelQueries({ queryKey: talkKey, exact: true })
-    client.setQueryData<Opened>(talkKey, { talk, resumed: false })
+    client.setQueryData<Opened>(talkKey, (now) => ({
+      talk: now ? keepChips(talk, now.talk) : talk,
+      // 말이 늘지 않았으면(옮기기·빼기) 지워지는 날짜 줄은 그대로다(AC-37.3)
+      resumed: now?.resumed === true && now.talk.messages.length === talk.messages.length,
+    }))
   }
 
   // 대화가 바뀐 것을 안 뒤의 다시 읽기. 실패하면 옛 대화를 최신인 것처럼 두지 않는다
   async function refresh() {
-    keptInput.set(inputKey, { outdated: !(await reload()) })
+    const read = await reload()
+    keptInput.set(inputKey, { outdated: !read })
+    return read
   }
 
   // 떠날 때 질문 리스트를 무효로 한다. 아니면 방금 한 이야기가 "미작성"으로 보인다(AC-37.20)
@@ -217,6 +237,25 @@ function Talking({ code }: { code: string }) {
     forgetQuestions.current()
   }
 
+  // 칸·첫마디의 인용·판이 함께 바뀌므로 화면에서 흉내 내지 않고 서버의 대화를 다시 읽는다(AC-40.19).
+  // 이어서 눌러도 한 번에 하나씩: 먼저 읽은 것이 나중 것을 덮지 않게
+  const editing = useRef<Promise<unknown>>(Promise.resolve())
+  const edit = (change: SlotEdit) =>
+    (editing.current = editing.current.then(async () => {
+      const result = await editSlots({ code, csrfToken }, change)
+      if (result === 'recheck') return recheck()
+      if (result === 'failed') {
+        const what = 'move' in change ? '옮기지' : '빼지'
+        return say(`문장을 ${what} 못했어요. 잠시 뒤 다시 눌러 주세요.`)
+      }
+      const read = await refresh()
+      if (result === 'unknown') {
+        if (read) say('연결이 끊겨서 대화를 최신 내용으로 다시 불러왔어요.')
+      } else if (result === 'gone') say(NOTICE.stale.title)
+      else if ('move' in change) setFlash([change.to])
+      forgetQuestions.current()
+    }))
+
   const q = questions.data?.questions.find((x) => x.code === code)
   const begun =
     data?.talk.messages.some((m) => m.role === 'student') ||
@@ -252,6 +291,8 @@ function Talking({ code }: { code: string }) {
       onText={(next) => keptInput.set(inputKey, { text: next })}
       onSend={() => void send()}
       onWrapup={wrapup}
+      onMove={(move, to) => void edit({ move, to })}
+      onDrop={(remove) => void edit({ remove })}
     />
   )
 }

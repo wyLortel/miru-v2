@@ -44,7 +44,7 @@ import {
   retryableOf,
   seatOf,
 } from './notice'
-import { loadTalk, type DraftRow, type MessageRow, type TalkRow } from './talk.repo'
+import { fillsSlot, loadTalk, type DraftRow, type MessageRow, type TalkRow } from './talk.repo'
 import {
   consentVersionOf,
   finishTurn,
@@ -97,7 +97,7 @@ export const slotsOf = ({ q, states, drafts }: Loaded): SlotState[] =>
     return {
       key,
       role,
-      filled: drafts.some((d) => d.slot_key === key && d.excluded_reason === null),
+      filled: drafts.some((d) => d.slot_key === key && fillsSlot(d)),
       askedCount: row?.asked_count ?? 0,
       closedReason: row?.closed_reason ?? null,
       confirmUsed: row?.confirm_used === 1,
@@ -489,13 +489,14 @@ const draftOf = (d: DraftRow, text: string, messages: readonly MessageRow[]): Dr
   }
 }
 
-// 학생이 옮긴 문장인지는 DB에 흔적이 없다(#127에서 정한다, 스펙 16)
 const placementsOf = ({ drafts, messages }: Loaded) =>
   drafts.flatMap((d) => {
     const from = messages.find((m) => m.id === d.source_message_id)
     if (!from || d.excluded_reason !== null) return []
     const askedSlot = spokenBefore(messages, from.position)?.target_slot_key ?? null
-    return [{ slot: d.slot_key as SlotKey, askedSlot, movedByStudent: false }]
+    // 원래 칸으로 되돌린 문장은 옮긴 것이 아니다
+    const movedByStudent = d.first_slot_key !== null && d.first_slot_key !== d.slot_key
+    return [{ slot: d.slot_key as SlotKey, askedSlot, movedByStudent }]
   })
 
 const lastTextOf = (messages: readonly MessageRow[], textOf: (m: MessageRow) => string) => {

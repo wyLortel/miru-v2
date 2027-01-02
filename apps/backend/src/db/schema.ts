@@ -1,5 +1,5 @@
 // DB 표의 TypeScript 모양 — 쿼리 타입용이다. 진짜 규칙(CHECK·복합 FK·STRICT)은 손으로 쓴 SQL이 정한다.
-// drizzle/0002_users_align.sql · 0003_first_tables.sql(05 14절)이 원본이고, 이 파일은 그 칸을 그대로 적는다.
+// drizzle/0002_users_align.sql · 0003_first_tables.sql(05 14절) · 0004_draft_first_slot.sql이 원본이고, 이 파일은 그 칸을 그대로 적는다.
 // 왜 손으로 쓴 SQL인가: drizzle-kit은 STRICT·GLOB CHECK·식 인덱스를 못 만들고, 표를 다시 만들 때 쓰는
 //   PRAGMA foreign_keys=OFF를 D1이 무시해 CASCADE로 자식 줄이 지워진다(14-0, 스펙 03 정한 것 4).
 //   → `pnpm db:generate`로 마이그레이션을 만들지 않는다. 칸을 바꾸면 새 SQL 파일 + 이 파일을 함께 고친다.
@@ -101,6 +101,7 @@ export const slotDrafts = sqliteTable('slot_drafts', {
   promptVersion: integer('prompt_version').notNull(),
   sceneId: text('scene_id'),
   createdAt: integer('created_at').notNull(),
+  firstSlotKey: text('first_slot_key'), // 학생이 옮겼으면 처음 담긴 칸(0004)
 })
 
 // ───── 4. 내 답변 ─────
