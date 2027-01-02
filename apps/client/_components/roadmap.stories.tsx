@@ -73,7 +73,7 @@ const meta = preview.meta({
     layout: 'fullscreen',
     nextjs: { appDirectory: true, navigation: { pathname: '/roadmap' } },
   },
-  args: { state: ready(MIXED), season: 'spring', onRetry: fn(), onBoard: fn() },
+  args: { state: ready(MIXED), season: 'spring', onRetry: fn(), onBoard: fn(), onErase: fn() },
   render: (args) => (
     <AppShellView onLogout={fn()}>
       <RoadmapView {...args} />
